@@ -29,7 +29,7 @@ offline, remembers your wheel, and needs no account.
 
 ## Development
 
-You need Node 24 (see `.nvmrc`).
+You need Node 24.15 or later in the 24 line (see `.nvmrc`).
 
 ```bash
 npm ci
