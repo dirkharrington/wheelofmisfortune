@@ -31,6 +31,8 @@ The user asked for Angular instead of chronograph's React.
 `package.json` starts with caret ranges because the scaffold was written without registry access. After the first
 successful `npm install`, run `node scripts/pin-versions.mjs` to rewrite every range as the exact version in
 `package-lock.json` (as chronograph pins), then commit both files. `.npmrc` sets `save-exact=true` for later adds.
+It also sets `min-release-age=7`, so npm won't resolve a release less than 7 days old. For an urgent security fix, pass
+`--min-release-age=0` to that one install.
 
 ### Coverage exclusions
 
