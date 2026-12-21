@@ -1,0 +1,11 @@
+dist
+coverage
+playwright-report
+test-results
+.angular
+package-lock.json
+docs
+contracts
+CLAUDE.md
+ASSETS.md
+BACKLOG.md

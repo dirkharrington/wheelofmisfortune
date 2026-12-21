@@ -1,0 +1,29 @@
+<svg class="wheel" viewBox="-100 -100 200 200" role="img" [attr.aria-label]="description()">
+  <g
+    class="wheel-rotor"
+    [style.transform]="transform()"
+    [style.transition-duration.ms]="durationMs()"
+  >
+    @for (slice of slices(); track slice.index) {
+    <path class="slice" [attr.d]="slice.path" [attr.data-color]="slice.colorIndex">
+      <title>{{ slice.label }}</title>
+    </path>
+    <text
+      class="slice-label"
+      [attr.x]="slice.labelX"
+      [attr.y]="slice.labelY"
+      [attr.font-size]="fontSize()"
+      [attr.transform]="labelTransform(slice.labelRotation, slice.labelX, slice.labelY)"
+      text-anchor="middle"
+      dominant-baseline="central"
+      aria-hidden="true"
+    >
+      {{ slice.shortLabel }}
+    </text>
+    } @empty {
+    <circle class="slice-empty" [attr.r]="radius" />
+    }
+  </g>
+  <circle class="wheel-hub" r="9" />
+  <path class="wheel-pointer" d="M 0 -82 L -9 -99 L 9 -99 Z" />
+</svg>

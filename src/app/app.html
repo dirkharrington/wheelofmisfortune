@@ -1,0 +1,122 @@
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="-16 -16 32 32" aria-hidden="true">
+      <circle class="brand-mark-rim" r="15" />
+      <path class="slice" data-color="0" d="M 0 0 L 0 -13 A 13 13 0 0 1 13 0 Z" />
+      <path class="slice" data-color="2" d="M 0 0 L 13 0 A 13 13 0 0 1 0 13 Z" />
+      <path class="slice" data-color="4" d="M 0 0 L 0 13 A 13 13 0 0 1 -13 0 Z" />
+      <path class="slice" data-color="6" d="M 0 0 L -13 0 A 13 13 0 0 1 0 -13 Z" />
+      <circle class="wheel-hub" r="3" />
+    </svg>
+    <div>
+      <h1 class="brand-title">Wheel of Misfortune</h1>
+      <p class="brand-tagline">Let fate decide who does it.</p>
+    </div>
+  </div>
+  <label class="theme-picker">
+    <span class="theme-picker-label">Theme</span>
+    <select class="select" (change)="onThemeChange($event)">
+      @for (theme of themes; track theme.value) {
+      <option [value]="theme.value" [selected]="store.theme() === theme.value">
+        {{ theme.label }}
+      </option>
+      }
+    </select>
+  </label>
+</header>
+
+<main class="layout">
+  <section class="stage" aria-labelledby="wom-stage-title">
+    <h2 id="wom-stage-title" class="visually-hidden">The wheel</h2>
+    <wom-wheel
+      class="stage-wheel"
+      [options]="store.options()"
+      [rotation]="store.rotation()"
+      [durationMs]="store.spinDurationMs()"
+    />
+    <button
+      type="button"
+      class="button button-primary spin-button"
+      [disabled]="!store.canSpin()"
+      (click)="spin()"
+    >
+      @if (store.spinning()) { Spinning… } @else { Spin }
+    </button>
+    <p class="spin-hint">Or press <kbd>Space</kbd>.</p>
+    <p class="result" role="status" aria-live="polite">
+      @if (store.result(); as result) { Fate has chosen:
+      <strong class="result-label">{{ result }}</strong>
+      } @else if (store.options().length < 2) { Add at least two options to spin. }
+    </p>
+  </section>
+
+  <div class="side">
+    <section class="panel" aria-labelledby="wom-options-title">
+      <h2 id="wom-options-title" class="panel-title">
+        Options <span class="panel-count">{{ store.options().length }} / {{ maxOptions }}</span>
+      </h2>
+      <wom-command-bar />
+      <label class="toggle">
+        <input
+          type="checkbox"
+          class="toggle-input"
+          [checked]="store.eliminate()"
+          (change)="onEliminateChange($event)"
+        />
+        <span>Misfortune mode: remove the winner after each spin</span>
+      </label>
+      <ul class="option-list">
+        @for (slice of slices(); track slice.label) {
+        <li class="option">
+          <span class="swatch" [attr.data-color]="slice.colorIndex" aria-hidden="true"></span>
+          <span class="option-label">{{ slice.label }}</span>
+          <button
+            type="button"
+            class="icon-button"
+            [disabled]="store.spinning()"
+            [attr.aria-label]="'Remove ' + slice.label"
+            (click)="store.remove(slice.label)"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </li>
+        } @empty {
+        <li class="option option-empty">No options yet.</li>
+        }
+      </ul>
+      @if (store.options().length > 0) {
+      <button
+        type="button"
+        class="button button-ghost"
+        [disabled]="store.spinning()"
+        (click)="store.clear()"
+      >
+        Clear all
+      </button>
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="wom-history-title">
+      <h2 id="wom-history-title" class="panel-title">Recent results</h2>
+      <ol class="history-list">
+        @for (entry of store.history(); track $index) {
+        <li class="history-item">
+          <span class="history-label">{{ entry.label }}</span>
+          <time class="history-time" [attr.datetime]="isoOf(entry)">{{ timeOf(entry) }}</time>
+        </li>
+        } @empty {
+        <li class="history-empty">No spins yet.</li>
+        }
+      </ol>
+      @if (store.history().length > 0) {
+      <button type="button" class="button button-ghost" (click)="store.clearHistory()">
+        Clear history
+      </button>
+      }
+    </section>
+  </div>
+</main>
+
+<footer class="footer">
+  <p>Works offline. Your options never leave this device.</p>
+</footer>

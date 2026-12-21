@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200">
+  <!-- Wheel of Misfortune icon (favicon). Original to this project, CC0-1.0. -->
+  <circle r="96" fill="#1f1b16"/>
+  <path fill="#9b2226" stroke="#ffffff" stroke-width="2.20" d="M 0 0 L 0.00 -88.00 A 88 88 0 0 1 62.23 -62.23 Z"/>
+  <path fill="#8a4b08" stroke="#ffffff" stroke-width="2.20" d="M 0 0 L 62.23 -62.23 A 88 88 0 0 1 88.00 0.00 Z"/>
+  <path fill="#5a6412" stroke="#ffffff" stroke-width="2.20" d="M 0 0 L 88.00 0.00 A 88 88 0 0 1 62.23 62.23 Z"/>
+  <path fill="#2d6a4f" stroke="#ffffff" stroke-width="2.20" d="M 0 0 L 62.23 62.23 A 88 88 0 0 1 0.00 88.00 Z"/>
+  <path fill="#005f73" stroke="#ffffff" stroke-width="2.20" d="M 0 0 L 0.00 88.00 A 88 88 0 0 1 -62.23 62.23 Z"/>
+  <path fill="#1d4e89" stroke="#ffffff" stroke-width="2.20" d="M 0 0 L -62.23 62.23 A 88 88 0 0 1 -88.00 0.00 Z"/>
+  <path fill="#6a3d9a" stroke="#ffffff" stroke-width="2.20" d="M 0 0 L -88.00 0.00 A 88 88 0 0 1 -62.23 -62.23 Z"/>
+  <path fill="#8e2c6b" stroke="#ffffff" stroke-width="2.20" d="M 0 0 L -62.23 -62.23 A 88 88 0 0 1 -0.00 -88.00 Z"/>
+  <circle r="12.3" fill="#f3ede4"/>
+  <path fill="#f3ede4" stroke="#1f1b16" stroke-width="2.93" d="M 0 -66 L -16 -98 L 16 -98 Z"/>
+</svg>

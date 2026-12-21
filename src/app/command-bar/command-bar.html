@@ -1,0 +1,36 @@
+<form class="command-bar" (submit)="submit($event)">
+  <div class="command-bar-row">
+    <label class="command-bar-field" for="wom-option-input">
+      <span class="command-bar-label">Add options</span>
+      <input
+        #field
+        id="wom-option-input"
+        class="command-bar-input"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="pizza, tacos, sushi"
+        enterkeyhint="done"
+        [attr.maxlength]="maxLength"
+        [value]="value()"
+        [attr.aria-invalid]="status().error"
+        aria-describedby="wom-option-hint wom-option-status"
+        (input)="onInput($event)"
+        (keydown.escape)="onEscape()"
+      />
+    </label>
+    <button class="button button-secondary" type="submit">Add</button>
+  </div>
+  <p id="wom-option-hint" class="command-bar-hint">
+    Separate several with commas. <kbd>/</kbd> jumps here from anywhere.
+  </p>
+  <p
+    id="wom-option-status"
+    class="command-bar-status"
+    [class.is-error]="status().error"
+    role="status"
+    aria-live="polite"
+  >
+    {{ status().text }}
+  </p>
+</form>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200">
+  <!-- Wheel of Misfortune icon (maskable, content inside the 80% safe zone). Original to this project, CC0-1.0. -->
+  <rect x="-100" y="-100" width="200" height="200" fill="#15120f"/>
+  <circle r="66" fill="#1f1b16"/>
+  <path fill="#9b2226" stroke="#ffffff" stroke-width="1.50" d="M 0 0 L 0.00 -60.00 A 60 60 0 0 1 42.43 -42.43 Z"/>
+  <path fill="#8a4b08" stroke="#ffffff" stroke-width="1.50" d="M 0 0 L 42.43 -42.43 A 60 60 0 0 1 60.00 0.00 Z"/>
+  <path fill="#5a6412" stroke="#ffffff" stroke-width="1.50" d="M 0 0 L 60.00 0.00 A 60 60 0 0 1 42.43 42.43 Z"/>
+  <path fill="#2d6a4f" stroke="#ffffff" stroke-width="1.50" d="M 0 0 L 42.43 42.43 A 60 60 0 0 1 0.00 60.00 Z"/>
+  <path fill="#005f73" stroke="#ffffff" stroke-width="1.50" d="M 0 0 L 0.00 60.00 A 60 60 0 0 1 -42.43 42.43 Z"/>
+  <path fill="#1d4e89" stroke="#ffffff" stroke-width="1.50" d="M 0 0 L -42.43 42.43 A 60 60 0 0 1 -60.00 0.00 Z"/>
+  <path fill="#6a3d9a" stroke="#ffffff" stroke-width="1.50" d="M 0 0 L -60.00 0.00 A 60 60 0 0 1 -42.43 -42.43 Z"/>
+  <path fill="#8e2c6b" stroke="#ffffff" stroke-width="1.50" d="M 0 0 L -42.43 -42.43 A 60 60 0 0 1 -0.00 -60.00 Z"/>
+  <circle r="8.4" fill="#f3ede4"/>
+  <path fill="#f3ede4" stroke="#1f1b16" stroke-width="2.00" d="M 0 -44 L -11 -70 L 11 -70 Z"/>
+</svg>

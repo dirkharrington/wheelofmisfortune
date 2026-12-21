@@ -1,0 +1,24 @@
+/** Fills the array with random 32-bit values, like `crypto.getRandomValues`. */
+export type FillRandom = (array: Uint32Array<ArrayBuffer>) => Uint32Array<ArrayBuffer>;
+
+const RANGE = 2 ** 32;
+
+/**
+ * A uniform integer in [0, n), by rejection sampling (ADR 0003): values at or above the largest multiple of n below
+ * 2^32 are drawn again, so every result has exactly the same chance. Returns 0 when n is below 2 or not an integer.
+ */
+export function randomIndex(n: number, fill: FillRandom): number {
+  if (!Number.isInteger(n) || n < 2) return 0;
+  const limit = RANGE - (RANGE % n);
+  const buffer = new Uint32Array(1);
+  for (;;) {
+    for (const value of fill(buffer)) {
+      if (value < limit) return value % n;
+    }
+  }
+}
+
+/** A uniform fraction in [0, 1) in steps of 1/1000. */
+export function randomFraction(fill: FillRandom): number {
+  return randomIndex(1000, fill) / 1000;
+}

@@ -1,0 +1,172 @@
+# CI: audits, lint, typecheck, unit tests with the 100% coverage gate, repo-policy tests, build, build-output gate and
+# Playwright (desktop + phone, Chromium). Security scanners live in team-gates.yml.
+#
+# Carried over from the chronograph repo, simplified for a small app:
+# - every job installs with --ignore-scripts and checks registry signatures before any dependency code runs
+#   (ASVS 10.3.2);
+# - every action is pinned to a full commit SHA (tag in the trailing comment; resolved for chronograph on 2026-12-10).
+#   Dependabot keeps the pins current;
+# - Playwright installs its Chromium with its own installer instead of chronograph's hash-pinned download. Tighten this
+#   if the threat model needs it (BACKLOG).
+name: ci
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: Audits, lint, typecheck, build and build-output gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install dependencies (lockfile only, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Registry signatures and attestations of installed packages
+        run: npm audit signatures
+
+      - name: Dependency audit, production (fails on High or Critical)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Dependency audit, full tree (report only; osv-scanner in team-gates blocks)
+        run: |
+          if ! npm audit; then
+            echo "::warning::npm audit reports advisories in the full tree (see docs/security/accepted-risks.md)."
+          fi
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npx --no-install prettier --check .
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Build-output gate (CSP and referrer meta, base, no inline code or styles, no source maps)
+        run: node scripts/check-dist.mjs dist
+
+  unit:
+    name: Unit tests (100% coverage gate) and repo-policy tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install dependencies (lockfile only, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Registry signatures and attestations of installed packages
+        run: npm audit signatures
+
+      - name: Unit tests with coverage gate, then repo-policy tests
+        run: npm run test:ci
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  e2e:
+    name: E2E (${{ matrix.project }}, Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, phone]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install dependencies (lockfile only, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Registry signatures and attestations of installed packages
+        run: npm audit signatures
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Chromium for Playwright
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: E2E
+        env:
+          WOM_E2E_PREBUILT: '1'
+          PW_PROJECT: ${{ matrix.project }}
+        run: npx --no-install playwright test --project="$PW_PROJECT"
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.project }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The required check for branch protection. Fails unless every needed job succeeded.
+  required:
+    name: Lint, typecheck, unit tests, build, e2e
+    needs: [static, unit, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every needed job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          if ! jq -e 'length == 3 and all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null; then
+            echo "::error::A required job (static, unit or e2e) did not succeed; see its log."
+            exit 1
+          fi

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+out-tsc/
+.angular/
+playwright-report/
+test-results/
+.DS_Store
+*.local
+.claude/settings.local.json
+.claude/worktrees/
+
+# Local secrets never belong in the repo.
+.env
+.env.*
+!.env.example

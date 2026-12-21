@@ -1,0 +1,19 @@
+{
+  "name": "Wheel of Misfortune",
+  "short_name": "Misfortune",
+  "description": "A decision wheel that works offline. Let fate decide who does it.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#15120f",
+  "theme_color": "#9b2226",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    {
+      "src": "icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
