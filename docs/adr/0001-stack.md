@@ -34,6 +34,13 @@ successful `npm install`, run `node scripts/pin-versions.mjs` to rewrite every r
 It also sets `min-release-age=7`, so npm won't resolve a release less than 7 days old. For an urgent security fix, pass
 `--min-release-age=0` to that one install.
 
+The age rule applies only when npm chooses a version. `npm ci` installs whatever `package-lock.json` lists, however new, so
+a pull request that locks a day-old release still installs in CI. Check the age of new versions when reviewing a lockfile
+change.
+
+`.nvmrc` names a minor version (`24.24`), so an older installed Node 24 can't stand in for it (`engines` needs 24.15 or
+later). Nothing updates it automatically: raise it by hand when a newer Node 24 release has security fixes.
+
 ### Coverage exclusions
 
 `angular.json` measures `src/app/**/*.ts` and excludes only:
