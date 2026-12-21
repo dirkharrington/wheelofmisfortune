@@ -92,3 +92,29 @@ test('nothing bypasses Angular sanitisation or writes HTML', () => {
     );
   }
 });
+
+/** WCAG 2.2 relative luminance of a #rrggbb colour. */
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+test('slice labels meet WCAG AA contrast on every slice colour (axe cannot see the SVG fill)', () => {
+  const css = read(join(repo, 'src/styles.css'));
+  const token = (name) => {
+    const values = [...css.matchAll(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})\\b`, 'gi'))].map(
+      (m) => m[1],
+    );
+    assert.equal(values.length, 1, `--${name} should be defined once, as #rrggbb`);
+    return values[0];
+  };
+  const text = luminance(token('wom-slice-text'));
+  for (let i = 0; i < 8; i++) {
+    const fill = luminance(token(`wom-slice-${i}`));
+    const ratio = (Math.max(text, fill) + 0.05) / (Math.min(text, fill) + 0.05);
+    assert.ok(ratio >= 4.5, `--wom-slice-${i} gives the labels ${ratio.toFixed(2)}:1, below 4.5:1`);
+  }
+});
