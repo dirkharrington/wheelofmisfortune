@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { fitFontSize } from './label-fit';
 import { WHEEL_RADIUS, buildSlices, labelFontSize } from '../domain/wheel-geometry';
 
 /** The wheel drawing. Styles live in src/styles.css (ADR 0002). */
@@ -15,8 +16,13 @@ export class Wheel {
   readonly durationMs = input(0);
 
   protected readonly radius = WHEEL_RADIUS;
-  protected readonly slices = computed(() => buildSlices(this.options()));
-  protected readonly fontSize = computed(() => labelFontSize(this.options().length));
+  protected readonly slices = computed(() => {
+    const max = labelFontSize(this.options().length);
+    return buildSlices(this.options()).map((slice) => ({
+      ...slice,
+      fontSize: fitFontSize(slice.shortLabel, slice.labelX, slice.labelY, max),
+    }));
+  });
   protected readonly transform = computed(() => `rotate(${String(this.rotation())}deg)`);
   protected readonly description = computed(() => {
     const options = this.options();
