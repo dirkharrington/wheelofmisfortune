@@ -6,6 +6,7 @@
 #   cooldown.
 # - Angular packages move together, so they get their own group; so do vitest and its coverage plugin.
 # - typescript 7.x is ignored until typescript-eslint and Angular support it (ADR 0001).
+# - @types/node majors are ignored: the types follow the Node 24 runtime, not the newest Node.
 # - Actions stay pinned by full commit SHA; Dependabot rewrites the SHA and the trailing tag comment.
 version: 2
 updates:
@@ -42,6 +43,9 @@ updates:
     ignore:
       - dependency-name: typescript
         versions: ['>=7.0.0']
+      # Types must match the Node runtime (.nvmrc and engines: 24); move them with a runtime upgrade.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     commit-message:
       prefix: deps
       prefix-development: deps-dev
