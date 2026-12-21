@@ -4,7 +4,7 @@
 #
 # - cooldown: a release must be 7 days old (14 for an npm major) before Dependabot proposes it. Security updates ignore
 #   cooldown.
-# - Angular packages move together, so they get their own group.
+# - Angular packages move together, so they get their own group; so do vitest and its coverage plugin.
 # - typescript 7.x is ignored until typescript-eslint and Angular support it (ADR 0001).
 # - Actions stay pinned by full commit SHA; Dependabot rewrites the SHA and the trailing tag comment.
 version: 2
@@ -49,6 +49,10 @@ updates:
       angular:
         applies-to: version-updates
         patterns: ['@angular/*', '@angular-devkit/*', 'angular-eslint']
+      # @vitest/coverage-v8 pins vitest to its exact version, so a major bump of either alone can't install.
+      vitest:
+        applies-to: version-updates
+        patterns: ['vitest', '@vitest/*']
       production-minor-patch:
         applies-to: version-updates
         dependency-type: production
