@@ -21,7 +21,7 @@ The user asked for Angular instead of chronograph's React.
 | Unit tests | `@angular/build:unit-test` with the Vitest runner, jsdom, `@vitest/coverage-v8` | Thresholds 100/100/100/100 in `angular.json` (`coverageThresholds`) |
 | Repo-policy tests | `node --test tests/*.test.mjs` | No dependencies: assets, styles, CSP source and the build-output gate |
 | E2E | Playwright, projects `desktop` (1280x800) and `phone` (360x780, touch), axe in every page state | `scripts/serve-dist.mjs` serves `dist/` under `/wheelofmisfortune/`, as GitHub Pages does |
-| Lint | ESLint 9 + typescript-eslint (strict, type-checked) + angular-eslint (including template accessibility) | ESLint 10 once angular-eslint's peer range includes it |
+| Lint | ESLint 10 + typescript-eslint (strict, type-checked) + angular-eslint (including template accessibility) | angular-eslint 22 and typescript-eslint 8 both list ESLint 10 in their peer ranges |
 | Format | Prettier, chronograph's settings | |
 | Runtime | Node.js **24 LTS** for dev and CI | Chronograph uses Node 26; Angular 22's supported Node range is confirmed for 24, so 24 is the safe pick. Revisit when Angular lists 26 |
 | Randomness | `crypto.getRandomValues` with rejection sampling (ADR 0003) | |
@@ -39,8 +39,9 @@ a pull request that locks a day-old release still installs in CI. Check the age 
 change.
 
 `.nvmrc` stays at `24`, not a minor version. Node often ships security fixes as a new minor, and nothing raises `.nvmrc`
-automatically. CI sets `check-latest: true`, so each run uses the newest Node 24. `engines` states the 24.15 minimum; npm
-only warns when a local Node is older.
+automatically. CI sets `check-latest: true`, so each run looks up the newest Node 24 that `setup-node` offers, usually within
+days of its release. If the lookup fails, the run uses the runner's cached Node 24 and still passes. `engines` states the
+24.15 minimum; npm only warns when a local Node is older.
 
 ### Coverage exclusions
 
