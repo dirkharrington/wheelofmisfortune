@@ -36,7 +36,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          # Fetch the newest Node 24, not the runner's cached one, so security releases arrive at once.
+          # Look up the newest Node 24 setup-node offers, usually within days of release; if that fails, use the cached one.
           check-latest: true
           package-manager-cache: false
 
@@ -85,7 +85,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          # Fetch the newest Node 24, not the runner's cached one, so security releases arrive at once.
+          # Look up the newest Node 24 setup-node offers, usually within days of release; if that fails, use the cached one.
           check-latest: true
           package-manager-cache: false
 
@@ -126,7 +126,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          # Fetch the newest Node 24, not the runner's cached one, so security releases arrive at once.
+          # Look up the newest Node 24 setup-node offers, usually within days of release; if that fails, use the cached one.
           check-latest: true
           package-manager-cache: false
 
