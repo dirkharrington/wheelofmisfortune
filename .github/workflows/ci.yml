@@ -42,7 +42,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Registry signatures and attestations of installed packages
-        run: npm audit signatures
+        # Only checks what npm ci installed, so the .npmrc release-age rule must not hide young locked versions.
+        run: npm audit signatures --min-release-age=0
 
       - name: Dependency audit, production (fails on High or Critical)
         run: npm audit --omit=dev --audit-level=high
@@ -88,7 +89,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Registry signatures and attestations of installed packages
-        run: npm audit signatures
+        # Only checks what npm ci installed, so the .npmrc release-age rule must not hide young locked versions.
+        run: npm audit signatures --min-release-age=0
 
       - name: Unit tests with coverage gate, then repo-policy tests
         run: npm run test:ci
@@ -126,7 +128,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Registry signatures and attestations of installed packages
-        run: npm audit signatures
+        # Only checks what npm ci installed, so the .npmrc release-age rule must not hide young locked versions.
+        run: npm audit signatures --min-release-age=0
 
       - name: Build
         run: npm run build
