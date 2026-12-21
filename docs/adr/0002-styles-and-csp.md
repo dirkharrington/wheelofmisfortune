@@ -1,6 +1,6 @@
 # ADR 0002: All styles in one global stylesheet
 
-- Status: **Proposed**
+- Status: **Accepted** (2026-12-21, by the user)
 - Date: 2026-12-21
 
 ## Context
