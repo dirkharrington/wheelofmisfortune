@@ -9,3 +9,5 @@ contracts
 CLAUDE.md
 ASSETS.md
 BACKLOG.md
+# The CSP <meta> must stay on one line: tests/policy.test.mjs diffs this file against index.html by line.
+src/index.prod.html
