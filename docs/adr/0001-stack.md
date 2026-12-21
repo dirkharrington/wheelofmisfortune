@@ -1,6 +1,6 @@
 # ADR 0001: Stack
 
-- Status: **Proposed** (scaffolded 2026-12-21; becomes Accepted after the first green CI run)
+- Status: **Accepted** (2026-12-21, by the user, after the first green CI run on `main`)
 - Date: 2026-12-21
 - Deciders: user (confirm), architect (proposal)
 
