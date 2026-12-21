@@ -1,0 +1,101 @@
+import type { Platform } from '../platform/platform';
+
+/** An in-memory Storage that can be told to fail, for tests. */
+export class MemoryStorage implements Storage {
+  failReads = false;
+  failWrites = false;
+  private readonly items = new Map<string, string>();
+
+  get length(): number {
+    return this.items.size;
+  }
+
+  clear(): void {
+    this.items.clear();
+  }
+
+  getItem(key: string): string | null {
+    if (this.failReads) throw new DOMException('blocked', 'SecurityError');
+    return this.items.get(key) ?? null;
+  }
+
+  key(index: number): string | null {
+    return [...this.items.keys()][index] ?? null;
+  }
+
+  removeItem(key: string): void {
+    this.items.delete(key);
+  }
+
+  setItem(key: string, value: string): void {
+    if (this.failWrites) throw new DOMException('full', 'QuotaExceededError');
+    this.items.set(key, value);
+  }
+}
+
+interface PendingTimer {
+  callback: () => void;
+  delayMs: number;
+  cancelled: boolean;
+}
+
+/** A Platform for tests: deterministic random values, manual timers and switchable media queries. */
+export class FakePlatform implements Platform {
+  storage: Storage | null = new MemoryStorage();
+  reducedMotion = false;
+  dark = false;
+  nowMs = 1_700_000_000_000;
+  /** Values handed out by fillRandom, in turn; 0 once they run out. */
+  randomValues: number[] = [];
+  readonly timers: PendingTimer[] = [];
+  private readonly schemeListeners = new Set<() => void>();
+
+  fillRandom = (array: Uint32Array<ArrayBuffer>): Uint32Array<ArrayBuffer> => {
+    array[0] = this.randomValues.shift() ?? 0;
+    return array;
+  };
+
+  now(): number {
+    return this.nowMs;
+  }
+
+  setTimer(callback: () => void, delayMs: number): () => void {
+    const timer: PendingTimer = { callback, delayMs, cancelled: false };
+    this.timers.push(timer);
+    return () => {
+      timer.cancelled = true;
+    };
+  }
+
+  /** Runs every pending, uncancelled timer. */
+  flushTimers(): void {
+    for (const timer of this.timers.splice(0)) {
+      if (!timer.cancelled) timer.callback();
+    }
+  }
+
+  prefersReducedMotion(): boolean {
+    return this.reducedMotion;
+  }
+
+  prefersDark(): boolean {
+    return this.dark;
+  }
+
+  onColorSchemeChange(listener: () => void): () => void {
+    this.schemeListeners.add(listener);
+    return () => {
+      this.schemeListeners.delete(listener);
+    };
+  }
+
+  /** Simulates the system switching colour scheme. */
+  setDark(dark: boolean): void {
+    this.dark = dark;
+    for (const listener of this.schemeListeners) listener();
+  }
+
+  get schemeListenerCount(): number {
+    return this.schemeListeners.size;
+  }
+}

@@ -1,0 +1,78 @@
+# Wheel of Misfortune
+
+A decision wheel for the desktop. Type the options, press Space, and let fate decide who takes out the trash. It works
+offline, remembers your wheel, and needs no account.
+
+**Try it:** https://dirkharrington.github.io/wheelofmisfortune/ (after the first deploy)
+
+## Features
+
+- **Quick entry.** One bar takes one option or several at once: `pizza, tacos, sushi`. A live line under the bar says
+  what will be added, or why not (duplicate, too long, wheel full).
+- **Fair spins.** The winner is drawn with `crypto.getRandomValues` and rejection sampling, so every slice has exactly
+  the same chance. The animation only shows the result; it doesn't decide it.
+- **Misfortune mode.** Optionally remove the winner after each spin, until nobody is left to blame.
+- **Recent results.** The last 10 winners, newest first.
+- **Light, Dark or System theme.**
+- **Offline and installable.** Once loaded, it works with no network and can be installed as an app.
+- **Private by design.** No backend, no account, no analytics. Your options stay in your browser's local storage.
+- **Keyboard first,** and usable on phones down to 360 px wide. Reduced motion skips the spin animation.
+
+## Keyboard
+
+| Key                                       | Action               |
+| ----------------------------------------- | -------------------- |
+| <kbd>/</kbd>                              | Focus the option bar |
+| <kbd>Enter</kbd> (in the bar)             | Add the option(s)    |
+| <kbd>Esc</kbd> (in the bar)               | Clear the bar        |
+| <kbd>Space</kbd> (outside fields/buttons) | Spin                 |
+
+## Development
+
+You need Node 24 (see `.nvmrc`).
+
+```bash
+npm ci
+npm start            # dev server on http://localhost:4200
+npm run lint
+npm run typecheck
+npm run test:ci      # Vitest through the Angular CLI with the 100% coverage gate, then repo-policy tests
+npm run e2e          # Playwright, desktop and phone (builds and serves on port 4173)
+npm run build        # production build in dist/
+```
+
+The stack is Angular 22 (standalone components, signals, zoneless change detection), TypeScript 6, the Angular service
+worker, Vitest with coverage-v8 through `ng test`, and Playwright with axe. Coverage must stay at 100% for statements,
+branches, functions and lines.
+
+## Project layout
+
+| Path             | What's there                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `src/app/`       | `domain/` (pure logic), `storage/`, `platform/`, `wheel/`, `command-bar/`, the app shell |
+| `src/styles.css` | Theme tokens and every style in the app (components carry none; see ADR 0002)            |
+| `e2e/`           | Playwright end-to-end, accessibility, layout and offline tests                           |
+| `tests/`         | Repo-policy tests (assets, styles, build-output gate), run with `node --test`            |
+| `contracts/`     | Module and storage contracts the code is built against                                   |
+| `docs/adr/`      | Architecture decision records                                                            |
+| `docs/security/` | CSP and accepted risks                                                                   |
+| `ASSETS.md`      | Licence and source for every bundled icon                                                |
+
+## Deployment
+
+Every merge to `main` deploys to GitHub Pages through `.github/workflows/pages.yml`, after CI and the security gates
+pass. `main` should accept changes only through pull requests with the required checks green.
+
+## Security
+
+The baseline is OWASP ASVS 4.0.3 Level 1. The app ships a strict Content Security Policy and makes no runtime network
+calls beyond its own files. CI runs lint, the coverage gate, a build-output gate, `npm audit`, registry signature
+checks, gitleaks (full history), osv-scanner, semgrep, trivy and zizmor. See `docs/security/`.
+
+## Name
+
+A parody name. The app has no connection to any TV game show and uses none of a show's look, wording or marks.
+
+## Credits
+
+The icons are original to this project (CC0-1.0). See [ASSETS.md](ASSETS.md).

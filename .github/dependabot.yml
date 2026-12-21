@@ -1,0 +1,62 @@
+# Dependabot version updates for npm and GitHub Actions (ASVS 14.2.1, 10.3.2). Dependabot only proposes; a person
+# reviews and merges. Every merge to main deploys through pages.yml, so a Dependabot PR must pass ci and team-gates
+# like any other PR. Don't turn on auto-merge.
+#
+# - cooldown: a release must be 7 days old (14 for an npm major) before Dependabot proposes it. Security updates ignore
+#   cooldown.
+# - Angular packages move together, so they get their own group.
+# - typescript 7.x is ignored until typescript-eslint and Angular support it (ADR 0001).
+# - Actions stay pinned by full commit SHA; Dependabot rewrites the SHA and the trailing tag comment.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci
+    groups:
+      actions-minor-patch:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:30'
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    open-pull-requests-limit: 5
+    versioning-strategy: increase
+    ignore:
+      - dependency-name: typescript
+        versions: ['>=7.0.0']
+    commit-message:
+      prefix: deps
+      prefix-development: deps-dev
+    groups:
+      angular:
+        applies-to: version-updates
+        patterns: ['@angular/*', '@angular-devkit/*', 'angular-eslint']
+      production-minor-patch:
+        applies-to: version-updates
+        dependency-type: production
+        update-types: [minor, patch]
+      development-minor-patch:
+        applies-to: version-updates
+        dependency-type: development
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ['*']

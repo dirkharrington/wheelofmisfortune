@@ -1,0 +1,11 @@
+# gitleaks configuration for the secret scan in .github/workflows/team-gates.yml, which scans the full git history of
+# every pull request and of main (ASVS 4.0.3 2.10.4, 14.1.1).
+#
+# The default rules of the gitleaks release pinned in team-gates.yml, unchanged. Allowlist: none. Add an entry only for
+# a reviewed false positive, scoped to its exact path, with a comment that says why. Inline `gitleaks:allow` comments
+# and .gitleaksignore files are ignored in CI, so this file is the only place a finding can be allowlisted.
+
+title = "wheelofmisfortune"
+
+[extend]
+useDefault = true

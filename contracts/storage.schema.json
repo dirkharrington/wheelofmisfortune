@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "wheelofmisfortune/storage/v1",
+  "title": "localStorage key wheelofmisfortune:v1",
+  "description": "ADR 0004. Readers validate field by field and fall back to defaults; this schema documents the shape writers produce.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["options", "eliminate", "history", "theme"],
+  "properties": {
+    "options": {
+      "type": "array",
+      "maxItems": 24,
+      "items": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^,]+$" },
+      "description": "Normalised labels, 1 to 40 code points each (maxLength is in UTF-16 units), no case-insensitive duplicates."
+    },
+    "eliminate": { "type": "boolean", "description": "Misfortune mode: remove the winner after each spin." },
+    "history": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "atMs"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "atMs": { "type": "integer", "minimum": 0, "description": "Epoch milliseconds from Platform.now()." }
+        }
+      },
+      "description": "Most recent first."
+    },
+    "theme": { "enum": ["system", "light", "dark"] }
+  }
+}

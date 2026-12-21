@@ -1,0 +1,85 @@
+# Security gates, carried over from the chronograph repo: workflow hygiene (zizmor), SAST (semgrep), full-history
+# secret scan (gitleaks, checksum-verified download), dependency advisories (osv-scanner, checksum-verified) and
+# trivy (dependencies, secrets, misconfiguration). Tool versions, checksums and the trivy image digest are the ones
+# chronograph pinned on 2026-12-10; Dependabot can't see them, so bump them by hand.
+name: team-gates
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: team-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    name: Workflow hygiene, SAST, dependency and secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Workflow and Dependabot hygiene (pinned actions, least-privilege permissions, update cooldown)
+        run: pipx run zizmor==1.33.1 --offline .github/workflows .github/dependabot.yml
+
+      - name: SAST (fails on findings)
+        run: >-
+          pipx run semgrep==1.189.0 scan --metrics=off --error
+          --config p/javascript --config p/typescript
+          --config p/secrets --config p/github-actions
+
+      - name: Secret scan, full git history (gitleaks; fails on any finding)
+        shell: bash
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          if [ "$(git rev-parse --is-shallow-repository)" != false ]; then
+            echo "::error::shallow clone: the history scan needs fetch-depth 0."
+            exit 1
+          fi
+          if [ -e .gitleaksignore ]; then
+            echo "::error::.gitleaksignore is not allowed; allowlist in .gitleaks.toml with a reason."
+            exit 1
+          fi
+          work="${RUNNER_TEMP}/gitleaks"
+          mkdir -p "$work/bin" "$work/no-ignore"
+          curl -q --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL --retry 3 --retry-delay 5 \
+            -o "$work/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $work/gitleaks.tar.gz" | sha256sum --check --strict -
+          tar -xzf "$work/gitleaks.tar.gz" -C "$work/bin" gitleaks
+          "$work/bin/gitleaks" git --no-banner --redact --ignore-gitleaks-allow --config .gitleaks.toml \
+            --gitleaks-ignore-path "$work/no-ignore" .
+          "$work/bin/gitleaks" dir --no-banner --redact --ignore-gitleaks-allow --config .gitleaks.toml \
+            --gitleaks-ignore-path "$work/no-ignore" .
+
+      - name: Dependency vulnerability scan of package-lock.json (osv-scanner; fails on any advisory not accepted)
+        shell: bash
+        env:
+          OSV_SCANNER_VERSION: 2.7.1
+          OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+        run: |
+          set -euo pipefail
+          osv="${RUNNER_TEMP}/osv-scanner"
+          curl -q --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL --retry 3 --retry-delay 5 \
+            -o "$osv" \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  $osv" | sha256sum --check --strict -
+          chmod +x "$osv"
+          "$osv" scan source --config osv-scanner.toml --lockfile package-lock.json
+
+      - name: Secrets, dependency and misconfiguration scan (trivy; fails on High/Critical)
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src \
+            aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 .

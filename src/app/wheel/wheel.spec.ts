@@ -1,0 +1,43 @@
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it } from 'vitest';
+import { textOf } from '../testing/dom';
+import { Wheel } from './wheel';
+
+async function render(options: readonly string[], rotation = 0, durationMs = 0) {
+  const fixture = TestBed.createComponent(Wheel);
+  fixture.componentRef.setInput('options', options);
+  fixture.componentRef.setInput('rotation', rotation);
+  fixture.componentRef.setInput('durationMs', durationMs);
+  await fixture.whenStable();
+  return fixture.nativeElement as HTMLElement;
+}
+
+describe('Wheel', () => {
+  it('draws one slice and one label per option', async () => {
+    const element = await render(['Dishes', 'Trash', 'Laundry']);
+    expect(element.querySelectorAll('path.slice')).toHaveLength(3);
+    const labels = [...element.querySelectorAll('text.slice-label')].map(textOf);
+    expect(labels).toEqual(['Dishes', 'Trash', 'Laundry']);
+    expect(element.querySelector('svg')?.getAttribute('aria-label')).toBe(
+      'Wheel with 3 options: Dishes, Trash, Laundry',
+    );
+    expect(element.querySelector('path.slice')?.getAttribute('data-color')).toBe('0');
+    expect(element.querySelector('text.slice-label')?.getAttribute('transform')).toMatch(
+      /^rotate\(-?[\d.]+ -?[\d.]+ -?[\d.]+\)$/,
+    );
+  });
+
+  it('applies the rotation and transition time', async () => {
+    const element = await render(['a', 'b'], 1890, 4200);
+    const rotor = element.querySelector<SVGGElement>('g.wheel-rotor');
+    expect(rotor?.style.transform).toBe('rotate(1890deg)');
+    expect(rotor?.style.transitionDuration).toBe('4200ms');
+  });
+
+  it('draws an empty wheel', async () => {
+    const element = await render([]);
+    expect(element.querySelectorAll('path.slice')).toHaveLength(0);
+    expect(element.querySelector('circle.slice-empty')).not.toBeNull();
+    expect(element.querySelector('svg')?.getAttribute('aria-label')).toBe('Empty wheel');
+  });
+});

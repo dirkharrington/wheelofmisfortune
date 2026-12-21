@@ -1,0 +1,31 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { WHEEL_RADIUS, buildSlices, labelFontSize } from '../domain/wheel-geometry';
+
+/** The wheel drawing. Styles live in src/styles.css (ADR 0002). */
+@Component({
+  selector: 'wom-wheel',
+  templateUrl: './wheel.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class Wheel {
+  readonly options = input.required<readonly string[]>();
+  /** Clockwise, in degrees. */
+  readonly rotation = input(0);
+  /** Transition time for the next rotation change; 0 for none. */
+  readonly durationMs = input(0);
+
+  protected readonly radius = WHEEL_RADIUS;
+  protected readonly slices = computed(() => buildSlices(this.options()));
+  protected readonly fontSize = computed(() => labelFontSize(this.options().length));
+  protected readonly transform = computed(() => `rotate(${String(this.rotation())}deg)`);
+  protected readonly description = computed(() => {
+    const options = this.options();
+    return options.length === 0
+      ? 'Empty wheel'
+      : `Wheel with ${String(options.length)} options: ${options.join(', ')}`;
+  });
+
+  protected labelTransform(rotation: number, x: number, y: number): string {
+    return `rotate(${String(rotation)} ${String(x)} ${String(y)})`;
+  }
+}

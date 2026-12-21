@@ -1,0 +1,188 @@
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { indexAtPointer } from '../domain/wheel-geometry';
+import { PLATFORM } from '../platform/platform';
+import { STORAGE_KEY, defaultState, readState, writeState } from '../storage/persisted-state';
+import { FakePlatform } from '../testing/fake-platform';
+import { EXTRA_TURNS, SPIN_MS, WheelStore } from './wheel.store';
+
+describe('WheelStore', () => {
+  let platform: FakePlatform;
+
+  function createStore(): WheelStore {
+    TestBed.configureTestingModule({ providers: [{ provide: PLATFORM, useValue: platform }] });
+    return TestBed.inject(WheelStore);
+  }
+
+  function stored() {
+    return readState(platform.storage);
+  }
+
+  beforeEach(() => {
+    platform = new FakePlatform();
+  });
+
+  it('starts from the defaults when nothing is stored', () => {
+    const store = createStore();
+    expect(store.options()).toEqual(defaultState().options);
+    expect(store.eliminate()).toBe(false);
+    expect(store.history()).toEqual([]);
+    expect(store.theme()).toBe('system');
+    expect(store.rotation()).toBe(0);
+    expect(store.spinDurationMs()).toBe(0);
+    expect(store.spinning()).toBe(false);
+    expect(store.result()).toBeNull();
+    expect(store.canSpin()).toBe(true);
+  });
+
+  it('starts from stored state', () => {
+    writeState(platform.storage, {
+      options: ['A', 'B'],
+      eliminate: true,
+      history: [{ label: 'A', atMs: 5 }],
+      theme: 'dark',
+    });
+    const store = createStore();
+    expect(store.options()).toEqual(['A', 'B']);
+    expect(store.eliminate()).toBe(true);
+    expect(store.history()).toEqual([{ label: 'A', atMs: 5 }]);
+    expect(store.theme()).toBe('dark');
+  });
+
+  it('adds options and persists them', () => {
+    const store = createStore();
+    store.clear();
+    expect(store.add('pizza, tacos')).toEqual({ ok: true, labels: ['pizza', 'tacos'] });
+    expect(store.options()).toEqual(['pizza', 'tacos']);
+    expect(stored().options).toEqual(['pizza', 'tacos']);
+  });
+
+  it('adds nothing for invalid input', () => {
+    const store = createStore();
+    const before = store.options();
+    expect(store.add('Do the dishes')).toEqual({ ok: false, error: 'duplicate' });
+    expect(store.options()).toBe(before);
+  });
+
+  it('removes and clears options', () => {
+    const store = createStore();
+    store.remove('Do the dishes');
+    expect(store.options()).not.toContain('Do the dishes');
+    expect(stored().options).not.toContain('Do the dishes');
+    store.clear();
+    expect(store.options()).toEqual([]);
+    expect(store.canSpin()).toBe(false);
+  });
+
+  it('saves settings', () => {
+    const store = createStore();
+    store.setEliminate(true);
+    store.setTheme('light');
+    expect(store.eliminate()).toBe(true);
+    expect(store.theme()).toBe('light');
+    expect(stored().eliminate).toBe(true);
+    expect(stored().theme).toBe('light');
+  });
+
+  it('spins to the drawn winner and records it when the timer fires', () => {
+    const store = createStore();
+    store.clear();
+    store.add('a, b, c, d');
+    // randomIndex(4) takes 6 % 4 = 2; randomFraction takes 500 / 1000 = 0.5, so jitter 0.
+    platform.randomValues = [6, 500];
+    platform.nowMs = 123;
+
+    expect(store.spin()).toBe(true);
+    expect(store.spinning()).toBe(true);
+    expect(store.canSpin()).toBe(false);
+    expect(store.spinDurationMs()).toBe(SPIN_MS);
+    expect(store.rotation()).toBeGreaterThanOrEqual(EXTRA_TURNS * 360);
+    expect(indexAtPointer(store.rotation(), 4)).toBe(2);
+    expect(platform.timers.map((t) => t.delayMs)).toEqual([SPIN_MS]);
+    expect(store.result()).toBeNull();
+
+    platform.flushTimers();
+    expect(store.spinning()).toBe(false);
+    expect(store.result()).toBe('c');
+    expect(store.history()).toEqual([{ label: 'c', atMs: 123 }]);
+    expect(store.options()).toEqual(['a', 'b', 'c', 'd']);
+    expect(stored().history).toEqual([{ label: 'c', atMs: 123 }]);
+  });
+
+  it('removes the winner in misfortune mode', () => {
+    const store = createStore();
+    store.clear();
+    store.add('a, b, c');
+    store.setEliminate(true);
+    platform.randomValues = [1];
+    store.spin();
+    platform.flushTimers();
+    expect(store.result()).toBe('b');
+    expect(store.options()).toEqual(['a', 'c']);
+    expect(stored().options).toEqual(['a', 'c']);
+  });
+
+  it('skips the animation with reduced motion', () => {
+    platform.reducedMotion = true;
+    const store = createStore();
+    store.spin();
+    expect(store.spinDurationMs()).toBe(0);
+    expect(platform.timers.map((t) => t.delayMs)).toEqual([0]);
+  });
+
+  it('keeps the newest results, at most 10', () => {
+    const store = createStore();
+    for (let i = 0; i < 12; i += 1) {
+      platform.nowMs = i;
+      store.spin();
+      platform.flushTimers();
+    }
+    expect(store.history()).toHaveLength(10);
+    expect(store.history()[0]?.atMs).toBe(11);
+    store.clearHistory();
+    expect(store.history()).toEqual([]);
+    expect(stored().history).toEqual([]);
+  });
+
+  it('ignores changes while spinning', () => {
+    const store = createStore();
+    store.spin();
+    expect(store.spin()).toBe(false);
+    expect(store.add('new one')).toEqual({ ok: false, error: 'spinning' });
+    store.remove('Do the dishes');
+    store.clear();
+    expect(store.options()).toEqual(defaultState().options);
+  });
+
+  it('refuses to spin with fewer than two options', () => {
+    const store = createStore();
+    store.clear();
+    store.add('alone');
+    expect(store.spin()).toBe(false);
+    expect(platform.timers).toEqual([]);
+  });
+
+  it('keeps working when storage fails', () => {
+    platform.storage = null;
+    const store = createStore();
+    store.clear();
+    expect(store.add('a, b')).toEqual({ ok: true, labels: ['a', 'b'] });
+    expect(store.options()).toEqual(['a', 'b']);
+  });
+
+  it('destroys cleanly when idle', () => {
+    const store = createStore();
+    TestBed.resetTestingModule();
+    expect(store.spinning()).toBe(false);
+  });
+
+  it('cancels a running spin when destroyed', () => {
+    const store = createStore();
+    store.spin();
+    TestBed.resetTestingModule();
+    expect(platform.timers[0]?.cancelled).toBe(true);
+    platform.flushTimers();
+    expect(store.result()).toBeNull();
+    expect(platform.storage?.getItem(STORAGE_KEY)).toBeNull();
+  });
+});

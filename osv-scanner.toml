@@ -1,0 +1,6 @@
+# Advisories the osv-scanner step in .github/workflows/team-gates.yml may ignore when it scans package-lock.json
+# (ASVS 4.0.3 14.2.1). This file mirrors docs/security/accepted-risks.md: one entry per advisory accepted there, with
+# ignoreUntil on that row's Expires date. Every other advisory fails the step.
+
+# Nothing is accepted at present. To accept one, replace this line with an [[IgnoredVulns]] table per advisory.
+IgnoredVulns = []
