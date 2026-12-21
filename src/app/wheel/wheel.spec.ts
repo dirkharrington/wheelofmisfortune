@@ -27,6 +27,16 @@ describe('Wheel', () => {
     );
   });
 
+  it('shrinks only the labels that would not fit', async () => {
+    const element = await render(['Dishes', 'Take out the trash', 'Laundry']);
+    const sizes = [...element.querySelectorAll('text.slice-label')].map((label) =>
+      Number(label.getAttribute('font-size')),
+    );
+    expect(sizes[0]).toBe(11);
+    expect(sizes[1]).toBeLessThan(11);
+    expect(sizes[2]).toBe(11);
+  });
+
   it('applies the rotation and transition time', async () => {
     const element = await render(['a', 'b'], 1890, 4200);
     const rotor = element.querySelector<SVGGElement>('g.wheel-rotor');
