@@ -32,5 +32,5 @@ and the user accepts it in `docs/security/accepted-risks.md`.
 
 ## Commands
 `npm run check` runs everything below except e2e, at the same time (about 4 seconds).
-`npm run lint`, `npm run typecheck`, `npm run test:ci` (unit tests with the coverage gate, then the repo-policy tests),
+`npm run lint`, `npm run typecheck`, `npm run test:ci` (unit tests with the coverage gate, and the repo-policy tests),
 `npm run e2e`, `npm run build`.

@@ -27,9 +27,6 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Workflow and Dependabot hygiene (pinned actions, least-privilege permissions, update cooldown)
-        run: pipx run zizmor==1.33.1 --offline .github/workflows .github/dependabot.yml
-
       - name: Secret scan, full git history (gitleaks; fails on any finding)
         shell: bash
         env:
@@ -72,10 +69,12 @@ jobs:
           chmod +x "$osv"
           "$osv" scan source --config osv-scanner.toml --lockfile package-lock.json
 
-      # The two slow scanners run at the same time; the step fails if either does.
-      - name: SAST (semgrep; fails on findings), and secrets, dependencies and misconfiguration (trivy; High/Critical)
+      # These scanners run at the same time; the step fails if any of them does. zizmor checks for pinned actions,
+      # least-privilege permissions and the update cooldown.
+      - name: Workflow hygiene (zizmor), SAST (semgrep), and secrets, dependencies and misconfiguration (trivy)
         run: >-
           node scripts/parallel.mjs
+          "pipx run zizmor==1.33.1 --offline .github/workflows .github/dependabot.yml"
           "pipx run semgrep==1.189.0 scan --metrics=off --error
           --config p/javascript --config p/typescript
           --config p/secrets --config p/github-actions"
