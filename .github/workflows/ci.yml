@@ -126,15 +126,15 @@ jobs:
       - name: Start installing fonts
         run: |
           cat >"$RUNNER_TEMP/fonts.sh" <<'EOF'
-          # The package mirror sometimes hangs. Every download has a time limit and is retried; installing has neither,
-          # because stopping dpkg halfway would leave it broken.
+          # The package mirror sometimes hangs. Every download is retried and has a time limit, short at first because it
+          # normally takes 1 to 4 seconds. Installing has neither, because stopping dpkg halfway would leave it broken.
           fonts="fonts-freefont-ttf fonts-ipafont-gothic fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei
             xfonts-cyrillic xfonts-scalable"
           net="-q -o Acquire::http::Timeout=5 -o Acquire::https::Timeout=5 -o Acquire::Retries=2"
-          for attempt in 1 2 3 4; do
-            echo "attempt $attempt, $(date -u +%T)"
-            if sudo timeout -k 2 25 apt-get update $net &&
-              sudo timeout -k 2 25 apt-get install -y --no-install-recommends --download-only $net $fonts; then
+          for limit in 10 15 30 60; do
+            echo "attempt with a $limit s limit, $(date -u +%T)"
+            if sudo timeout -k 2 "$limit" apt-get update $net &&
+              sudo timeout -k 2 "$limit" apt-get install -y --no-install-recommends --download-only $net $fonts; then
               sudo apt-get install -y -q --no-install-recommends --no-download $fonts && exit 0
             fi
           done
