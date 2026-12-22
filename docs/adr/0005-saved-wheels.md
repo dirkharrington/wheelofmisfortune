@@ -70,7 +70,7 @@ origin can read and change the key (`docs/security/accepted-risks.md`), so the a
 | Script or markup in a stored name or label | Angular interpolation and attribute bindings only, never `innerHTML`. The policy test and the CSP back this up | frontend | 5.3.3 |
 | Tampered or huge stored data | `JSON.parse`, then type, length, count and duplicate checks. Only known fields are copied, and at most 10 wheels are kept | frontend | 5.1.3, 5.1.4, 5.5.4 |
 | Misleading text (bidi or control characters) in a name | `normalizeLabel` on input; a stored name that isn't normalised is skipped. The function composes to NFC last, so whatever it accepts is still valid when read back | frontend | 5.1.3 |
-| Another site on the origin replaces, deletes or fills the storage with valid-looking data | Not preventable here. Covered by the accepted shared-origin risk (`docs/security/accepted-risks.md`) | architect | 5.1.4 |
+| Another site on the origin replaces, deletes or fills the storage with valid-looking data | Not preventable here. Covered by the accepted shared-origin risk (`docs/security/accepted-risks.md`) | architect | - |
 | Personal details in names, readable by other sites on the origin | Data class stays public, as in ADR 0004. Nothing leaves the device and nothing is logged. Each wheel can be deleted in the app | frontend | 8.2.2, 8.3.2 |
 | Framing: a tricked click could load, replace or delete a saved wheel | No new control. The accepted framing risk lists what a click can change, so its wording grows to include saved wheels when the feature ships (accepted by the user on 2026-12-22) | devsecops | 14.4.7 |
 

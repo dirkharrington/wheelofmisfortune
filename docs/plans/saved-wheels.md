@@ -2,7 +2,7 @@
 
 - Status: approved by the user on 2026-12-22
 - Decisions and threat model: `docs/adr/0005-saved-wheels.md`
-- Contract: `contracts/modules.md` 1.1.0 (additions only), `contracts/saved-wheels.schema.json`
+- Contract: `contracts/modules.md` 1.1.0 (additions, and `normalizeLabel` now composes to NFC last), `contracts/saved-wheels.schema.json`
 - Builder: one ux-frontend. There is no backend and there are no new dependencies.
 
 ## Goal
@@ -84,7 +84,7 @@ line never promises an undo that is gone.
 
 - Esc in the name field clears it. Space and `/` keep working as they do now: a focused field or button handles its own
   Space, so Space on Load loads and doesn't spin. The next Space is on Spin, so it spins the loaded wheel.
-- Load, ×, Undo and Spin ignore repeated keydowns (`event.repeat`), so holding a key acts once.
+- Load, ×, Undo, Spin and Enter in the name field ignore repeated keydowns (`event.repeat`), so holding a key acts once.
 - Focus must never fall back to the page body, where the next Space would spin.
 - Load, delete and Undo are disabled while the wheel spins. The form stays usable and answers with the `spinning` message,
   as the option bar does.
@@ -148,7 +148,9 @@ devsecops then reviews the branch against the table in ADR 0005.
 - **Undo a replace after another tab replaced it too:** `exists`, and the other tab's version is intact.
 - **First read fails:** the panel says storage can't be read, not "No saved wheels yet."
 - **Unparseable stored text:** the list is empty and the next save works.
-- **Invisible name:** a name of only U+200B is refused as empty.
+- **Invisible name:** a name of only U+200B is refused as empty. A visible character is one that is neither white
+  space, a control character nor `\p{Default_Ignorable_Code_Point}`.
+- **Holding Enter in the name field, stale tab:** the first submit gets `exists`; the repeats don't replace the stored wheel.
 - **Holding Enter on Load (e2e):** the wheel loads and doesn't spin.
 - **Loading twice:** load over unsaved options, then load the same wheel again. Undo still brings back the unsaved options.
 - **Undo lapses:** load, then add an option. Undo disappears and the added option stays.
