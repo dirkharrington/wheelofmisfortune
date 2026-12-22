@@ -29,5 +29,6 @@ default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-sr
 | `object-src 'none'` | No plugins. |
 | `upgrade-insecure-requests` | Any `http:` subresource URL is fetched as `https:`. |
 
-`frame-ancestors` can't be set from a meta element, so clickjacking protection depends on the host. The app has no
-state-changing actions worth framing for (ASVS 14.4.7 noted, not applicable at L1 for a static, no-account app).
+`frame-ancestors` can't be set from a meta element, so clickjacking protection depends on the host, and
+GitHub Pages can't send the header. ASVS 14.4.7 (Level 1) is therefore not met; the user accepted the risk in
+[accepted-risks.md](accepted-risks.md).
