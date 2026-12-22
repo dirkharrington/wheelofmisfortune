@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { MAX_INPUT_CODE_UNITS } from './options';
+import {
+  MAX_NAME_LENGTH,
+  MAX_WHEELS,
+  type SavedWheel,
+  WHEELS_ERROR_MESSAGES,
+  checkSave,
+  isValidName,
+} from './saved-wheel';
+
+const options = ['pizza', 'tacos'];
+const full: SavedWheel[] = Array.from({ length: MAX_WHEELS }, (_, i) => ({
+  name: `Wheel ${String(i)}`,
+  options,
+}));
+const longName = 'x'.repeat(MAX_NAME_LENGTH + 1);
+/** Zero-width space, soft hyphen, word joiner, variation selector, Hangul filler and tag space. */
+const invisible = ['\u200B', '\u00AD', '\u2060', '\uFE0F', '\u3164', '\u{E0020}'];
+
+describe('isValidName', () => {
+  it('accepts a normalised name, commas included, up to the limit in code points', () => {
+    expect(isValidName('Chores, weekdays')).toBe(true);
+    expect(isValidName('\u{1F355}'.repeat(MAX_NAME_LENGTH))).toBe(true);
+  });
+
+  it('rejects empty, unnormalised, over-long and invisible names', () => {
+    for (const name of ['', ' padded ', 'e\u0301', 'a\u200Eb', longName, ...invisible]) {
+      expect(isValidName(name)).toBe(false);
+    }
+  });
+});
+
+describe('checkSave', () => {
+  it('returns the normalised name of a new wheel', () => {
+    expect(checkSave('  Friday   dinner ', options, [])).toEqual({
+      ok: true,
+      name: 'Friday dinner',
+      replaces: null,
+    });
+  });
+
+  it('finds the wheel a name would replace, ignoring case', () => {
+    const dinner = { name: 'Dinner', options: ['sushi'] };
+    expect(checkSave('dINNER', options, [dinner])).toEqual({
+      ok: true,
+      name: 'dINNER',
+      replaces: dinner,
+    });
+  });
+
+  it('refuses a name with no visible character', () => {
+    for (const input of ['', '   ', '\u0000', '\u200E', ...invisible, invisible.join('')]) {
+      expect(checkSave(input, options, [])).toEqual({ ok: false, error: 'empty-name' });
+    }
+  });
+
+  it('refuses a long name, and long input before normalising it', () => {
+    const error = { ok: false, error: 'name-too-long' };
+    expect(checkSave(longName, options, [])).toEqual(error);
+    expect(checkSave(' '.repeat(MAX_INPUT_CODE_UNITS + 1), options, [])).toEqual(error);
+  });
+
+  it('refuses a wheel with no options', () => {
+    expect(checkSave('Dinner', [], [])).toEqual({ ok: false, error: 'no-options' });
+  });
+
+  it('refuses an 11th wheel but not a replacement', () => {
+    expect(checkSave('One more', options, full)).toEqual({ ok: false, error: 'full' });
+    expect(checkSave('wheel 3', options, full)).toMatchObject({ ok: true });
+  });
+
+  it('reports the first rule broken', () => {
+    expect(checkSave('', [], full)).toEqual({ ok: false, error: 'empty-name' });
+    expect(checkSave(longName, [], full)).toEqual({ ok: false, error: 'name-too-long' });
+    expect(checkSave('New', [], full)).toEqual({ ok: false, error: 'no-options' });
+  });
+
+  it('has a message for every error', () => {
+    for (const message of Object.values(WHEELS_ERROR_MESSAGES)) {
+      expect(message.length).toBeGreaterThan(0);
+    }
+  });
+});

@@ -23,14 +23,15 @@ const CONTROL_CHARACTERS = /\p{Cc}/gu;
 const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069\u200E\u200F]/gu;
 const WHITESPACE_RUNS = /\s+/gu;
 
-/** NFC, without control or bidi characters, inner whitespace collapsed to one space, trimmed. */
+/** Without control or bidi characters, inner whitespace collapsed to one space, trimmed, then NFC. */
 export function normalizeLabel(raw: string): string {
+  // NFC goes last: dropping a character can leave a letter and its accent next to each other.
   return raw
-    .normalize('NFC')
     .replace(CONTROL_CHARACTERS, ' ')
     .replace(BIDI_CONTROLS, '')
     .replace(WHITESPACE_RUNS, ' ')
-    .trim();
+    .trim()
+    .normalize('NFC');
 }
 
 export function codePointLength(text: string): number {

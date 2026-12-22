@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_OPTIONS } from '../domain/options';
+import { MAX_OPTIONS, parseOptions } from '../domain/options';
 import { MemoryStorage } from '../testing/fake-platform';
 import {
   MAX_HISTORY,
@@ -109,6 +109,14 @@ describe('readState and writeState', () => {
   it('uses defaults and reports failure without storage', () => {
     expect(readState(null)).toEqual(defaultState());
     expect(writeState(null, defaultState())).toBe(false);
+  });
+
+  it('reads back an accented label typed with a bidi mark inside it', () => {
+    const storage = new MemoryStorage();
+    const added = parseOptions('Cafe\u200E\u0301, tea', []);
+    const options = added.ok ? [...added.labels] : [];
+    writeState(storage, { ...defaultState(), options });
+    expect(readState(storage).options).toEqual(['Caf\u00e9', 'tea']);
   });
 
   it('never throws when storage does', () => {
