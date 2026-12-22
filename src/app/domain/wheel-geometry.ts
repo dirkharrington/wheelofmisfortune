@@ -7,6 +7,8 @@ export const SHORT_LABEL_LENGTH = 16;
 
 /** Near the middle of the space between the hub and the rim, so long labels have room on both sides. */
 const LABEL_RADIUS = 54;
+/** How far below the hub a lone option's level label sits; the pointer is at the top. */
+const LONE_LABEL_Y = 40;
 
 export interface Slice {
   index: number;
@@ -54,7 +56,7 @@ function colorFor(index: number, count: number): number {
 
 /**
  * One slice per option, clockwise from 12 o'clock. A single option is a full circle. Labels sit on the radius through
- * the slice centre and are turned so they never read upside down.
+ * the slice centre and are turned so they never read upside down; a lone label is level, below the hub.
  */
 export function buildSlices(options: readonly string[]): Slice[] {
   const count = options.length;
@@ -69,7 +71,7 @@ export function buildSlices(options: readonly string[]): Slice[] {
       count === 1
         ? `M 0 -${r} A ${r} ${r} 0 1 1 0 ${r} A ${r} ${r} 0 1 1 0 -${r} Z`
         : `M 0 0 L ${String(from.x)} ${String(from.y)} A ${r} ${r} 0 0 1 ${String(to.x)} ${String(to.y)} Z`;
-    const labelPoint = point(centre, count === 1 ? 0 : LABEL_RADIUS);
+    const labelPoint = count === 1 ? { x: 0, y: LONE_LABEL_Y } : point(centre, LABEL_RADIUS);
     const rotation = count === 1 ? 0 : centre > 180 ? centre + 90 : centre - 90;
     return {
       index,
