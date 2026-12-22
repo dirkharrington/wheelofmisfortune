@@ -77,7 +77,7 @@
             class="icon-button"
             [disabled]="store.spinning()"
             [attr.aria-label]="'Remove ' + slice.label"
-            (click)="store.remove(slice.label)"
+            (click)="remove(slice.label, $event)"
           >
             <span aria-hidden="true">×</span>
           </button>
@@ -91,7 +91,7 @@
         type="button"
         class="button button-ghost"
         [disabled]="store.spinning()"
-        (click)="store.clear()"
+        (click)="clear($event)"
       >
         Clear all
       </button>
@@ -113,7 +113,7 @@
         }
       </ol>
       @if (store.history().length > 0) {
-      <button type="button" class="button button-ghost" (click)="store.clearHistory()">
+      <button type="button" class="button button-ghost" (click)="clearHistory($event)">
         Clear history
       </button>
       }

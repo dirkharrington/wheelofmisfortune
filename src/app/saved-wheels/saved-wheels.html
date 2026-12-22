@@ -24,7 +24,11 @@
           (keydown.escape)="onEscape()"
         />
       </label>
-      <button class="button button-secondary saved-submit" type="submit">
+      <button
+        class="button button-secondary saved-submit"
+        type="submit"
+        (click)="ignoreRepeatClick($event)"
+      >
         @if (replacing()) { Replace } @else { Save }
       </button>
     </div>

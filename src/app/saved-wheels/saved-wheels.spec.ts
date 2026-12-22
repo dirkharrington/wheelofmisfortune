@@ -58,7 +58,9 @@ describe('SavedWheels', () => {
     /** As a browser sends it: the press moves focus, and the click has detail 2. */
     async function secondClick(target: HTMLElement | null) {
       required(target).focus();
-      required(target).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+      required(target).dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 }),
+      );
       await stable();
     }
 
@@ -172,6 +174,21 @@ describe('SavedWheels', () => {
 
       await submit();
       expect(textOf(status)).toBe('Replaced "dinner". You can undo this.');
+    });
+
+    it('ignores the second click of a double-click on Save', async () => {
+      const { status, type, click, secondClick, submitButton } = await setup();
+      await type('lunch');
+      await click(submitButton);
+      await secondClick(submitButton);
+      expect(textOf(status)).toBe('Saved "lunch".');
+
+      await type('dinner');
+      otherTab(wheel('Dinner', 'pizza'));
+      await click(submitButton);
+      await secondClick(submitButton);
+      expect(textOf(status)).toBe('A wheel with that name is already saved. Nothing was changed.');
+      expect(readWheels(storage)).toEqual([wheel('Dinner', 'pizza')]);
     });
 
     it('ignores a held Enter on the field and on the button, and no other key', async () => {

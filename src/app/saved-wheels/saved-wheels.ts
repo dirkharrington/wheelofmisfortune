@@ -19,6 +19,7 @@ import {
   checkSave,
 } from '../domain/saved-wheel';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
+import { ignoreRepeatClick, isRepeatClick } from '../repeat-click';
 import { WheelStore } from '../wheel/wheel.store';
 import { SavedWheelsStore } from './saved-wheels.store';
 
@@ -29,14 +30,6 @@ interface Status {
   invalid?: boolean;
   /** The text offers Undo, so it goes when the undo does. */
   offersUndo?: boolean;
-}
-
-/**
- * True for the second click of a double-click. The first one moves the rows, so the second can land on another wheel or
- * on Undo, and must not act there.
- */
-function isRepeatClick(event: MouseEvent): boolean {
-  return event.detail > 1;
 }
 
 /** The "Saved wheels" panel: name the current wheel, then load or delete the saved ones. */
@@ -60,6 +53,7 @@ export class SavedWheels {
   protected readonly maxLength = MAX_INPUT_CODE_UNITS;
   protected readonly spinning = this.wheelStore.spinning;
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
+  protected readonly ignoreRepeatClick = ignoreRepeatClick;
   protected readonly foldKey = foldKey;
   protected readonly value = signal('');
   /** The outcome of the last action; cleared as soon as the user types. */

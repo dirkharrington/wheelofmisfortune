@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { ADD_ERROR_MESSAGES, MAX_INPUT_CODE_UNITS, parseOptions } from '../domain/options';
+import { ignoreRepeatClick } from '../repeat-click';
 import { WheelStore } from '../wheel/wheel.store';
 
 /** The option bar: type one option or several (comma-separated) and press Enter. */
@@ -20,6 +21,7 @@ export class CommandBar {
   private readonly store = inject(WheelStore);
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
+  protected readonly ignoreRepeatClick = ignoreRepeatClick;
   protected readonly maxLength = MAX_INPUT_CODE_UNITS;
   protected readonly value = signal('');
   /** The outcome of the last submit; cleared as soon as the user types. */
