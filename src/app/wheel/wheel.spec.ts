@@ -44,6 +44,14 @@ describe('Wheel', () => {
     expect(rotor?.style.transitionDuration).toBe('4200ms');
   });
 
+  it('keeps a lone label level and below the hub, however far the wheel has turned', async () => {
+    const element = await render(['Dishes'], 1890);
+    const label = element.querySelector('text.slice-label');
+    expect(label?.getAttribute('transform')).toBe('rotate(-1890)');
+    expect(label?.getAttribute('x')).toBe('0');
+    expect(label?.getAttribute('y')).toBe('40');
+  });
+
   it('draws an empty wheel', async () => {
     const element = await render([]);
     expect(element.querySelectorAll('path.slice')).toHaveLength(0);

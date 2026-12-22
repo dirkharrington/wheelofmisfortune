@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LABEL_INNER_RADIUS, LABEL_OUTER_RADIUS, fitFontSize, labelWidth } from './label-fit';
-import { buildSlices, labelFontSize } from '../domain/wheel-geometry';
+import { buildSlices, labelFontSize, type Slice } from '../domain/wheel-geometry';
 
 describe('labelWidth', () => {
   it('gives wide characters more room than narrow ones', () => {
@@ -39,13 +39,27 @@ describe('labelWidth', () => {
   });
 });
 
+/** The first slice of a wheel where every option has the same label. */
+function sliceOf(label: string, count: number): Slice {
+  const [slice] = buildSlices(Array.from({ length: count }, () => label));
+  if (slice === undefined) throw new Error('no slice');
+  return slice;
+}
+
 describe('fitFontSize', () => {
   it('keeps the largest size for a label that fits', () => {
-    expect(fitFontSize('Dishes', 0, -54, 11)).toBe(11);
+    expect(fitFontSize(sliceOf('Dishes', 6), 11)).toBe(11);
   });
 
-  it('lets a lone centred label use the whole wheel', () => {
-    expect(fitFontSize('Take out the tr\u2026', 0, 0, 11)).toBe(11);
+  it('gives a lone label more room, but still keeps it inside the rim', () => {
+    expect(fitFontSize(sliceOf('Take out the trash', 6), 11)).toBeLessThan(11);
+    expect(fitFontSize(sliceOf('Take out the trash', 1), 11)).toBe(11);
+
+    const wide = sliceOf('W'.repeat(40), 1);
+    const size = fitFontSize(wide, 11);
+    const corner = Math.hypot((labelWidth(wide.shortLabel) * size) / 2, wide.labelY + size / 2);
+    expect(size).toBeLessThan(11);
+    expect(corner).toBeLessThanOrEqual(LABEL_OUTER_RADIUS);
   });
 
   it('keeps every label between the hub and the rim, for every wheel size', () => {
@@ -53,7 +67,7 @@ describe('fitFontSize', () => {
       for (let count = 2; count <= 24; count += 1) {
         for (const slice of buildSlices(Array.from({ length: count }, () => label))) {
           const { shortLabel, labelX, labelY } = slice;
-          const size = fitFontSize(shortLabel, labelX, labelY, labelFontSize(count));
+          const size = fitFontSize(slice, labelFontSize(count));
           const radius = Math.hypot(labelX, labelY);
           const half = (labelWidth(shortLabel) * size) / 2;
           expect(radius + half).toBeLessThanOrEqual(LABEL_OUTER_RADIUS + 0.001);

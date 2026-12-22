@@ -1,4 +1,4 @@
-import { WHEEL_RADIUS } from '../domain/wheel-geometry';
+import { WHEEL_RADIUS, type Slice } from '../domain/wheel-geometry';
 
 /** Labels stay between these radii: clear of the hub (radius 9) and of the slice border at the rim. */
 export const LABEL_INNER_RADIUS = 12;
@@ -48,14 +48,22 @@ export function labelWidth(text: string): number {
   );
 }
 
-/** The largest size up to `max` at which a label centred on (x, y) stays between the hub and the rim. */
-export function fitFontSize(text: string, x: number, y: number, max: number): number {
-  const radius = Math.hypot(x, y);
-  // A lone option's label is centred on the wheel and may use its whole width.
-  const reach =
-    radius === 0
-      ? LABEL_OUTER_RADIUS
-      : Math.min(LABEL_OUTER_RADIUS - radius, radius - LABEL_INNER_RADIUS);
-  const size = Math.min(max, (2 * reach) / labelWidth(text));
+/** Room for half a level label below the hub, measured at its lower edge, where the wheel is narrower. */
+function levelReach(y: number, size: number): number {
+  return Math.sqrt(LABEL_OUTER_RADIUS ** 2 - (y + size / 2) ** 2);
+}
+
+/** Room for half a label drawn along the radius. */
+function radialReach(radius: number): number {
+  return Math.min(LABEL_OUTER_RADIUS - radius, radius - LABEL_INNER_RADIUS);
+}
+
+/** The largest size up to `max` at which a slice's label stays between the hub and the rim. */
+export function fitFontSize(slice: Slice, max: number): number {
+  const { shortLabel, labelX, labelY, labelRotation } = slice;
+  // Only a lone option's label is level and straight below the hub.
+  const lone = labelX === 0 && labelRotation === 0;
+  const reach = lone ? levelReach(labelY, max) : radialReach(Math.hypot(labelX, labelY));
+  const size = Math.min(max, (2 * reach) / labelWidth(shortLabel));
   return Math.floor(size * 1000) / 1000;
 }
