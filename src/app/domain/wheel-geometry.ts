@@ -5,7 +5,8 @@ export const SEGMENT_COLORS = 8;
 /** Longest label drawn on a slice, in code points; longer labels end in an ellipsis. */
 export const SHORT_LABEL_LENGTH = 16;
 
-const LABEL_RADIUS = WHEEL_RADIUS * 0.6;
+/** Near the middle of the space between the hub and the rim, so long labels have room on both sides. */
+const LABEL_RADIUS = 54;
 
 export interface Slice {
   index: number;
@@ -39,7 +40,7 @@ export function shortLabel(label: string, max = SHORT_LABEL_LENGTH): string {
   return codePoints.length > max ? `${codePoints.slice(0, max - 1).join('')}\u2026` : label;
 }
 
-/** Label size in SVG units: larger when there are few slices. */
+/** Largest label size in SVG units: larger when there are few slices. Long labels shrink further (wheel/label-fit.ts). */
 export function labelFontSize(count: number): number {
   return round(Math.max(5, Math.min(11, 4 + 56 / Math.max(count, 1))));
 }
