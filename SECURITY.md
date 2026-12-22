@@ -27,12 +27,10 @@ In scope:
 - the build and deploy workflows in `.github/workflows/`
 - the dependencies, where the problem affects this app or its build
 
-Already known:
+Already known, and listed in the [accepted risks](docs/security/accepted-risks.md):
 
-- Other sites on `dirkharrington.github.io` share this app's browser storage. See the
-  [accepted risks](docs/security/accepted-risks.md).
-- The app can be shown in a frame on another site, because GitHub Pages can't send the header that prevents it. See
-  the [content security policy](docs/security/csp.md).
+- Other sites on `dirkharrington.github.io` share this app's browser storage.
+- The app can be shown in a frame on another site, because GitHub Pages can't send the header that prevents it.
 
 Problems in GitHub itself go to [GitHub](https://bounty.github.com/).
 
