@@ -2,6 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  type ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -10,7 +13,9 @@ import {
 import { CommandBar } from './command-bar/command-bar';
 import { MAX_OPTIONS } from './domain/options';
 import { buildSlices } from './domain/wheel-geometry';
+import { ignoreKeyRepeat } from './ignore-key-repeat';
 import { PLATFORM } from './platform/platform';
+import { SavedWheels } from './saved-wheels/saved-wheels';
 import { type HistoryEntry, isTheme } from './storage/persisted-state';
 import { Wheel } from './wheel/wheel';
 import { WheelStore } from './wheel/wheel.store';
@@ -24,7 +29,7 @@ function isInteractive(target: EventTarget | null): boolean {
 
 @Component({
   selector: 'wom-root',
-  imports: [Wheel, CommandBar],
+  imports: [Wheel, CommandBar, SavedWheels],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -36,7 +41,9 @@ function isInteractive(target: EventTarget | null): boolean {
 export class App {
   protected readonly store = inject(WheelStore);
   private readonly platform = inject(PLATFORM);
+  private readonly injector = inject(Injector);
   private readonly commandBar = viewChild.required(CommandBar);
+  private readonly spinButton = viewChild.required<ElementRef<HTMLButtonElement>>('spinButton');
   private readonly systemDark = signal(this.platform.prefersDark());
   private readonly timeFormat = new Intl.DateTimeFormat(undefined, {
     hour: 'numeric',
@@ -44,6 +51,7 @@ export class App {
   });
 
   protected readonly maxOptions = MAX_OPTIONS;
+  protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
   protected readonly themes = [
     { value: 'system', label: 'System' },
     { value: 'light', label: 'Light' },
@@ -66,6 +74,17 @@ export class App {
 
   protected spin(): void {
     this.store.spin();
+  }
+
+  /** After a load, so that the next Space spins the new wheel. Focus stays put when Spin is disabled. */
+  protected focusSpin(): void {
+    afterNextRender(
+      () => {
+        const button = this.spinButton().nativeElement;
+        if (!button.disabled) button.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected onThemeChange(event: Event): void {

@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { PLATFORM } from './platform/platform';
 import { writeState, defaultState } from './storage/persisted-state';
+import { writeWheels } from './storage/wheels-storage';
 import { FakePlatform } from './testing/fake-platform';
 import { required, textOf } from './testing/dom';
 import { WheelStore } from './wheel/wheel.store';
@@ -179,6 +180,51 @@ describe('App', () => {
       required(clearHistory ?? null).click();
       await fixture.whenStable();
       expect(store.history()).toEqual([]);
+    });
+  });
+
+  describe('saved wheels', () => {
+    async function withSaved(...options: string[]) {
+      writeWheels(platform.storage, [{ name: 'Dinner', options }]);
+      const app = await setup();
+      const load = required(app.host.querySelector<HTMLButtonElement>('.saved-load'));
+      return { ...app, load };
+    }
+
+    it('sits between the options and the results', async () => {
+      const { host } = await setup();
+      expect([...host.querySelectorAll('.panel-title')].map((title) => title.id)).toEqual([
+        'wom-options-title',
+        'wom-wheels-title',
+        'wom-history-title',
+      ]);
+    });
+
+    it('moves focus to Spin after a load, without scrolling', async () => {
+      const { fixture, spinButton, load, store } = await withSaved('pizza', 'tacos');
+      store.clear();
+      await fixture.whenStable();
+      expect(spinButton.disabled).toBe(true);
+      const focus = vi.spyOn(spinButton, 'focus');
+
+      load.click();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(spinButton);
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    });
+
+    it('leaves focus on Load when Spin is disabled', async () => {
+      const { fixture, spinButton, load } = await withSaved('pizza');
+      load.click();
+      await fixture.whenStable();
+      expect(spinButton.disabled).toBe(true);
+      expect(document.activeElement).toBe(load);
+    });
+
+    it('ignores a held Enter on Spin, but not the first press', async () => {
+      const { spinButton, key } = await setup();
+      expect((await key(spinButton, { key: 'Enter' })).defaultPrevented).toBe(false);
+      expect((await key(spinButton, { key: 'Enter', repeat: true })).defaultPrevented).toBe(true);
     });
   });
 

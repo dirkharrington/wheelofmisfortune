@@ -1,0 +1,367 @@
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { SavedWheel } from '../domain/saved-wheel';
+import { PLATFORM } from '../platform/platform';
+import { defaultState } from '../storage/persisted-state';
+import { readWheels, writeWheels } from '../storage/wheels-storage';
+import { required, textOf } from '../testing/dom';
+import { FakePlatform, MemoryStorage } from '../testing/fake-platform';
+import { WheelStore } from '../wheel/wheel.store';
+import { SavedWheels } from './saved-wheels';
+
+const wheel = (name: string, ...options: string[]): SavedWheel => ({ name, options });
+const defaults = defaultState().options;
+
+describe('SavedWheels', () => {
+  let platform: FakePlatform;
+  let storage: MemoryStorage;
+
+  const otherTab = (...wheels: SavedWheel[]) => writeWheels(storage, wheels);
+
+  async function setup() {
+    TestBed.configureTestingModule({ providers: [{ provide: PLATFORM, useValue: platform }] });
+    const store = TestBed.inject(WheelStore);
+    const fixture = TestBed.createComponent(SavedWheels);
+    let loads = 0;
+    fixture.componentInstance.loaded.subscribe(() => (loads += 1));
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const input = required(host.querySelector('input'));
+    const form = required(host.querySelector('form'));
+    const status = required(host.querySelector<HTMLElement>('#wom-wheel-name-status'));
+    const submitButton = required(host.querySelector<HTMLButtonElement>('[type="submit"]'));
+    const find = (label: string) =>
+      host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
+    const button = (label: string) => required(find(label), label);
+    const undoButton = () => host.querySelector<HTMLButtonElement>('.saved-undo');
+    const names = () => [...host.querySelectorAll('.saved-name')].map(textOf);
+    const stable = () => fixture.whenStable();
+
+    async function type(value: string) {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      await stable();
+    }
+
+    async function submit() {
+      const event = new Event('submit', { cancelable: true });
+      form.dispatchEvent(event);
+      await stable();
+      return event;
+    }
+
+    async function click(target: HTMLElement | null) {
+      required(target).click();
+      await stable();
+    }
+
+    async function keydown(target: HTMLElement, init: KeyboardEventInit) {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+      target.dispatchEvent(event);
+      await stable();
+      return event;
+    }
+
+    return {
+      ...{ store, host, input, status, submitButton, find, button, undoButton, names },
+      ...{ stable, type, submit, click, keydown },
+      loads: () => loads,
+    };
+  }
+
+  beforeEach(() => {
+    platform = new FakePlatform();
+    storage = platform.storage as MemoryStorage;
+  });
+
+  it('starts with an empty list, no status and no Undo', async () => {
+    const { host, status, undoButton, submitButton, input } = await setup();
+    expect(textOf(required(host.querySelector('.panel-title')))).toBe('Saved wheels 0 / 10');
+    expect(textOf(required(host.querySelector('.saved-empty')))).toBe('No saved wheels yet.');
+    expect(textOf(status)).toBe('');
+    expect(textOf(submitButton)).toBe('Save');
+    expect(undoButton()).toBeNull();
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+    expect(input.getAttribute('aria-describedby')).toBe(status.id);
+    expect(input.labels?.[0]?.textContent).toContain('Save this wheel as');
+  });
+
+  it('says storage cannot be read instead of showing an empty list', async () => {
+    storage.failReads = true;
+    const { host, status, type, submit } = await setup();
+    expect(textOf(required(host.querySelector('.saved-empty')))).toBe(
+      "Saved wheels can't be read: this browser's storage is blocked.",
+    );
+    await type('Dinner');
+    await submit();
+    expect(textOf(status)).toBe("Nothing was changed: this browser's storage is blocked or full.");
+  });
+
+  describe('the name field', () => {
+    it('previews a new name and a saved one, and renames the button', async () => {
+      otherTab(wheel('Dinner', 'pizza'));
+      const { status, type, submitButton } = await setup();
+      await type(' Lunch ');
+      expect(textOf(status)).toBe('Press Enter to save the wheel as "Lunch".');
+      expect(textOf(submitButton)).toBe('Save');
+      await type('dinner');
+      expect(textOf(status)).toBe('Press Enter to replace the saved wheel "Dinner".');
+      expect(textOf(submitButton)).toBe('Replace');
+    });
+
+    it('previews errors and marks the field invalid', async () => {
+      const { input, status, type, store } = await setup();
+      await type('\u200B');
+      expect(textOf(status)).toBe('Type a name first.');
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(status.classList.contains('is-error')).toBe(true);
+      await type('x'.repeat(41));
+      expect(textOf(status)).toBe('A name can be 40 characters at most.');
+      store.clear();
+      await type('Dinner');
+      expect(textOf(status)).toBe('Add an option to the wheel before saving it.');
+    });
+
+    it('saves on submit, empties itself and keeps focus', async () => {
+      const { input, status, type, submit, names } = await setup();
+      input.focus();
+      await type('Dinner');
+      expect((await submit()).defaultPrevented).toBe(true);
+      expect(textOf(status)).toBe('Saved "Dinner".');
+      expect(input.value).toBe('');
+      expect(document.activeElement).toBe(input);
+      expect(names()).toEqual(['Dinner']);
+    });
+
+    it('keeps the text when saving fails', async () => {
+      const { input, status, type, submit, names } = await setup();
+      storage.failWrites = true;
+      await type('Dinner');
+      await submit();
+      expect(textOf(status)).toBe(
+        "Nothing was changed: this browser's storage is blocked or full.",
+      );
+      expect(input.value).toBe('Dinner');
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(names()).toEqual([]);
+    });
+
+    it('refuses an 11th wheel', async () => {
+      otherTab(...Array.from({ length: 10 }, (_, i) => wheel(`W${String(i)}`, 'a')));
+      const { status, type, submit } = await setup();
+      await type('More');
+      await submit();
+      expect(textOf(status)).toBe('You can keep 10 wheels at most. Delete one first.');
+    });
+
+    it('refuses once a name another tab has taken, then replaces', async () => {
+      const { status, type, submit, submitButton } = await setup();
+      await type('dinner');
+      otherTab(wheel('Dinner', 'pizza'));
+      await submit();
+      expect(textOf(status)).toBe('A wheel with that name is already saved. Nothing was changed.');
+      expect(readWheels(storage)).toEqual([wheel('Dinner', 'pizza')]);
+      expect(textOf(submitButton)).toBe('Replace');
+
+      await submit();
+      expect(textOf(status)).toBe('Replaced "dinner". You can undo this.');
+    });
+
+    it('ignores a held Enter on the field and on the button, and no other key', async () => {
+      const { input, submitButton, keydown } = await setup();
+      for (const target of [input, submitButton]) {
+        expect((await keydown(target, { key: 'Enter' })).defaultPrevented).toBe(false);
+        expect((await keydown(target, { key: 'Enter', repeat: true })).defaultPrevented).toBe(true);
+      }
+      expect((await keydown(input, { key: ' ', repeat: true })).defaultPrevented).toBe(false);
+    });
+
+    it('clears on Escape', async () => {
+      const { input, status, type, keydown } = await setup();
+      await type('half typed');
+      await keydown(input, { key: 'Escape' });
+      expect(input.value).toBe('');
+      expect(textOf(status)).toBe('');
+    });
+
+    it('clears the last outcome on typing', async () => {
+      const { status, type, submit } = await setup();
+      await type('Dinner');
+      await submit();
+      await type('');
+      expect(textOf(status)).toBe('');
+    });
+
+    it('shows a hostile name as text', async () => {
+      const name = '<img src=x onerror=alert(1)>';
+      const { host, type, submit, names } = await setup();
+      await type(name);
+      await submit();
+      expect(names()).toEqual([name]);
+      expect(host.querySelector('img')).toBeNull();
+    });
+  });
+
+  describe('Load', () => {
+    it('loads, offers Undo outside the live region and tells the parent', async () => {
+      otherTab(wheel('Dinner', 'pizza', 'tacos'));
+      const { store, status, click, button, undoButton, loads } = await setup();
+      await click(button('Load Dinner'));
+      expect(store.options()).toEqual(['pizza', 'tacos']);
+      expect(textOf(status)).toBe('Loaded "Dinner". You can undo this.');
+      expect(status.contains(undoButton())).toBe(false);
+      expect(loads()).toBe(1);
+      expect(document.activeElement).toBe(button('Load Dinner'));
+    });
+
+    it('offers no Undo when nothing changed', async () => {
+      otherTab(wheel('Same', ...defaults));
+      const { status, click, button, undoButton } = await setup();
+      await click(button('Load Same'));
+      expect(textOf(status)).toBe('Loaded "Same".');
+      expect(undoButton()).toBeNull();
+    });
+
+    it('drops the message and Undo when the undo lapses', async () => {
+      otherTab(wheel('Dinner', 'pizza'));
+      const { store, status, click, button, stable, undoButton } = await setup();
+      await click(button('Load Dinner'));
+      store.add('soup');
+      await stable();
+      expect(textOf(status)).toBe('');
+      expect(undoButton()).toBeNull();
+      expect(store.options()).toEqual(['pizza', 'soup']);
+    });
+
+    it('does nothing for an Undo that lapses before the click lands', async () => {
+      otherTab(wheel('Dinner', 'pizza'));
+      const { store, status, click, button, undoButton } = await setup();
+      await click(button('Load Dinner'));
+      const undo = required(undoButton());
+      store.add('soup');
+      await click(undo);
+      expect(textOf(status)).toBe('');
+      expect(store.options()).toEqual(['pizza', 'soup']);
+    });
+
+    it('focuses the name field when the wheel is gone', async () => {
+      otherTab(wheel('Dinner', 'pizza'));
+      const { input, status, click, button, loads, names } = await setup();
+      const load = button('Load Dinner');
+      otherTab();
+      await click(load);
+      expect(textOf(status)).toBe('That wheel is no longer saved.');
+      expect(input.getAttribute('aria-invalid')).toBe('false');
+      expect(document.activeElement).toBe(input);
+      expect(names()).toEqual([]);
+      expect(loads()).toBe(0);
+    });
+
+    it('stays on Load when it fails', async () => {
+      otherTab(wheel('Dinner', 'pizza'));
+      const { status, click, button, loads } = await setup();
+      storage.failReads = true;
+      await click(button('Load Dinner'));
+      expect(textOf(status)).toContain('Nothing was changed');
+      expect(document.activeElement).toBe(button('Load Dinner'));
+      expect(loads()).toBe(0);
+    });
+  });
+
+  describe('delete and Undo', () => {
+    it('moves focus to Undo, and from Undo to the restored wheel', async () => {
+      otherTab(wheel('A', 'x'), wheel('Dinner', 'pizza'));
+      const { status, click, button, undoButton, names } = await setup();
+      await click(button('Delete saved wheel A'));
+      expect(textOf(status)).toBe('Deleted "A". You can undo this.');
+      expect(names()).toEqual(['Dinner']);
+      expect(document.activeElement).toBe(undoButton());
+
+      await click(undoButton());
+      expect(textOf(status)).toBe('Restored "A".');
+      expect(names()).toEqual(['Dinner', 'A']);
+      expect(document.activeElement).toBe(button('Load A'));
+    });
+
+    it('returns to the Load button after undoing a load', async () => {
+      otherTab(wheel('A', 'x'), wheel('Dinner', 'pizza'));
+      const { store, status, click, button, undoButton } = await setup();
+      await click(button('Load Dinner'));
+      await click(undoButton());
+      expect(textOf(status)).toBe('Your earlier options are back.');
+      expect(store.options()).toEqual(defaults);
+      expect(document.activeElement).toBe(button('Load Dinner'));
+    });
+
+    it('goes to the name field after undoing the load of a wheel that is gone', async () => {
+      otherTab(wheel('Dinner', 'pizza'), wheel('Other', 'x'));
+      const { input, click, button, undoButton, type, submit } = await setup();
+      await click(button('Load Dinner'));
+      otherTab();
+      // A refused save refreshes the list and keeps the undo.
+      await type(' ');
+      await submit();
+      await click(undoButton());
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('keeps the row and the focus when a delete fails', async () => {
+      otherTab(wheel('Dinner', 'pizza'));
+      const { status, click, button, names } = await setup();
+      storage.failWrites = true;
+      await click(button('Delete saved wheel Dinner'));
+      expect(textOf(status)).toContain('Nothing was changed');
+      expect(names()).toEqual(['Dinner']);
+      expect(document.activeElement).toBe(button('Delete saved wheel Dinner'));
+    });
+
+    it('stays on Undo when the restore is refused', async () => {
+      otherTab(wheel('Dinner', 'pizza'));
+      const { status, click, button, undoButton } = await setup();
+      await click(button('Delete saved wheel Dinner'));
+      otherTab(wheel('dinner', 'soup'));
+      await click(undoButton());
+      expect(textOf(status)).toBe('A wheel with that name is already saved. Nothing was changed.');
+      expect(document.activeElement).toBe(undoButton());
+    });
+
+    it('focuses the name field when the replaced wheel is gone', async () => {
+      otherTab(wheel('Dinner', 'pizza'));
+      const { input, click, type, submit, undoButton } = await setup();
+      await type('Dinner');
+      await submit();
+      otherTab();
+      await click(undoButton());
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('ignores a held Enter on Load, delete and Undo', async () => {
+      otherTab(wheel('Dinner', 'pizza'));
+      const { click, button, undoButton, keydown } = await setup();
+      await click(button('Load Dinner'));
+      for (const target of [
+        button('Load Dinner'),
+        button('Delete saved wheel Dinner'),
+        required(undoButton()),
+      ]) {
+        expect((await keydown(target, { key: 'Enter' })).defaultPrevented).toBe(false);
+        expect((await keydown(target, { key: 'Enter', repeat: true })).defaultPrevented).toBe(true);
+      }
+    });
+  });
+
+  it('disables Load, delete and Undo while spinning, and the form answers', async () => {
+    otherTab(wheel('Dinner', 'pizza'), wheel('Lunch', 'soup'));
+    const { store, status, click, button, undoButton, stable, type, submit } = await setup();
+    await click(button('Delete saved wheel Lunch'));
+    store.spin();
+    await stable();
+    expect(button('Load Dinner').disabled).toBe(true);
+    expect(button('Delete saved wheel Dinner').disabled).toBe(true);
+    expect(undoButton()?.disabled).toBe(true);
+    await type('New');
+    await submit();
+    expect(textOf(status)).toBe('Wait for the wheel to stop.');
+    expect(readWheels(storage)).toEqual([wheel('Dinner', 'pizza')]);
+  });
+});

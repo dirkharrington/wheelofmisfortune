@@ -35,10 +35,12 @@
       [durationMs]="store.spinDurationMs()"
     />
     <button
+      #spinButton
       type="button"
       class="button button-primary spin-button"
       [disabled]="!store.canSpin()"
       (click)="spin()"
+      (keydown)="ignoreKeyRepeat($event)"
     >
       @if (store.spinning()) { Spinning… } @else { Spin }
     </button>
@@ -95,6 +97,8 @@
       </button>
       }
     </section>
+
+    <wom-saved-wheels (loaded)="focusSpin()" />
 
     <section class="panel" aria-labelledby="wom-history-title">
       <h2 id="wom-history-title" class="panel-title">Recent results</h2>
