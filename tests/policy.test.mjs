@@ -118,3 +118,17 @@ test('slice labels meet WCAG AA contrast on every slice colour (axe cannot see t
     assert.ok(ratio >= 4.5, `--wom-slice-${i} gives the labels ${ratio.toFixed(2)}:1, below 4.5:1`);
   }
 });
+
+test('every screen size in CI has both its Playwright projects, and nothing else is left out', () => {
+  // CI runs `--project="<size>*"`. Playwright fails when that matches nothing, but not when it matches too little.
+  const config = read(join(repo, 'playwright.config.ts'));
+  const names = [...config.matchAll(/\bname:\s*'([^']+)'/g)].map((m) => m[1]);
+  const ci = read(join(repo, '.github/workflows/ci.yml'));
+  const sizes = /\bproject:\s*\[([^\]]+)\]/
+    .exec(ci)?.[1]
+    .split(',')
+    .map((size) => size.trim());
+  assert.ok(sizes, 'ci.yml has no project matrix');
+  assert.match(ci, /--project="\$PW_PROJECT\*"/);
+  assert.deepEqual(names.sort(), sizes.flatMap((size) => [size, `${size}-animation`]).sort());
+});
