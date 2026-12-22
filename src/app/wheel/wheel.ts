@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { fitFontSize } from './label-fit';
-import { WHEEL_RADIUS, buildSlices, labelFontSize } from '../domain/wheel-geometry';
+import { WHEEL_RADIUS, buildSlices, labelFontSize, type Slice } from '../domain/wheel-geometry';
 
 /** The wheel drawing. Styles live in src/styles.css (ADR 0002). */
 @Component({
@@ -20,7 +20,7 @@ export class Wheel {
     const max = labelFontSize(this.options().length);
     return buildSlices(this.options()).map((slice) => ({
       ...slice,
-      fontSize: fitFontSize(slice.shortLabel, slice.labelX, slice.labelY, max),
+      fontSize: fitFontSize(slice, max),
     }));
   });
   protected readonly transform = computed(() => `rotate(${String(this.rotation())}deg)`);
@@ -31,7 +31,10 @@ export class Wheel {
       : `Wheel with ${String(options.length)} options: ${options.join(', ')}`;
   });
 
-  protected labelTransform(rotation: number, x: number, y: number): string {
-    return `rotate(${String(rotation)} ${String(x)} ${String(y)})`;
+  protected labelTransform({ labelRotation, labelX, labelY }: Slice): string {
+    // A lone label undoes the wheel's own turn, so it stays level and below the hub.
+    return this.options().length === 1
+      ? `rotate(${String(-this.rotation())})`
+      : `rotate(${String(labelRotation)} ${String(labelX)} ${String(labelY)})`;
   }
 }

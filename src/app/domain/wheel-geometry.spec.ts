@@ -45,13 +45,13 @@ describe('buildSlices', () => {
     expect(buildSlices([])).toEqual([]);
   });
 
-  it('draws one option as a full circle with a centred, level label', () => {
+  it('draws one option as a full circle with a level label below the hub', () => {
     const [slice] = buildSlices(['Only me']);
     expect(slice?.path).toBe(
       `M 0 -${String(WHEEL_RADIUS)} A 96 96 0 1 1 0 96 A 96 96 0 1 1 0 -96 Z`,
     );
     expect(slice?.labelX).toBe(0);
-    expect(slice?.labelY).toBe(0);
+    expect(slice?.labelY).toBe(40);
     expect(slice?.labelRotation).toBe(0);
     expect(slice?.colorIndex).toBe(0);
   });
