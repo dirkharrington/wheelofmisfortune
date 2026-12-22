@@ -39,4 +39,32 @@ test.describe('layout', () => {
       expect(box?.width ?? 0, `target ${String(i)} width`).toBeGreaterThanOrEqual(43.5);
     }
   });
+
+  test('keeps every label between the hub and the rim', async ({ page }) => {
+    await openApp(page);
+    const measure = () =>
+      page.locator('wom-wheel text.slice-label').evaluateAll((labels) =>
+        labels.map((label) => {
+          const text = label as SVGTextElement;
+          const radius = Math.hypot(Number(text.getAttribute('x')), Number(text.getAttribute('y')));
+          const half = text.getBBox().width / 2;
+          return { inner: radius - half, outer: radius + half };
+        }),
+      );
+    const expectFit = async (count: number) => {
+      await expect(page.locator('wom-wheel text.slice-label')).toHaveCount(count);
+      for (const { inner, outer } of await measure()) {
+        expect(outer).toBeLessThanOrEqual(96);
+        expect(inner).toBeGreaterThanOrEqual(9);
+      }
+    };
+    await expectFit(6);
+
+    // The widest letters, capitals, CJK and emoji, all long enough to be shortened.
+    const wide = ['W', 'M', '@', 'O', '\u6d17', '\u{1F355}'].map((char) => char.repeat(18));
+    const input = page.getByLabel('Add options');
+    await input.fill(wide.join(','));
+    await input.press('Enter');
+    await expectFit(12);
+  });
 });
