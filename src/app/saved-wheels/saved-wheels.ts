@@ -116,8 +116,8 @@ export class SavedWheels {
       error: false,
       offersUndo: undoable,
     });
-    // Stays here unless the parent can move it on to Spin.
-    this.focusAfterRender(() => this.loadButton(result.name));
+    // Stays here unless the parent can move it on to Spin. The page must not scroll, even if this row has moved.
+    this.focusAfterRender(() => this.loadButton(result.name), { preventScroll: true });
     this.loaded.emit();
   }
 
@@ -173,10 +173,13 @@ export class SavedWheels {
   }
 
   /** Focuses the target once it is rendered, or the name field when there is no such target. */
-  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
+  private focusAfterRender(
+    target: () => ElementRef<HTMLElement> | undefined,
+    options?: FocusOptions,
+  ): void {
     afterNextRender(
       () => {
-        (target() ?? this.field()).nativeElement.focus();
+        (target() ?? this.field()).nativeElement.focus(options);
       },
       { injector: this.injector },
     );

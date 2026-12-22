@@ -17,7 +17,8 @@ offline, remembers your wheel, and needs no account.
 - **Recent results.** The last 10 winners, newest first.
 - **Light, Dark or System theme.**
 - **Offline and installable.** Once loaded, it works with no network and can be installed as an app.
-- **Private by design.** No backend, no account, no analytics. Your options and saved wheels stay in your browser's local storage.
+- **Private by design.** No backend, no account, no analytics. Your options and saved wheels stay in your browser's
+  local storage.
 - **Keyboard first,** and usable on phones down to 360 px wide. Reduced motion skips the spin animation.
 
 ## Keyboard
