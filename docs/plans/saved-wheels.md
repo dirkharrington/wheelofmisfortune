@@ -36,7 +36,8 @@ bottom:
 
 1. A form: the field "Save this wheel as", and a Save button that reads **Replace** when the typed name is already saved.
 2. The status line (`role="status"`), then an Undo button beside it, outside the live region, while `canUndo()` is true.
-3. The list: name, **Load**, and a × delete button. Empty state: "No saved wheels yet."
+3. The list: name, **Load**, and a × delete button. Empty state: "No saved wheels yet.", or "Saved wheels can't be read:
+   this browser's storage is blocked." while `unreadable()` is true.
 
 Long names wrap. Reuse the `command-bar-*`, `button` and `icon-button` classes. Give the list its own classes, not
 `.option`, because existing tests count those.
@@ -83,6 +84,7 @@ line never promises an undo that is gone.
 
 - Esc in the name field clears it. Space and `/` keep working as they do now: a focused field or button handles its own
   Space, so Space on Load loads and doesn't spin. The next Space is on Spin, so it spins the loaded wheel.
+- Load, ×, Undo and Spin ignore repeated keydowns (`event.repeat`), so holding a key acts once.
 - Focus must never fall back to the page body, where the next Space would spin.
 - Load, delete and Undo are disabled while the wheel spins. The form stays usable and answers with the `spinning` message,
   as the option bar does.
@@ -98,7 +100,7 @@ Tasks 1 and 3 can run in parallel. The rest run in order. After every task, `npm
 
 | # | Output | Check | Files |
 |---|---|---|---|
-| 1 | Name and save rules: `isValidName`, `checkSave`, messages | `saved-wheel.spec.ts` covers each error, their order, and names that differ only by case | `src/app/domain/saved-wheel.ts`, `.spec.ts` |
+| 1 | `normalizeLabel` composes to NFC last. Name and save rules: `isValidName`, `checkSave`, messages | `options.spec.ts`: `Cafe` + U+200E + U+0301 is accepted and still valid when read back. `saved-wheel.spec.ts` covers each error, their order, and names that differ only by case | `src/app/domain/options.ts`, `.spec.ts`, `src/app/domain/saved-wheel.ts`, `.spec.ts` |
 | 2 | Storage: `parseWheels`, `readWheels`, `writeWheels`; export `isRecord` and `readOptions` | `wheels-storage.spec.ts` asserts the exact JSON written, one damaged wheel among ten, and `null` when the read fails | `src/app/storage/wheels-storage.ts`, `.spec.ts`, `src/app/storage/persisted-state.ts` |
 | 3 | `WheelStore.replaceOptions` | `wheel.store.spec.ts`: options replaced and persisted, result cleared, mode, rotation and history kept, refused while spinning | `src/app/wheel/wheel.store.ts`, `.spec.ts` |
 | 4 | `SavedWheelsStore`, with undo (needs 1, 2 and 3) | `saved-wheels.store.spec.ts` covers every rule in the contract, with a second tab simulated by writing to the same storage | `src/app/saved-wheels/saved-wheels.store.ts`, `.spec.ts` |
@@ -141,6 +143,13 @@ devsecops then reviews the branch against the table in ADR 0005.
 - **One damaged wheel among ten:** a wrong type, a label over 40 code points, a duplicate label, an empty list and a name
   that isn't normalised each lose only their own wheel.
 - **Forward compatibility:** an option with an unknown `weight` property loads as its label.
+- **Whatever is accepted reads back:** names and options with bidi characters between a letter and its accent are saved, then
+  read again unchanged, under both keys.
+- **Undo a replace after another tab replaced it too:** `exists`, and the other tab's version is intact.
+- **First read fails:** the panel says storage can't be read, not "No saved wheels yet."
+- **Unparseable stored text:** the list is empty and the next save works.
+- **Invisible name:** a name of only U+200B is refused as empty.
+- **Holding Enter on Load (e2e):** the wheel loads and doesn't spin.
 - **Loading twice:** load over unsaved options, then load the same wheel again. Undo still brings back the unsaved options.
 - **Undo lapses:** load, then add an option. Undo disappears and the added option stays.
 - **Undo a delete after the name is reused in another tab:** `exists`, and the other tab's wheel is intact.

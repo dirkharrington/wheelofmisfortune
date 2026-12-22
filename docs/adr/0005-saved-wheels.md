@@ -27,7 +27,9 @@ backlog item, so the saved format has to be able to take weights later.
 
 5. Every save, load and delete reads storage first, applies one change to what it read, and writes at once in the same
    synchronous call. A save in one tab therefore can't erase a wheel saved in another.
-6. If that read fails, nothing is written. A failed read must never look like an empty list.
+6. If that read fails, nothing is written. A failed read must never look like an empty list, so the panel says that storage
+   can't be read, from the first read on. Stored text that can be read but isn't a list of wheels at all counts as an empty
+   list, and the next save overwrites it. Only tampering or a bug can cause that.
 7. There is no storage-event hook. A tab can show an old list until its next save, load or delete, which refreshes it. A
    name taken in another tab is refused once instead of overwritten, and a wheel deleted there is reported as gone.
 
@@ -35,15 +37,16 @@ backlog item, so the saved format has to be able to take weights later.
 
 8. Failed saves, deletes and restores are shown, the typed name stays in the field, and nothing changes.
 9. Loading happens at once, with an **Undo** that brings the earlier options back. Replacing and deleting a saved wheel
-   offer the same Undo. Only the last action can be undone, and closing or reloading the page drops it.
+   offer the same Undo. Only the last action can be undone, and closing or reloading the page drops it. A replace is undone
+   only while the stored wheel is still what this tab wrote, so an undo can't erase another tab's newer version.
 10. Loading replaces the options and clears the shown result. Misfortune mode, the results list and the theme stay as they
     are. The rotation stays too, because changing it would animate the wheel. Loading the same wheel again is the way to
-    bring back options that misfortune mode removed.
+    bring back options that misfortune mode removed. Loading exactly the options already on the wheel changes nothing.
 11. Names follow the option rules (normalised, 1 to 40 code points, compared without case), except that commas are allowed:
-    commas only separate options. Typing a saved name says that saving will replace it before the user presses Enter, and
+    commas only separate options, and a name needs at least one visible character. Typing a saved name says that saving will replace it before the user presses Enter, and
     the button changes from Save to Replace.
 12. After a load, focus moves to the Spin button without scrolling, so the next Space spins the wheel that was just loaded.
-    If Spin is disabled, focus stays on Load.
+    If Spin is disabled, focus stays on Load. Key repeat is ignored on these buttons, so holding Enter on Load can't spin.
 13. An 11th wheel is refused with a message; nothing is evicted. A wheel with no options can't be saved.
 
 ## Options considered
@@ -66,7 +69,8 @@ origin can read and change the key (`docs/security/accepted-risks.md`), so the a
 |---|---|---|---|
 | Script or markup in a stored name or label | Angular interpolation and attribute bindings only, never `innerHTML`. The policy test and the CSP back this up | frontend | 5.3.3 |
 | Tampered or huge stored data | `JSON.parse`, then type, length, count and duplicate checks. Only known fields are copied, and at most 10 wheels are kept | frontend | 5.1.3, 5.1.4, 5.5.4 |
-| Misleading text (bidi or control characters) in a name | `normalizeLabel` on input; a stored name that isn't normalised is skipped | frontend | 5.1.3 |
+| Misleading text (bidi or control characters) in a name | `normalizeLabel` on input; a stored name that isn't normalised is skipped. The function composes to NFC last, so whatever it accepts is still valid when read back | frontend | 5.1.3 |
+| Another site on the origin replaces, deletes or fills the storage with valid-looking data | Not preventable here. Covered by the accepted shared-origin risk (`docs/security/accepted-risks.md`) | architect | 5.1.4 |
 | Personal details in names, readable by other sites on the origin | Data class stays public, as in ADR 0004. Nothing leaves the device and nothing is logged. Each wheel can be deleted in the app | frontend | 8.2.2, 8.3.2 |
 | Framing: a tricked click could load, replace or delete a saved wheel | No new control. The accepted framing risk lists what a click can change, so its wording grows to include saved wheels when the feature ships (accepted by the user on 2026-12-22) | devsecops | 14.4.7 |
 

@@ -8,7 +8,8 @@
 
 Changes
 - 1.1.0: saved wheels (ADR 0005). Additions only: `domain/saved-wheel.ts`, `storage/wheels-storage.ts`,
-  `SavedWheelsStore`, `WheelStore.replaceOptions`, and the exports `isRecord` and `readOptions`. `Platform` and the shape
+  `SavedWheelsStore`, `WheelStore.replaceOptions`, and the exports `isRecord` and `readOptions`. One fix:
+  `normalizeLabel` composes to NFC last, so a label it returns is always valid when read back. `Platform` and the shape
   under `wheelofmisfortune:v1` are unchanged.
 
 Conventions
@@ -24,7 +25,8 @@ export const MAX_INPUT_CODE_UNITS = 400; // the option bar's whole input
 export type AddError = 'empty' | 'input-too-long' | 'label-too-long' | 'duplicate' | 'too-many' | 'spinning';
 export type AddResult = { ok: true; labels: readonly string[] } | { ok: false; error: AddError };
 export const ADD_ERROR_MESSAGES: Readonly<Record<AddError, string>>;
-export function normalizeLabel(raw: string): string;  // NFC, drops control and bidi characters, collapses spaces, trims
+export function normalizeLabel(raw: string): string;  // drops control and bidi characters, collapses spaces, trims, then NFC;
+  // normalizeLabel(normalizeLabel(x)) === normalizeLabel(x) for every x
 export function codePointLength(text: string): number;
 export function foldKey(label: string): string;       // duplicate key (lower case)
 export function isValidLabel(label: string): boolean; // already normalised, 1..40 code points, no comma
@@ -38,10 +40,10 @@ export type SaveRuleError = 'empty-name' | 'name-too-long' | 'no-options' | 'ful
 export type WheelsError = SaveRuleError | 'exists' | 'missing' | 'spinning' | 'storage';
 export const WHEELS_ERROR_MESSAGES: Readonly<Record<WheelsError, string>>;
 export type SaveCheck = { ok: true; name: string; replaces: SavedWheel | null } | { ok: false; error: SaveRuleError };
-export function isValidName(name: string): boolean;    // already normalised, 1..40 code points; commas allowed
+export function isValidName(name: string): boolean;    // already normalised, 1..40 code points, one visible; commas allowed
 export function checkSave(input: string, options: readonly string[], wheels: readonly SavedWheel[]): SaveCheck;
   // Errors in the order of SaveRuleError. Input over MAX_INPUT_CODE_UNITS is 'name-too-long' before it is normalised.
-  // Names are compared by foldKey. 'full' applies only to a new name.
+  // A name with no visible character is 'empty-name'. Names are compared by foldKey. 'full' applies only to a new name.
 
 // src/app/domain/random.ts (pure)
 export type FillRandom = (array: Uint32Array) => Uint32Array;
@@ -75,7 +77,7 @@ export function readOptions(value: unknown): string[] | null; // valid labels, o
 
 // src/app/storage/wheels-storage.ts
 export const WHEELS_KEY = 'wheelofmisfortune:wheels:v1';
-export function parseWheels(raw: string | null): SavedWheel[];              // first 10 valid wheels, skips the rest and repeated names; never throws
+export function parseWheels(raw: string | null): SavedWheel[];              // first 10 valid wheels, skips the rest and repeated names; [] when raw isn't a list of wheels; never throws
 export function readWheels(storage: Storage | null): SavedWheel[] | null;   // null = storage can't be read; [] = none saved
 export function writeWheels(storage: Storage | null, wheels: readonly SavedWheel[]): boolean; // false = nothing stored
 
@@ -121,6 +123,7 @@ export type WheelsResult = { ok: true; action: WheelsAction; name: string } | { 
 export class SavedWheelsStore {
   readonly wheels: Signal<readonly SavedWheel[]>;
   readonly canUndo: Signal<boolean>;
+  readonly unreadable: Signal<boolean>;                  // the last read failed, so wheels() may not be what is stored
   save(input: string, replace: boolean): WheelsResult;   // the current options; 'exists' if the name is taken and !replace
   load(name: string): WheelsResult;
   remove(name: string): WheelsResult;
@@ -138,7 +141,8 @@ export class SavedWheelsStore {
   wheel already holds exactly those options in that order, it succeeds and changes nothing: a pending undo of a load is
   kept, and any other pending undo is dropped.
 - A new wheel goes at the end of the list; a replaced one keeps its place and takes the name as typed.
-- Undoing a replace puts the old name and options back over that wheel. Undoing a delete saves the wheel again as a new one,
+- Undoing a replace puts the old name and options back over that wheel, but only if the stored wheel still has the name and
+  options this tab wrote. If another tab changed it, the answer is `'exists'`; if it is gone, `'missing'`. Undoing a delete saves the wheel again as a new one,
   at the end, so it can be refused with `'exists'` or `'full'`.
 - One undo is kept, in memory, for the last load, replace or delete. Another successful change replaces or drops it, a
   failed action keeps it, and the undo of a load lapses as soon as the options change.
