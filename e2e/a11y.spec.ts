@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, openApp, result, test } from './fixtures';
+import { expect, openApp, result, saveWheel, test } from './fixtures';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -31,6 +31,22 @@ test.describe('accessibility (axe)', () => {
       await page.getByRole('button', { name: 'Spin' }).click();
       await expect(result(page)).toContainText('Fate has chosen:');
       await page.getByLabel('Add options').fill('do the dishes, ' + 'x'.repeat(50));
+      await expectNoViolations(page);
+    });
+
+    test(`saved wheels with Undo showing, then with an error, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await saveWheel(page, 'Chores');
+      await saveWheel(page, 'Dinner');
+      await page.getByRole('button', { name: 'Delete saved wheel Dinner' }).click();
+      await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+      await expectNoViolations(page);
+
+      await page.getByLabel('Save this wheel as').fill('x'.repeat(41));
+      await expect(page.locator('#wom-wheel-name-status')).toHaveText(
+        'A name can be 40 characters at most.',
+      );
       await expectNoViolations(page);
     });
   }
