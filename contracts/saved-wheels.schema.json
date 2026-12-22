@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "wheelofmisfortune/saved-wheels/v1",
+  "title": "localStorage key wheelofmisfortune:wheels:v1",
+  "description": "ADR 0005. This schema documents the shape writers produce. Readers check each wheel on its own, skip one that breaks a rule, and ignore properties they don't know.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["wheels"],
+  "properties": {
+    "wheels": {
+      "type": "array",
+      "maxItems": 10,
+      "x-data-class": "public",
+      "description": "In the order they were first saved. No two names are equal when compared without case.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "options"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "x-data-class": "public",
+            "description": "Normalised like an option label, 1 to 40 code points (maxLength is in UTF-16 units). Commas are allowed."
+          },
+          "options": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 24,
+            "x-data-class": "public",
+            "description": "In wheel order, no case-insensitive duplicates.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label"],
+              "description": "An object, not a string, so that a later version can add optional properties without a new key.",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^[^,]+$",
+                  "x-data-class": "public",
+                  "description": "The same rules as an option in storage.schema.json."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "wheels": [
+        { "name": "Dinner", "options": [{ "label": "pizza" }, { "label": "tacos" }] },
+        { "name": "Chores, weekdays", "options": [{ "label": "Do the dishes" }] }
+      ]
+    }
+  ]
+}
