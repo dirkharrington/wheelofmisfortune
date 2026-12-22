@@ -23,7 +23,14 @@ describe('labelWidth', () => {
     }
     expect(labelWidth('\u01c4')).toBeGreaterThan(labelWidth('\u00c9'));
     expect(labelWidth('\u00c9')).toBeGreaterThan(labelWidth('\u00e9'));
-    expect(labelWidth('\u10a0')).toBeGreaterThan(labelWidth('\u00c9'));
+    expect(labelWidth('\u13a0')).toBeGreaterThan(labelWidth('\u00c9'));
+  });
+
+  it('does not overestimate common scripts, so their labels stay readable', () => {
+    // Hindi "khana banana", Georgian and Armenian letters.
+    expect(labelWidth('\u0916\u093e\u0928\u093e \u092c\u0928\u093e\u0928\u093e')).toBeLessThan(10);
+    expect(labelWidth('\u10d0')).toBeLessThan(1.1);
+    expect(labelWidth('\u0561')).toBeLessThan(1.1);
   });
 
   it('ignores combining marks and joiners', () => {
