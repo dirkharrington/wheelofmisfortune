@@ -41,3 +41,31 @@ export function optionItems(page: Page) {
 export function result(page: Page) {
   return page.locator('.result');
 }
+
+export const WHEELS_KEY = 'wheelofmisfortune:wheels:v1';
+
+/** Writes the saved wheels straight to storage, as another tab would. */
+export async function storeWheels(page: Page, wheels: [string, string[]][]): Promise<void> {
+  const value = JSON.stringify({
+    wheels: wheels.map(([name, labels]) => ({
+      name,
+      options: labels.map((label) => ({ label })),
+    })),
+  });
+  await page.evaluate(
+    ([key, text]) => {
+      localStorage.setItem(key, text);
+    },
+    [WHEELS_KEY, value] as const,
+  );
+}
+
+export async function saveWheel(page: Page, name: string): Promise<void> {
+  const field = page.getByLabel('Save this wheel as');
+  await field.fill(name);
+  await field.press('Enter');
+}
+
+export function savedNames(page: Page) {
+  return page.locator('.saved-name');
+}

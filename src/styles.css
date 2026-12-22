@@ -541,6 +541,7 @@ kbd {
 }
 
 .option-list,
+.saved-list,
 .history-list {
   display: flex;
   flex-direction: column;
@@ -549,7 +550,8 @@ kbd {
   list-style: none;
 }
 
-.option {
+.option,
+.saved-item {
   display: flex;
   align-items: center;
   gap: var(--wom-space-3);
@@ -557,11 +559,13 @@ kbd {
   border-bottom: 1px solid var(--wom-border);
 }
 
-.option:last-child {
+.option:last-child,
+.saved-item:last-child {
   border-bottom: 0;
 }
 
 .option-empty,
+.saved-empty,
 .history-empty {
   color: var(--wom-text-muted);
 }
@@ -573,7 +577,8 @@ kbd {
   border-radius: var(--wom-radius-pill);
 }
 
-.option-label {
+.option-label,
+.saved-name {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -598,4 +603,41 @@ kbd {
   color: var(--wom-text-muted);
   font-size: var(--wom-text-sm);
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- Saved wheels ---- */
+
+.saved-item {
+  gap: var(--wom-space-2);
+  padding: var(--wom-space-2) 0;
+}
+
+/* Narrower than other buttons, to leave a phone more room for the name. */
+.saved-load {
+  padding: 0 var(--wom-space-3);
+}
+
+/* Wide enough for "Replace", so the field doesn't resize while a name is typed. */
+.saved-submit {
+  min-width: 6.5rem;
+  padding: 0 var(--wom-space-3);
+}
+
+/* As tall as Undo even without it, so the list doesn't move under the pointer when Undo comes and goes. */
+.saved-status {
+  display: flex;
+  align-items: center;
+  gap: var(--wom-space-3);
+  min-height: var(--wom-target);
+}
+
+.saved-status .command-bar-status {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The status row above already leaves room. */
+.saved-list {
+  margin-top: calc(var(--wom-space-2) * -1);
 }

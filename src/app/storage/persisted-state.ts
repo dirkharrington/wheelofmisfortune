@@ -30,7 +30,7 @@ export function defaultState(): PersistedState {
   return { options: [...DEFAULT_OPTIONS], eliminate: false, history: [], theme: 'system' };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -39,7 +39,7 @@ export function isTheme(value: unknown): value is ThemePreference {
 }
 
 /** Valid options, or null when the list breaks any rule (it is then replaced as a whole). */
-function readOptions(value: unknown): string[] | null {
+export function readOptions(value: unknown): string[] | null {
   if (!Array.isArray(value) || value.length > MAX_OPTIONS) return null;
   const seen = new Set<string>();
   const options: string[] = [];

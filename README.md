@@ -11,11 +11,14 @@ offline, remembers your wheel, and needs no account.
   what will be added, or why not (duplicate, too long, wheel full).
 - **Fair spins.** The winner is drawn with `crypto.getRandomValues` and rejection sampling, so every slice has exactly
   the same chance. The animation only shows the result; it doesn't decide it.
+- **Saved wheels.** Name the current wheel, keep up to 10, and load one with a click. The last load, replace or delete
+  can be undone until you reload the page; undoing a load also ends when you change the options.
 - **Misfortune mode.** Optionally remove the winner after each spin, until nobody is left to blame.
 - **Recent results.** The last 10 winners, newest first.
 - **Light, Dark or System theme.**
 - **Offline and installable.** Once loaded, it works with no network and can be installed as an app.
-- **Private by design.** No backend, no account, no analytics. Your options stay in your browser's local storage.
+- **Private by design.** No backend, no account, no analytics. Your options and saved wheels stay in your browser's
+  local storage.
 - **Keyboard first,** and usable on phones down to 360 px wide. Reduced motion skips the spin animation.
 
 ## Keyboard
@@ -25,6 +28,8 @@ offline, remembers your wheel, and needs no account.
 | <kbd>/</kbd>                              | Focus the option bar |
 | <kbd>Enter</kbd> (in the bar)             | Add the option(s)    |
 | <kbd>Esc</kbd> (in the bar)               | Clear the bar        |
+| <kbd>Enter</kbd> (in the name field)      | Save or replace      |
+| <kbd>Esc</kbd> (in the name field)        | Clear the name       |
 | <kbd>Space</kbd> (outside fields/buttons) | Spin                 |
 
 ## Development
@@ -48,16 +53,16 @@ branches, functions and lines.
 
 ## Project layout
 
-| Path             | What's there                                                                             |
-| ---------------- | ---------------------------------------------------------------------------------------- |
-| `src/app/`       | `domain/` (pure logic), `storage/`, `platform/`, `wheel/`, `command-bar/`, the app shell |
-| `src/styles.css` | Theme tokens and every style in the app (components carry none; see ADR 0002)            |
-| `e2e/`           | Playwright end-to-end, accessibility, layout and offline tests                           |
-| `tests/`         | Repo-policy tests (assets, styles, build-output gate), run with `node --test`            |
-| `contracts/`     | Module and storage contracts the code is built against                                   |
-| `docs/adr/`      | Architecture decision records                                                            |
-| `docs/security/` | CSP and accepted risks                                                                   |
-| `ASSETS.md`      | Licence and source for every bundled icon                                                |
+| Path             | What's there                                                                                              |
+| ---------------- | --------------------------------------------------------------------------------------------------------- |
+| `src/app/`       | `domain/` (pure logic), `storage/`, `platform/`, `wheel/`, `command-bar/`, `saved-wheels/`, the app shell |
+| `src/styles.css` | Theme tokens and every style in the app (components carry none; see ADR 0002)                             |
+| `e2e/`           | Playwright end-to-end, accessibility, layout and offline tests                                            |
+| `tests/`         | Repo-policy tests (assets, styles, build-output gate), run with `node --test`                             |
+| `contracts/`     | Module and storage contracts the code is built against                                                    |
+| `docs/adr/`      | Architecture decision records                                                                             |
+| `docs/security/` | CSP and accepted risks                                                                                    |
+| `ASSETS.md`      | Licence and source for every bundled icon                                                                 |
 
 ## Deployment
 

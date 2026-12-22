@@ -1,12 +1,30 @@
-import { expect, openApp, test } from './fixtures';
+import type { Page } from '@playwright/test';
+import { expect, openApp, savedNames, storeWheels, test } from './fixtures';
+
+async function sidewaysOverflow(page: Page): Promise<number> {
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+}
+
+async function expectTargets(page: Page): Promise<void> {
+  const targets = page.locator(
+    'button:visible, select:visible, input[type="text"]:visible, label.toggle',
+  );
+  const count = await targets.count();
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i += 1) {
+    const box = await targets.nth(i).boundingBox();
+    expect(box, `target ${String(i)}`).not.toBeNull();
+    expect(box?.height ?? 0, `target ${String(i)} height`).toBeGreaterThanOrEqual(43.5);
+    expect(box?.width ?? 0, `target ${String(i)} width`).toBeGreaterThanOrEqual(43.5);
+  }
+}
 
 test.describe('layout', () => {
   test('never scrolls sideways', async ({ page }) => {
     await openApp(page);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
   });
 
   test('puts the wheel beside the panels on desktop and above them on phones', async ({
@@ -27,17 +45,25 @@ test.describe('layout', () => {
 
   test('gives every control a 44 px target', async ({ page }) => {
     await openApp(page);
-    const targets = page.locator(
-      'button:visible, select:visible, input[type="text"]:visible, label.toggle',
+    await expectTargets(page);
+  });
+
+  test('fits ten saved wheels with the longest names', async ({ page }) => {
+    await openApp(page);
+    // Unbroken wide letters are the worst case for wrapping.
+    const names = Array.from({ length: 10 }, (_, i) => `${String(i)}${'W'.repeat(39)}`);
+    await storeWheels(
+      page,
+      names.map((name) => [name, ['a', 'b']]),
     );
-    const count = await targets.count();
-    expect(count).toBeGreaterThan(0);
-    for (let i = 0; i < count; i += 1) {
-      const box = await targets.nth(i).boundingBox();
-      expect(box, `target ${String(i)}`).not.toBeNull();
-      expect(box?.height ?? 0, `target ${String(i)} height`).toBeGreaterThanOrEqual(43.5);
-      expect(box?.width ?? 0, `target ${String(i)} width`).toBeGreaterThanOrEqual(43.5);
-    }
+    await page.reload();
+    await expect(savedNames(page)).toHaveCount(10);
+    // With Undo and a long message showing.
+    await page.getByRole('button', { name: `Load ${names[0] ?? ''}` }).click();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
   });
 
   test('keeps every label between the hub and the rim', async ({ page }) => {

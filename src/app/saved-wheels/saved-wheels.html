@@ -1,0 +1,88 @@
+<section class="panel" aria-labelledby="wom-wheels-title">
+  <h2 id="wom-wheels-title" class="panel-title">
+    Saved wheels
+    <span class="panel-count">{{ store.wheels().length }} / {{ maxWheels }}</span>
+  </h2>
+
+  <form class="command-bar" (submit)="submit($event)" (keydown)="ignoreKeyRepeat($event)">
+    <div class="command-bar-row">
+      <label class="command-bar-field" for="wom-wheel-name-input">
+        <span class="command-bar-label">Save this wheel as</span>
+        <input
+          #field
+          id="wom-wheel-name-input"
+          class="command-bar-input"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          enterkeyhint="done"
+          [attr.maxlength]="maxLength"
+          [value]="value()"
+          [attr.aria-invalid]="status().invalid ?? false"
+          aria-describedby="wom-wheel-name-status"
+          (input)="onInput($event)"
+          (keydown.escape)="onEscape()"
+        />
+      </label>
+      <button class="button button-secondary saved-submit" type="submit">
+        @if (replacing()) { Replace } @else { Save }
+      </button>
+    </div>
+    <div class="saved-status">
+      <p
+        id="wom-wheel-name-status"
+        class="command-bar-status"
+        [class.is-error]="status().error"
+        role="status"
+        aria-live="polite"
+      >
+        {{ status().text }}
+      </p>
+      @if (store.canUndo()) {
+      <button
+        #undoButton
+        type="button"
+        class="button button-secondary saved-undo"
+        [disabled]="spinning()"
+        (click)="undo($event)"
+      >
+        Undo
+      </button>
+      }
+    </div>
+  </form>
+
+  <ul class="saved-list">
+    @for (wheel of store.wheels(); track foldKey(wheel.name)) {
+    <li class="saved-item">
+      <span class="saved-name">{{ wheel.name }}</span>
+      <button
+        #loadButton
+        type="button"
+        class="button button-secondary saved-load"
+        [disabled]="spinning()"
+        [attr.aria-label]="'Load ' + wheel.name"
+        (click)="load(wheel.name, $event)"
+        (keydown)="ignoreKeyRepeat($event)"
+      >
+        Load
+      </button>
+      <button
+        type="button"
+        class="icon-button"
+        [disabled]="spinning()"
+        [attr.aria-label]="'Delete saved wheel ' + wheel.name"
+        (click)="remove(wheel.name, $event)"
+        (keydown)="ignoreKeyRepeat($event)"
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+    </li>
+    } @empty {
+    <li class="saved-empty">
+      @if (store.unreadable()) { Saved wheels can't be read: this browser's storage is blocked. }
+      @else { No saved wheels yet. }
+    </li>
+    }
+  </ul>
+</section>

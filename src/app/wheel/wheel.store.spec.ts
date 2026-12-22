@@ -144,6 +144,32 @@ describe('WheelStore', () => {
     expect(stored().history).toEqual([]);
   });
 
+  it('replaces the options, clearing the result and keeping everything else', () => {
+    const store = createStore();
+    store.setEliminate(true);
+    store.setTheme('dark');
+    store.spin();
+    platform.flushTimers();
+    const rotation = store.rotation();
+    const history = store.history();
+
+    expect(store.replaceOptions(['x', 'y'])).toBe(true);
+    expect(store.options()).toEqual(['x', 'y']);
+    expect(store.result()).toBeNull();
+    expect(store.eliminate()).toBe(true);
+    expect(store.theme()).toBe('dark');
+    expect(store.rotation()).toBe(rotation);
+    expect(store.history()).toBe(history);
+    expect(stored().options).toEqual(['x', 'y']);
+  });
+
+  it('does not replace the options while spinning', () => {
+    const store = createStore();
+    store.spin();
+    expect(store.replaceOptions(['x'])).toBe(false);
+    expect(store.options()).toEqual(defaultState().options);
+  });
+
   it('ignores changes while spinning', () => {
     const store = createStore();
     store.spin();

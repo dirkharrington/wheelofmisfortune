@@ -24,6 +24,26 @@ describe('normalizeLabel', () => {
   it('composes to NFC', () => {
     expect(normalizeLabel('cafe\u0301')).toBe('caf\u00e9');
   });
+
+  it('composes a letter and accent that a dropped character had kept apart', () => {
+    const accepted = parseOptions('Cafe\u200E\u0301', []);
+    expect(accepted).toEqual({ ok: true, labels: ['Caf\u00e9'] });
+    expect(isValidLabel(normalizeLabel('Cafe\u200E\u0301'))).toBe(true);
+  });
+
+  it('changes nothing the second time', () => {
+    for (const raw of [
+      'e\u2066\u0301',
+      'e\u0000\u0301',
+      ' \u2000e\u200F\u0301\u2001 ',
+      '\u1100\u202A\u1161',
+      '\u212B\u037E\u0344',
+      '\ud83c\u200E\udf55',
+    ]) {
+      const once = normalizeLabel(raw);
+      expect(normalizeLabel(once)).toBe(once);
+    }
+  });
 });
 
 describe('codePointLength and foldKey', () => {
@@ -46,6 +66,14 @@ describe('isValidLabel', () => {
     expect(isValidLabel(' padded ')).toBe(false);
     expect(isValidLabel('a,b')).toBe(false);
     expect(isValidLabel('x'.repeat(MAX_LABEL_LENGTH + 1))).toBe(false);
+  });
+
+  it('rejects a huge label before normalising it, which would take most of a minute', () => {
+    expect(isValidLabel(`a${'\u0301\u0316'.repeat(160_000)}`)).toBe(false);
+  });
+
+  it('accepts the longest label in characters of two code units', () => {
+    expect(isValidLabel('\u{1F355}'.repeat(MAX_LABEL_LENGTH))).toBe(true);
   });
 });
 

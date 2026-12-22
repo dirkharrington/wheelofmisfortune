@@ -79,6 +79,15 @@ export class WheelStore {
     this.persist();
   }
 
+  /** Puts a whole set of options on the wheel. Returns false, changing nothing, while it spins. */
+  replaceOptions(options: readonly string[]): boolean {
+    if (this.spinningState()) return false;
+    this.optionsState.set([...options]);
+    this.resultState.set(null);
+    this.persist();
+    return true;
+  }
+
   setEliminate(value: boolean): void {
     this.eliminateState.set(value);
     this.persist();
