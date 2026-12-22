@@ -6,6 +6,8 @@ const prebuilt = process.env['WOM_E2E_PREBUILT'] === '1';
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  // CI runners have 4 cores and run nothing else during the tests; Playwright's default would use 2.
+  ...(process.env['CI'] ? { workers: '100%' } : {}),
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',

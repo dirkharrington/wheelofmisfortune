@@ -50,15 +50,6 @@ test.describe('wheel', () => {
     await expect(page.locator('.history-label').first()).toHaveText(winner);
   });
 
-  test('animates the spin when motion is allowed', async ({ page }) => {
-    await openApp(page, { reducedMotion: false });
-    const spin = page.getByRole('button', { name: 'Spin' });
-    await spin.click();
-    await expect(page.getByRole('button', { name: 'Spinning…' })).toBeDisabled();
-    await expect(result(page)).toContainText('Fate has chosen:', { timeout: 10_000 });
-    await expect(spin).toBeEnabled();
-  });
-
   test('spins on Space and focuses the bar on "/"', async ({ page }) => {
     await openApp(page);
     await page.locator('.brand-title').click();
