@@ -1,5 +1,6 @@
 import {
   MAX_INPUT_CODE_UNITS,
+  MAX_LABEL_CODE_UNITS,
   MAX_LABEL_LENGTH,
   codePointLength,
   foldKey,
@@ -38,6 +39,7 @@ const VISIBLE_CHARACTER = /[^\p{White_Space}\p{Cc}\p{Default_Ignorable_Code_Poin
 /** True for an already-normalised name of 1 to MAX_NAME_LENGTH code points that shows something. */
 export function isValidName(name: string): boolean {
   return (
+    name.length <= MAX_LABEL_CODE_UNITS &&
     VISIBLE_CHARACTER.test(name) &&
     name === normalizeLabel(name) &&
     codePointLength(name) <= MAX_NAME_LENGTH

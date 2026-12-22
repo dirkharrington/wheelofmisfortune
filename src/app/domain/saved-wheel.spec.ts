@@ -29,6 +29,10 @@ describe('isValidName', () => {
       expect(isValidName(name)).toBe(false);
     }
   });
+
+  it('rejects a huge name before normalising it, which would take most of a minute', () => {
+    expect(isValidName(`a${'\u0301\u0316'.repeat(160_000)}`)).toBe(false);
+  });
 });
 
 describe('checkSave', () => {

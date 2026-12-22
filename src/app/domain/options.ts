@@ -19,6 +19,9 @@ export const ADD_ERROR_MESSAGES: Readonly<Record<AddError, string>> = {
   spinning: 'Wait for the wheel to stop.',
 };
 
+/** Most UTF-16 code units a valid label or name can have. Checked first: normalising a huge string is slow. */
+export const MAX_LABEL_CODE_UNITS = 2 * MAX_LABEL_LENGTH;
+
 const CONTROL_CHARACTERS = /\p{Cc}/gu;
 const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069\u200E\u200F]/gu;
 const WHITESPACE_RUNS = /\s+/gu;
@@ -47,6 +50,7 @@ export function foldKey(label: string): string {
 export function isValidLabel(label: string): boolean {
   return (
     label.length > 0 &&
+    label.length <= MAX_LABEL_CODE_UNITS &&
     label === normalizeLabel(label) &&
     !label.includes(',') &&
     codePointLength(label) <= MAX_LABEL_LENGTH

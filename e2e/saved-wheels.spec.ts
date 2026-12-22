@@ -270,6 +270,27 @@ test.describe('saved wheels', () => {
     );
   });
 
+  test('deletes one wheel on a double-click', async ({ page }) => {
+    await openApp(page);
+    await storeWheels(page, [
+      ['A', ['x', 'y']],
+      ['B', ['x', 'y']],
+      ['C', ['x', 'y']],
+    ]);
+    await page.reload();
+    const button = page.getByRole('button', { name: 'Delete saved wheel A' });
+    await button.scrollIntoViewIfNeeded();
+    const box = await button.boundingBox();
+    expect(box).not.toBeNull();
+    if (box === null) return;
+    // By position, as a real mouse does: another row, or Undo, is under the pointer by the second click.
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 30 });
+    await expect(savedNames(page)).toHaveText(['B', 'C']);
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(savedNames(page)).toHaveText(['B', 'C', 'A']);
+  });
+
   test('shows a hostile name as text', async ({ page }) => {
     const name = '<img src=x onerror=alert(1)>';
     await openApp(page);

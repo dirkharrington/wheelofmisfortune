@@ -31,6 +31,14 @@ interface Status {
   offersUndo?: boolean;
 }
 
+/**
+ * True for the second click of a double-click. The first one moves the rows, so the second can land on another wheel or
+ * on Undo, and must not act there.
+ */
+function isRepeatClick(event: MouseEvent): boolean {
+  return event.detail > 1;
+}
+
 /** The "Saved wheels" panel: name the current wheel, then load or delete the saved ones. */
 @Component({
   selector: 'wom-saved-wheels',
@@ -102,7 +110,12 @@ export class SavedWheels {
     );
   }
 
-  protected load(name: string, event: Event): void {
+  protected load(name: string, event: MouseEvent): void {
+    if (isRepeatClick(event)) {
+      // The press took focus back from Spin.
+      if (!this.outcome()?.error) this.loaded.emit();
+      return;
+    }
     this.keepFocus(event);
     const result = this.store.load(name);
     if (!result.ok) {
@@ -121,7 +134,11 @@ export class SavedWheels {
     this.loaded.emit();
   }
 
-  protected remove(name: string, event: Event): void {
+  protected remove(name: string, event: MouseEvent): void {
+    if (isRepeatClick(event)) {
+      this.undoButton()?.nativeElement.focus();
+      return;
+    }
     this.keepFocus(event);
     const result = this.store.remove(name);
     if (!result.ok) {
@@ -136,8 +153,9 @@ export class SavedWheels {
     this.focusAfterRender(() => this.undoButton());
   }
 
-  protected undo(event: Event): void {
+  protected undo(event: MouseEvent): void {
     this.keepFocus(event);
+    if (isRepeatClick(event)) return;
     const result = this.store.undo();
     if (result === null) return;
     if (!result.ok) {

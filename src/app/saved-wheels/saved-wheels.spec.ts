@@ -55,6 +55,13 @@ describe('SavedWheels', () => {
       await stable();
     }
 
+    /** As a browser sends it: the press moves focus, and the click has detail 2. */
+    async function secondClick(target: HTMLElement | null) {
+      required(target).focus();
+      required(target).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+      await stable();
+    }
+
     async function keydown(target: HTMLElement, init: KeyboardEventInit) {
       const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
       target.dispatchEvent(event);
@@ -64,7 +71,7 @@ describe('SavedWheels', () => {
 
     return {
       ...{ store, host, input, status, submitButton, find, button, undoButton, names },
-      ...{ stable, type, submit, click, keydown },
+      ...{ stable, type, submit, click, secondClick, keydown },
       loads: () => loads,
     };
   }
@@ -257,6 +264,36 @@ describe('SavedWheels', () => {
       expect(loads()).toBe(0);
     });
 
+    it('ignores the second click of a double-click, and hands focus on again', async () => {
+      otherTab(wheel('A', 'x'), wheel('B', 'y'));
+      const { store, loads, click, secondClick, button } = await setup();
+      await click(button('Load A'));
+      await secondClick(button('Load B'));
+      expect(store.options()).toEqual(['x']);
+      expect(loads()).toBe(2);
+
+      otherTab();
+      await click(button('Load A'));
+      expect(loads()).toBe(2);
+    });
+
+    it('keeps focus on Load after a double-click that could not load', async () => {
+      otherTab(wheel('A', 'x'));
+      const { loads, click, secondClick, button } = await setup();
+      storage.failReads = true;
+      await click(button('Load A'));
+      await secondClick(button('Load A'));
+      expect(loads()).toBe(0);
+      expect(document.activeElement).toBe(button('Load A'));
+    });
+
+    it('loads nothing on a second click alone', async () => {
+      otherTab(wheel('A', 'x'));
+      const { store, secondClick, button } = await setup();
+      await secondClick(button('Load A'));
+      expect(store.options()).toEqual(defaults);
+    });
+
     it('stays on Load when it fails', async () => {
       otherTab(wheel('Dinner', 'pizza'));
       const { status, click, button, loads } = await setup();
@@ -281,6 +318,22 @@ describe('SavedWheels', () => {
       expect(textOf(status)).toBe('Restored "A".');
       expect(names()).toEqual(['Dinner', 'A']);
       expect(document.activeElement).toBe(button('Load A'));
+    });
+
+    it('ignores the second click of a double-click on delete, wherever it lands', async () => {
+      otherTab(wheel('A', 'x'), wheel('B', 'x'), wheel('C', 'x'));
+      const { click, secondClick, button, undoButton, names } = await setup();
+      await secondClick(button('Delete saved wheel A'));
+      expect(names()).toEqual(['A', 'B', 'C']);
+      expect(document.activeElement).toBe(button('Delete saved wheel A'));
+
+      await click(button('Delete saved wheel A'));
+      await secondClick(button('Delete saved wheel B'));
+      expect(names()).toEqual(['B', 'C']);
+      expect(document.activeElement).toBe(undoButton());
+      await secondClick(undoButton());
+      expect(names()).toEqual(['B', 'C']);
+      expect(document.activeElement).toBe(undoButton());
     });
 
     it('returns to the Load button after undoing a load', async () => {

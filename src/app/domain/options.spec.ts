@@ -67,6 +67,14 @@ describe('isValidLabel', () => {
     expect(isValidLabel('a,b')).toBe(false);
     expect(isValidLabel('x'.repeat(MAX_LABEL_LENGTH + 1))).toBe(false);
   });
+
+  it('rejects a huge label before normalising it, which would take most of a minute', () => {
+    expect(isValidLabel(`a${'\u0301\u0316'.repeat(160_000)}`)).toBe(false);
+  });
+
+  it('accepts the longest label in characters of two code units', () => {
+    expect(isValidLabel('\u{1F355}'.repeat(MAX_LABEL_LENGTH))).toBe(true);
+  });
 });
 
 describe('parseOptions', () => {
