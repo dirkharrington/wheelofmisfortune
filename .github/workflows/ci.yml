@@ -122,11 +122,24 @@ jobs:
       # while npm works; "Wait for the fonts" checks the result.
       - name: Start installing fonts
         run: |
+          cat >"$RUNNER_TEMP/fonts.sh" <<'EOF'
+          # The package mirror sometimes hangs. Every download has a time limit and is retried; installing has neither,
+          # because stopping dpkg halfway would leave it broken.
+          fonts="fonts-freefont-ttf fonts-ipafont-gothic fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei
+            xfonts-cyrillic xfonts-scalable"
+          net="-q -o Acquire::http::Timeout=5 -o Acquire::https::Timeout=5 -o Acquire::Retries=2"
+          for attempt in 1 2 3 4; do
+            echo "attempt $attempt, $(date -u +%T)"
+            if sudo timeout -k 2 25 apt-get update $net &&
+              sudo timeout -k 2 25 apt-get install -y --no-install-recommends --download-only $net $fonts; then
+              sudo apt-get install -y -q --no-install-recommends --no-download $fonts && exit 0
+            fi
+          done
+          exit 1
+          EOF
           (
             code=0
-            { sudo apt-get update -q &&
-              sudo apt-get install -yq --no-install-recommends fonts-freefont-ttf fonts-ipafont-gothic \
-                fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei xfonts-cyrillic xfonts-scalable; } || code=$?
+            bash "$RUNNER_TEMP/fonts.sh" || code=$?
             echo "$code" >"$RUNNER_TEMP/fonts.exit"
           ) >"$RUNNER_TEMP/fonts.log" 2>&1 &
 
@@ -160,13 +173,19 @@ jobs:
           "npx --no-install playwright install --only-shell chromium"
 
       - name: Wait for the fonts
-        timeout-minutes: 3
         run: |
-          until [ -s "$RUNNER_TEMP/fonts.exit" ]; do sleep 0.2; done
-          tail -n 5 "$RUNNER_TEMP/fonts.log"
-          [ "$(cat "$RUNNER_TEMP/fonts.exit")" = 0 ]
-          fc-list | grep -q 'wqy-zenhei'
-          fc-list | grep -q 'FreeSans'
+          for _ in $(seq 900); do
+            [ -s "$RUNNER_TEMP/fonts.exit" ] && break
+            sleep 0.2
+          done
+          grep -E '^(attempt|E:|W:|Fetched)' "$RUNNER_TEMP/fonts.log" || true
+          if [ "$(cat "$RUNNER_TEMP/fonts.exit" 2>/dev/null)" != 0 ]; then
+            echo "::error::The fonts were not installed; the label tests need them."
+            tail -n 40 "$RUNNER_TEMP/fonts.log"
+            exit 1
+          fi
+          fc-list | grep -q wqy-zenhei
+          fc-list | grep -q FreeSans
 
       - name: E2E
         env:
