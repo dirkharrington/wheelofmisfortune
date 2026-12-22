@@ -612,13 +612,15 @@ kbd {
   padding: var(--wom-space-2) 0;
 }
 
+/* Narrower than other buttons, to leave a phone more room for the name. */
 .saved-load {
-  padding: 0 var(--wom-space-4);
+  padding: 0 var(--wom-space-3);
 }
 
 /* Wide enough for "Replace", so the field doesn't resize while a name is typed. */
 .saved-submit {
-  min-width: 7.5rem;
+  min-width: 6.5rem;
+  padding: 0 var(--wom-space-3);
 }
 
 /* As tall as Undo even without it, so the list doesn't move under the pointer when Undo comes and goes. */
@@ -633,4 +635,9 @@ kbd {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* The status row above already leaves room. */
+.saved-list {
+  margin-top: calc(var(--wom-space-2) * -1);
 }
