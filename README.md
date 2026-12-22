@@ -34,6 +34,7 @@ You need Node 24.15 or later in the 24 line (see `.nvmrc`).
 ```bash
 npm ci
 npm start            # dev server on http://localhost:4200
+npm run check        # everything below except e2e, at the same time
 npm run lint
 npm run typecheck
 npm run test:ci      # Vitest through the Angular CLI with the 100% coverage gate, then repo-policy tests

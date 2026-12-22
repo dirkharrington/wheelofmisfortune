@@ -30,12 +30,6 @@ jobs:
       - name: Workflow and Dependabot hygiene (pinned actions, least-privilege permissions, update cooldown)
         run: pipx run zizmor==1.33.1 --offline .github/workflows .github/dependabot.yml
 
-      - name: SAST (fails on findings)
-        run: >-
-          pipx run semgrep==1.189.0 scan --metrics=off --error
-          --config p/javascript --config p/typescript
-          --config p/secrets --config p/github-actions
-
       - name: Secret scan, full git history (gitleaks; fails on any finding)
         shell: bash
         env:
@@ -78,8 +72,13 @@ jobs:
           chmod +x "$osv"
           "$osv" scan source --config osv-scanner.toml --lockfile package-lock.json
 
-      - name: Secrets, dependency and misconfiguration scan (trivy; fails on High/Critical)
-        run: |
-          docker run --rm -v "$PWD:/src:ro" -w /src \
-            aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
-            fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 .
+      # The two slow scanners run at the same time; the step fails if either does.
+      - name: SAST (semgrep; fails on findings), and secrets, dependencies and misconfiguration (trivy; High/Critical)
+        run: >-
+          node scripts/parallel.mjs
+          "pipx run semgrep==1.189.0 scan --metrics=off --error
+          --config p/javascript --config p/typescript
+          --config p/secrets --config p/github-actions"
+          "docker run --rm -v '$PWD:/src:ro' -w /src
+          aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 ."
