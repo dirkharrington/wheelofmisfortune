@@ -69,6 +69,8 @@ The baseline is OWASP ASVS 4.0.3 Level 1. The app ships a strict Content Securit
 calls beyond its own files. CI runs lint, the coverage gate, a build-output gate, `npm audit`, registry signature
 checks, gitleaks (full history), osv-scanner, semgrep, trivy and zizmor. See `docs/security/`.
 
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
 ## Name
 
 A parody name. The app has no connection to any TV game show and uses none of a show's look, wording or marks.
