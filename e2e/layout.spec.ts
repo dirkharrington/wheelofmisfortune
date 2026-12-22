@@ -92,15 +92,16 @@ test.describe('layout', () => {
       await expect(page.locator('wom-wheel text.slice-label')).toHaveCount(1);
       const label = await page.locator('wom-wheel text.slice-label').boundingBox();
       const hub = await page.locator('wom-wheel .wheel-hub').boundingBox();
-      const rim = await page.locator('wom-wheel path.slice').boundingBox();
-      if (label === null || hub === null || rim === null) throw new Error('nothing drawn');
+      const drawing = await page.locator('wom-wheel svg.wheel').boundingBox();
+      if (label === null || hub === null || drawing === null) throw new Error('nothing drawn');
       expect(label.width).toBeGreaterThan(label.height);
       expect(label.y).toBeGreaterThan(hub.y + hub.height);
       const centreX = hub.x + hub.width / 2;
       const centreY = hub.y + hub.height / 2;
       const farX = Math.max(centreX - label.x, label.x + label.width - centreX);
       const corner = Math.hypot(farX, label.y + label.height - centreY);
-      expect(corner).toBeLessThanOrEqual(rim.width / 2);
+      // The drawing is 200 units wide and the rim's radius is 96. The slice's own box grows when the wheel turns.
+      expect(corner).toBeLessThanOrEqual((drawing.width / 200) * 96);
     };
 
     await page.getByRole('button', { name: 'Clear all' }).click();
