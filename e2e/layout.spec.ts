@@ -66,5 +66,22 @@ test.describe('layout', () => {
     await input.fill(wide.join(','));
     await input.press('Enter');
     await expectFit(12);
+
+    // Digraphs, ligatures, spacing vowel signs and other rare wide characters.
+    const rare = [
+      '\u0152',
+      '\u042e',
+      '\u01c4',
+      '\u06dd',
+      '\ufdfd',
+      '\u0bcc',
+      '\u0ccb',
+      '\u{1242b}',
+      '\u0b95\u0bbe',
+    ].map((char) => char.repeat(18));
+    await page.getByRole('button', { name: 'Clear all' }).click();
+    await input.fill(rare.join(','));
+    await input.press('Enter');
+    await expectFit(rare.length);
   });
 });
