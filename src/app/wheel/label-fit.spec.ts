@@ -7,7 +7,23 @@ describe('labelWidth', () => {
     expect(labelWidth('ill')).toBeLessThan(labelWidth('abc'));
     expect(labelWidth('abc')).toBeLessThan(labelWidth('ABC'));
     expect(labelWidth('ABC')).toBeLessThan(labelWidth('WMW'));
-    expect(labelWidth('WMW')).toBeLessThan(labelWidth('\u6d17\u6fef\u7269'));
+    expect(labelWidth('WMW')).toBeLessThan(labelWidth('\u{1F355}'.repeat(3)));
+  });
+
+  it('makes room for vowel signs that sit beside their letter', () => {
+    // Tamil KA with the vowel sign AA; Hangul filler.
+    expect(labelWidth('\u0b95\u0bbe')).toBeGreaterThan(labelWidth('\u0b95'));
+    expect(labelWidth('\u3164')).toBeGreaterThan(0);
+  });
+
+  it('knows the characters that are wider than most', () => {
+    const ordinary = labelWidth('\u0e01');
+    for (const wide of ['\u{1242b}', '\ufdfd', '\ufd65', '\u0601', '\u0bcc', '\u{131c0}']) {
+      expect(labelWidth(wide)).toBeGreaterThan(ordinary);
+    }
+    expect(labelWidth('\u01c4')).toBeGreaterThan(labelWidth('\u00c9'));
+    expect(labelWidth('\u00c9')).toBeGreaterThan(labelWidth('\u00e9'));
+    expect(labelWidth('\u10a0')).toBeGreaterThan(labelWidth('\u00c9'));
   });
 
   it('ignores combining marks and joiners', () => {
