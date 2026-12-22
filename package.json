@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "typecheck": "node scripts/parallel.mjs \"tsc -p tsconfig.app.json --noEmit\" \"tsc -p tsconfig.spec.json --noEmit\" \"tsc -p tsconfig.e2e.json --noEmit\"",
     "test": "ng test",
-    "test:ci": "ng test --watch=false && node --test tests/*.test.mjs",
+    "test:ci": "node scripts/parallel.mjs \"ng test --watch=false\" \"node --test tests/*.test.mjs\"",
     "e2e": "playwright test",
     "format": "prettier --write .",
     "check": "node scripts/parallel.mjs \"npm run lint\" \"prettier --check .\" \"npm run typecheck\" \"npm run test:ci\" \"npm run build && node scripts/check-dist.mjs dist\""

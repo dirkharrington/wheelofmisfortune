@@ -62,7 +62,8 @@ branches, functions and lines.
 ## Deployment
 
 Every merge to `main` deploys to GitHub Pages through `.github/workflows/pages.yml`, after CI and the security gates
-pass. `main` should accept changes only through pull requests with the required checks green.
+pass. To retry a failed deploy, use "Re-run failed jobs"; "Re-run all jobs" can upload the site twice, and the deploy
+then stops with an error. `main` should accept changes only through pull requests with the required checks green.
 
 ## Security
 

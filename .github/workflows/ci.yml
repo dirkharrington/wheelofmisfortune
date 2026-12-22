@@ -53,13 +53,9 @@ jobs:
           "npm audit --omit=dev --audit-level=high"
           "npm audit || echo '::warning::npm audit reports advisories in the full tree (see docs/security/accepted-risks.md).'"
 
-      - name: Lint, format check, typecheck and build
-        run: >-
-          node scripts/parallel.mjs
-          "npm run lint"
-          "npx --no-install prettier --check ."
-          "npm run typecheck"
-          "npm run build"
+      # Built, checked and uploaded before the lint tools run, so that nothing they load can change what is deployed.
+      - name: Build
+        run: npm run build
 
       - name: Build-output gate (CSP and referrer meta, base, no inline code or styles, no source maps)
         run: node scripts/check-dist.mjs dist
@@ -70,6 +66,13 @@ jobs:
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
+
+      - name: Lint, format check and typecheck
+        run: >-
+          node scripts/parallel.mjs
+          "npm run lint"
+          "npx --no-install prettier --check ."
+          "npm run typecheck"
 
   unit:
     name: Unit tests (100% coverage gate) and repo-policy tests

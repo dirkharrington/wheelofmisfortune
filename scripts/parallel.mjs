@@ -1,6 +1,7 @@
 // Runs commands at the same time: node scripts/parallel.mjs "npm run lint" "npm run typecheck"
 // Prints each command's output in one block when it ends, so logs don't mix. Every command runs to its end, and the
-// exit code is 1 if any of them failed. Node built-ins only: CI also uses it before dependencies are verified.
+// exit code is 1 if any of them failed. Pass fixed commands only, never a PR title, branch name or other outside text:
+// they run in a shell. Node built-ins only: CI also uses it before dependencies are verified.
 import { spawn } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 
@@ -14,6 +15,8 @@ function run(command) {
   return new Promise((resolve) => {
     const startedAt = performance.now();
     const chunks = [];
+    // Callers pass fixed strings (see the top of the file).
+    // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
     const child = spawn(command, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
     child.stdout.on('data', (chunk) => chunks.push(chunk));
     child.stderr.on('data', (chunk) => chunks.push(chunk));
