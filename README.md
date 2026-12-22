@@ -37,7 +37,7 @@ npm start            # dev server on http://localhost:4200
 npm run check        # everything below except e2e, at the same time
 npm run lint
 npm run typecheck
-npm run test:ci      # Vitest through the Angular CLI with the 100% coverage gate, then repo-policy tests
+npm run test:ci      # Vitest through the Angular CLI with the 100% coverage gate, and repo-policy tests
 npm run e2e          # Playwright, desktop and phone (builds and serves on port 4173)
 npm run build        # production build in dist/
 ```
@@ -63,7 +63,8 @@ branches, functions and lines.
 
 Every merge to `main` deploys to GitHub Pages through `.github/workflows/pages.yml`, after CI and the security gates
 pass. To retry a failed deploy, use "Re-run failed jobs"; "Re-run all jobs" can upload the site twice, and the deploy
-then stops with an error. `main` should accept changes only through pull requests with the required checks green.
+then stops with an error. If the job that builds the site is the one that failed, start a new run with "Run workflow" on
+`main` instead. `main` should accept changes only through pull requests with the required checks green.
 
 ## Security
 

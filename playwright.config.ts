@@ -3,6 +3,16 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = '4173';
 const prebuilt = process.env['WOM_E2E_PREBUILT'] === '1';
 
+const ANIMATION = '**/animation.spec.ts';
+
+const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } };
+const phone = {
+  ...devices['Desktop Chrome'],
+  viewport: { width: 360, height: 780 },
+  isMobile: true,
+  hasTouch: true,
+};
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -15,20 +25,13 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}/wheelofmisfortune/`,
     trace: 'retain-on-failure',
   },
+  // Projects start in this order. The animation tests wait for a real 5 s spin, so they go first and overlap with
+  // everything else. `--project='desktop*'` runs one screen size, animation included.
   projects: [
-    {
-      name: 'desktop',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
-    },
-    {
-      name: 'phone',
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport: { width: 360, height: 780 },
-        isMobile: true,
-        hasTouch: true,
-      },
-    },
+    { name: 'desktop-animation', use: desktop, testMatch: ANIMATION },
+    { name: 'phone-animation', use: phone, testMatch: ANIMATION },
+    { name: 'desktop', use: desktop, testIgnore: ANIMATION },
+    { name: 'phone', use: phone, testIgnore: ANIMATION },
   ],
   webServer: {
     command: prebuilt

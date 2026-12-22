@@ -99,7 +99,7 @@ jobs:
         # Only checks what npm ci installed, so the .npmrc release-age rule must not hide young locked versions.
         run: npm audit signatures --min-release-age=0
 
-      - name: Unit tests with coverage gate, then repo-policy tests
+      - name: Unit tests with coverage gate, and repo-policy tests
         run: npm run test:ci
 
       - name: Upload coverage report
@@ -177,7 +177,7 @@ jobs:
 
       - name: Wait for the fonts
         run: |
-          for _ in $(seq 900); do
+          for _ in $(seq 1300); do
             [ -s "$RUNNER_TEMP/fonts.exit" ] && break
             sleep 0.2
           done
@@ -194,7 +194,7 @@ jobs:
         env:
           WOM_E2E_PREBUILT: '1'
           PW_PROJECT: ${{ matrix.project }}
-        run: npx --no-install playwright test --project="$PW_PROJECT"
+        run: npx --no-install playwright test --project="$PW_PROJECT*"
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}

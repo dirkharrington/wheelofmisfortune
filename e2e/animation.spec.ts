@@ -1,7 +1,6 @@
 import { expect, openApp, result, test } from './fixtures';
 
-// The slowest test: it waits for a real spin. Files run in name order, so here it starts early and overlaps with the
-// others instead of running alone at the end.
+// The slowest test: it waits for a real spin. playwright.config.ts starts it before all the others.
 test.describe('wheel animation', () => {
   test('animates the spin when motion is allowed', async ({ page }) => {
     await openApp(page, { reducedMotion: false });
