@@ -39,6 +39,8 @@ jobs:
     permissions:
       pages: write # create the Pages deployment
       id-token: write # OIDC token that proves the deployment comes from this workflow and ref
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -46,3 +48,23 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # A job of its own, so that the check has no permission to deploy.
+  live:
+    name: Live site serves the checked build
+    needs: [ci, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare every file with the build
+        env:
+          DIGESTS: ${{ needs.ci.outputs.digests }}
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: node scripts/check-live.mjs check "$PAGE_URL"

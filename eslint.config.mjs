@@ -8,6 +8,9 @@ const nodeGlobals = {
   console: 'readonly',
   URL: 'readonly',
   Buffer: 'readonly',
+  AbortSignal: 'readonly',
+  Response: 'readonly',
+  fetch: 'readonly',
 };
 
 export default tseslint.config(

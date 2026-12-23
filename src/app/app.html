@@ -39,7 +39,7 @@
       type="button"
       class="button button-primary spin-button"
       [disabled]="!store.canSpin()"
-      (click)="spin()"
+      (click)="spin($event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
       @if (store.spinning()) { Spinning… } @else { Spin }
@@ -58,7 +58,9 @@
         Options <span class="panel-count">{{ store.options().length }} / {{ maxOptions }}</span>
       </h2>
       <wom-command-bar />
-      <label class="toggle">
+      <!-- The handler only cancels a double-click's second click; the checkbox is the control, and it takes the keyboard. -->
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+      <label class="toggle" (click)="ignoreRepeatClick($event)">
         <input
           type="checkbox"
           class="toggle-input"
