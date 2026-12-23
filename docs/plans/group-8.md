@@ -151,7 +151,8 @@ None.
 - Each landing gets one devsecops review at its top commit, over ADR 0011 and its threat model.
 - The reader confirms the six samples before 8.2 if possible. One that changes later joins `old-keys.ts` in a release of its own,
   before 8.3, and the old one stays.
-- With 8.3 live, never deploy a version before 8.2. Fix forward, or go back to 8.2.
+- Never go back to a version whose `old-keys.ts` lacks a sample that has been shown, in any language. The earliest such version
+  is 8.2. Otherwise fix forward.
 - Record the new bundle size in 8.1 and 8.3. The estimate is 25 to 35 kB in all; the build fails at 400 kB.
 - Release note: the app follows the browser's language, and the menu changes it.
 
