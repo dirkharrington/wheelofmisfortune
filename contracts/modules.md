@@ -1,6 +1,6 @@
 # Wheel of Misfortune module contract
 
-- Contract version: **3.0.0**
+- Contract version: **3.1.0**
 - Scope: the public TypeScript surface that components depend on. Anything not listed is private to its module.
   Changing a signature here is a contract change: bump the version and note it in the PR.
 - Shapes: one file per `localStorage` key, one for files and links, and one option shape that they share.
@@ -15,6 +15,8 @@
 | `contracts/storage.schema.json`, `contracts/saved-wheels.schema.json` | The `:v1` keys. Read only; deleted from 4.6 |
 
 Changes
+- 3.1.0 (4.4): `isShareableName` and the export error `'hidden-name'` are new, and `isShareableLabel` refuses joiners between
+  Latin, Greek or Cyrillic letters.
 - 3.0.0 (4.3b): `readState` returns null when storage can't be read, `WheelStore.saving` is new, and a stored `atMs` has a
   lower maximum. Everything else is as in 2.1.0.
 - 2.1.0: `retireOldKeys` (4.6) is new, and `isShareableLabel` (4.4) allows the invisible characters that ordinary text needs.
@@ -59,7 +61,7 @@ export function foldKey(label: string): string;       // duplicate key (lower ca
 export function isValidLabel(label: string): boolean; // already normalised, 1..40 code points, no comma
 export function hasVisibleCharacter(text: string): boolean;                                   // (3.2b) moved from saved-wheel.ts
 export function isShareableLabel(label: string): boolean;                                     // (4.4) isValidLabel, a visible character, and no hidden
-  // one but U+200C and U+200D between letters, and joiners, U+FE0F and tag characters inside an emoji. For files and links, never for stored labels
+  // one but U+200C and U+200D between letters of a script that uses them (not Latin, Greek or Cyrillic), and joiners, U+FE0F and tag characters inside an emoji. For files and links, never for stored labels
 export function parseOptions(input: string, existing: readonly WheelOption[]): AddResult;
   // Comma-separated, and one per line from 4.1. New options aren't paused. A label with nothing visible is 'empty' (3.2b).
 export function parseEdit(input: string, current: WheelOption, existing: readonly WheelOption[]): EditResult; // (3.3)
@@ -81,6 +83,7 @@ export type WheelsError = SaveRuleError | 'exists' | 'missing' | 'spinning' | 's
 export const WHEELS_ERROR_MESSAGES: Readonly<Record<WheelsError, string>>;
 export type SaveCheck = { ok: true; name: string; replaces: SavedWheel | null } | { ok: false; error: SaveRuleError };
 export function isValidName(name: string): boolean;    // already normalised, 1..40 code points, one visible; commas allowed
+export function isShareableName(name: string): boolean; // (4.4) isValidName, and hides nothing, by the rule of isShareableLabel. For files only
 export function checkSave(input: string, options: readonly WheelOption[], wheels: readonly SavedWheel[]): SaveCheck;
   // Errors in the order of SaveRuleError. Input over MAX_INPUT_CODE_UNITS is 'name-too-long' before it is normalised.
   // A name with no visible character is 'empty-name'. Names are compared by foldKey. 'full' applies only to a new name.
@@ -98,7 +101,7 @@ export const LINK_PREFIX = '#wheel=';
 export const EXPORT_FILE_NAME = 'wheels.json';
 export type PortableError = 'too-large' | 'damaged' | 'not-a-wheel' | 'newer-version' | 'broken-rule';
 export const PORTABLE_ERROR_MESSAGES: Readonly<Record<PortableError, string>>;
-export type ShareError = { error: 'hidden-label'; wheel: string } | { error: 'no-options' };  // wheel = its name, '' for a link
+export type ShareError = { error: 'hidden-label' | 'hidden-name'; wheel: string } | { error: 'no-options' };  // wheel = its name, '' for a link
 export function writeFileText(wheels: readonly SavedWheel[]): { ok: true; text: string } | ({ ok: false } & ShareError);
 export function readFileText(text: string): { ok: true; wheels: readonly SavedWheel[] } | { ok: false; error: PortableError };
 export function writeLink(options: readonly WheelOption[]): { ok: true; fragment: string } | ({ ok: false } & ShareError);

@@ -35,10 +35,10 @@ bring in text written by someone else, and both let text leave the device for th
 5. The rules are those of typed options: normalised labels of 1 to 40 code points without commas, weights 1 to 10, no
    duplicates by label, at most 24 options. Names follow ADR 0005, and no two are equal without case. Labels also need a
    visible character, and hide none: zero-width spaces, word joiners and stray marks are refused. Those that ordinary text
-   needs are fine: joiners between letters (Persian, Sinhala) and the marks inside an emoji, as in a red heart, a keycap or a flag. A link with a paused option breaks
+   needs are fine: joiners between letters of a script that uses them (Persian, Sinhala; never Latin, Greek or Cyrillic) and the marks inside an emoji, as in a red heart, a keycap or a flag. Names in a file hide nothing either, or one could pass for a wheel the person already has. A link with a paused option breaks
    the rules too: the offer promises to show the real odds. Stored labels don't get the two visibility checks, because they
-   would reset an existing list. So export and Copy link check first: if a label would be refused on the way back in, they
-   refuse, name the wheel, and ask for the option to be edited or removed. Copy link also needs an option that isn't
+   would reset an existing list. So export and Copy link check first: if a label or a name would be refused on the way back in, they
+   refuse, name the wheel, and ask for it to be edited. Copy link also needs an option that isn't
    paused. Whatever the app exports, it can import.
 6. Unknown fields are ignored and never copied. An unknown higher `version` is refused with "made by a newer version of
    the app". So a later change that affects the odds or the meaning must raise `version`; one that doesn't may add a field.
@@ -100,7 +100,7 @@ clipboard (write only), and `localStorage` (ADR 0005). ASVS 4.0.3 Level 1.
 | Script or markup in a label or name | Interpolation only. CSP, Trusted Types and the policy test back it up | frontend | 5.3.3 |
 | Huge or deeply nested input freezes the page | Size limits before decoding; every parse error is caught | frontend | 12.1.1, 5.5.4 |
 | Wrong shape, extra fields, `__proto__` | One validator that copies known fields by name | frontend | 5.1.3, 5.1.4, 5.5.3 |
-| Misleading text: direction marks, invisible labels, look-alikes | Labels must already be normalised, have a visible character and hide no others. Look-alike letters can't be ruled out; the preview shows every label | frontend | 5.1.3 |
+| Misleading text: direction marks, invisible labels, look-alikes | Labels and names must already be normalised, have a visible character and hide no others. Look-alike letters can't be ruled out; the preview shows every label | frontend | 5.1.3 |
 | A stacked wheel: weights that favour one option | The preview shows every weight, and so do the wheel and the list | frontend | - |
 | A page that opened the app swaps the link just before the click | The buttons pause when the offer changes; Undo afterwards | frontend | 5.1.3 |
 | A link that changes the wheel on its own | Nothing changes without a click; Undo afterwards | frontend | - |
