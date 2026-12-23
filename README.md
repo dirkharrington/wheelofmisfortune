@@ -24,7 +24,8 @@ offline, remembers your wheel, and needs no account.
 - **Sound and confetti.** Both off until you turn them on, under the wheel. Ticks as the slices pass, a short chime for
   the winner, and a volume from 10 to 100%. Confetti is never shown with reduced motion.
 - **Saved wheels.** Name the current wheel, keep up to 10, and load one with a click. The last load, replace or delete
-  can be undone until you reload the page; undoing a load also ends when you change the options.
+  can be undone until you reload the page; undoing a load also ends when you change the options. A wheel keeps whether
+  misfortune mode was on when you saved it, and loading it sets the mode. Wheel files and links leave the mode out.
 - **Edit in place.** Rename an option or change its weight where it is in the list.
 - **Pause.** Leave an option off the wheel for now, without removing it (open it with Edit).
 - **Order.** Move an option up or down (in Edit), or sort the list A to Z or shuffle it.

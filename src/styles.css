@@ -1013,7 +1013,7 @@ html:has(.update-card) {
 }
 
 .option-text,
-.saved-name {
+.saved-about {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1024,8 +1024,16 @@ html:has(.update-card) {
   flex-wrap: wrap;
 }
 
-.saved-name {
+.saved-about {
+  display: flex;
+  flex-direction: column;
   flex-basis: auto;
+  overflow-wrap: anywhere;
+}
+
+.saved-mode {
+  color: var(--wom-text-muted);
+  font-size: var(--wom-text-sm);
 }
 
 .saved-actions {

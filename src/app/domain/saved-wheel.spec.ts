@@ -9,6 +9,7 @@ import {
   isShareableName,
   isValidName,
   planImport,
+  sameWheel,
 } from './saved-wheel';
 import { opts } from '../testing/options';
 
@@ -138,4 +139,37 @@ describe('isShareableName', () => {
       expect(isShareableName(name)).toBe(false);
     },
   );
+});
+
+describe('misfortune mode', () => {
+  const dinner: SavedWheel = { name: 'Dinner', options };
+
+  it('tells absent from false, and on from off', () => {
+    expect(sameWheel(dinner, { ...dinner })).toBe(true);
+    expect(sameWheel({ ...dinner, eliminate: true }, { ...dinner, eliminate: true })).toBe(true);
+    expect(sameWheel(dinner, { ...dinner, eliminate: false })).toBe(false);
+    expect(sameWheel({ ...dinner, eliminate: true }, { ...dinner, eliminate: false })).toBe(false);
+    expect(sameWheel(dinner, { ...dinner, name: 'dinner' })).toBe(false);
+    expect(sameWheel(dinner, { ...dinner, options: opts('pizza') })).toBe(false);
+  });
+
+  it('stays with a wheel an import replaces, and an added wheel has none', () => {
+    const incoming = [
+      { ...dinner, options: opts('soup'), eliminate: false },
+      { name: 'New', options, eliminate: true },
+    ];
+    const plan = planImport(incoming, [{ ...dinner, eliminate: true }]);
+    expect(plan.ok && plan.wheels).toStrictEqual([
+      { name: 'Dinner', options: opts('soup'), eliminate: true },
+      { name: 'New', options },
+    ]);
+    const without = planImport([{ ...dinner, options: opts('soup') }], [dinner]);
+    expect(without.ok && without.wheels).toStrictEqual([{ name: 'Dinner', options: opts('soup') }]);
+  });
+
+  it('does not make a wheel with the same name and options a change', () => {
+    const plan = planImport([dinner], [{ ...dinner, eliminate: false }]);
+    expect(plan.ok && plan.unchanged).toEqual(['Dinner']);
+    expect(plan.ok && plan.wheels).toStrictEqual([{ ...dinner, eliminate: false }]);
+  });
 });

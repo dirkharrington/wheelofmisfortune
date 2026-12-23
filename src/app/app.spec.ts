@@ -707,6 +707,13 @@ describe('App', () => {
       expect(document.activeElement).toBe(starter('Yes or no'));
     });
 
+    it('leaves misfortune mode alone', async () => {
+      const { click, starter, store } = await withStarters();
+      store.setEliminate(true);
+      await click(starter('Dinner'));
+      expect(store.eliminate()).toBe(true);
+    });
+
     it('keeps the way back to the first list after a second and a third starter', async () => {
       const { click, starter, undo, labels } = await withStarters();
       await click(starter('Dinner'));

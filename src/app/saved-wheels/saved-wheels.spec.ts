@@ -977,4 +977,83 @@ describe('SavedWheels', () => {
       });
     });
   });
+
+  describe('misfortune mode', () => {
+    const same = (name: string, eliminate: boolean) => ({ name, options: defaults, eliminate });
+    const attached = async (...list: SavedWheel[]) => {
+      if (list.length > 0) otherTab(...list);
+      return setup();
+    };
+
+    it('is named in the list, and describes Load, only for a wheel saved with it on', async () => {
+      const { host, button } = await attached(
+        same('<a b>', true),
+        same('Off', false),
+        wheel('None', 'x'),
+      );
+      expect([...host.querySelectorAll('.saved-mode')].map(textOf)).toEqual(['Misfortune mode on']);
+      const id = button('Load <a b>').getAttribute('aria-describedby') ?? '';
+      expect(id).toBe('wom-wheel-mode-0');
+      expect(textOf(required(host.querySelector(`#${id}`)))).toBe('Misfortune mode on');
+      expect(button('Load Off').getAttribute('aria-describedby')).toBeNull();
+      expect(button('Load None').getAttribute('aria-describedby')).toBeNull();
+    });
+
+    it('is named after a save and a replace only when on', async () => {
+      const { store, status, type, submit } = await attached();
+      await type('A');
+      await submit();
+      expect(textOf(status)).toBe('Saved "A".');
+      store.setEliminate(true);
+      await type('B');
+      await submit();
+      expect(textOf(status)).toBe('Saved "B", with misfortune mode on.');
+      await type('A');
+      await submit();
+      expect(textOf(status)).toBe('Replaced "A", with misfortune mode on. You can undo this.');
+    });
+
+    it('is named after a load that changes it, and after its undo', async () => {
+      const { status, click, button, undoButton } = await attached({
+        ...wheel('A', 'x'),
+        eliminate: true,
+      });
+      await click(button('Load A'));
+      expect(textOf(status)).toBe('Loaded "A". Misfortune mode is now on. You can undo this.');
+      await click(undoButton());
+      expect(textOf(status)).toBe('Your earlier options are back. Misfortune mode is off again.');
+    });
+
+    it('is all that is said when only the mode was loaded and undone', async () => {
+      const { store, status, click, button, undoButton } = await attached(same('Off', false));
+      store.setEliminate(true);
+      await click(button('Load Off'));
+      expect(textOf(status)).toBe('Loaded "Off". Misfortune mode is now off. You can undo this.');
+      await click(undoButton());
+      expect(textOf(status)).toBe('Misfortune mode is on again.');
+    });
+
+    it('drops the offer with the Undo when the mode is changed by hand', async () => {
+      const { store, status, click, button, undoButton, stable } = await attached(same('On', true));
+      await click(button('Load On'));
+      store.setEliminate(false);
+      await stable();
+      expect(undoButton()).toBeNull();
+      expect(textOf(status)).toBe('');
+    });
+
+    it.each([
+      [true, " Misfortune mode isn't part of the file."],
+      [false, ''],
+    ])('is mentioned on export when on: %j', async (eliminate, more) => {
+      const { host, click } = await attached(same('A', eliminate));
+      const button = [...host.querySelectorAll('button')].find(
+        (item) => textOf(item) === 'Export wheels',
+      );
+      await click(required(button ?? null));
+      expect(textOf(required(host.querySelector('.file-status')))).toBe(
+        `Saving 1 wheel to "wheels.json". Anyone who has the file can read it.${more}`,
+      );
+    });
+  });
 });

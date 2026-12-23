@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { type WheelOption, foldKey, sameOptions } from '../domain/options';
 import { type ShareError, writeFileText } from '../domain/portable';
 import {
@@ -8,6 +8,7 @@ import {
   type WheelsError,
   checkSave,
   planImport,
+  sameWheel,
 } from '../domain/saved-wheel';
 import { PLATFORM } from '../platform/platform';
 import { readWheels, writeWheels } from '../storage/wheels-storage';
@@ -26,16 +27,40 @@ export type WheelsAction =
   | 'imported'
   | 'import-undone';
 export type WheelsResult =
-  { ok: true; action: WheelsAction; name: string } | { ok: false; error: WheelsError };
+  | {
+      ok: true;
+      action: WheelsAction;
+      name: string;
+      /** Only on 'loaded' and 'load-undone' that changed misfortune mode: what it is now. */
+      eliminate?: boolean;
+    }
+  | { ok: false; error: WheelsError };
+
+/** Misfortune mode before the first of the covered loads that changed it, and what the last of them set. */
+interface ModeChange {
+  before: boolean;
+  set: boolean;
+}
+
+/** `before` and `after` are the same array when only the mode was loaded. */
+interface LoadUndo {
+  kind: 'load';
+  name: string;
+  before: readonly WheelOption[];
+  after: readonly WheelOption[];
+  mode: ModeChange | null;
+}
 
 type Undo =
-  | { kind: 'load'; name: string; before: readonly WheelOption[]; after: readonly WheelOption[] }
+  | LoadUndo
   | { kind: 'replace'; before: SavedWheel; after: SavedWheel }
   | { kind: 'delete'; wheel: SavedWheel }
   | { kind: 'import'; before: readonly SavedWheel[]; after: readonly SavedWheel[] };
 
-function done(action: WheelsAction, name: string): WheelsResult {
-  return { ok: true, action, name };
+function done(action: WheelsAction, name: string, eliminate?: boolean): WheelsResult {
+  return eliminate === undefined
+    ? { ok: true, action, name }
+    : { ok: true, action, name, eliminate };
 }
 
 function refused(error: WheelsError): WheelsResult {
@@ -47,12 +72,17 @@ function findWheel(wheels: readonly SavedWheel[], name: string): SavedWheel | un
   return wheels.find((wheel) => foldKey(wheel.name) === key);
 }
 
-/** The same wheels, with the same names and options, in the same order. */
+/** The same wheels in the same order. */
 function sameWheels(a: readonly SavedWheel[], b: readonly SavedWheel[]): boolean {
   return (
     a.length === b.length &&
-    a.every((wheel, i) => wheel.name === b[i]?.name && sameOptions(wheel.options, b[i].options))
+    a.every((wheel, i) => b.slice(i, i + 1).some((other) => sameWheel(wheel, other)))
   );
+}
+
+/** A load of the mode alone, which lapses as soon as the mode is no longer what it set. */
+function onlyMode(undo: LoadUndo): boolean {
+  return undo.before === undo.after;
 }
 
 /**
@@ -72,12 +102,25 @@ export class SavedWheelsStore {
   readonly canUndo = computed(() => {
     const undo = this.undoState();
     if (undo === null) return false;
+    if (undo.kind !== 'load') return true;
     // Every change to the options makes a new array, so the undo of a load lapses with the first one.
-    return undo.kind !== 'load' || undo.after === this.wheelStore.options();
+    if (undo.after !== this.wheelStore.options()) return false;
+    return !onlyMode(undo) || this.wheelStore.eliminate() === undo.mode?.set;
   });
 
   constructor() {
     this.read();
+    // A mode has no identity, as an options array has, so an undo of the mode alone is dropped once it changes: changing
+    // it back must not revive the undo.
+    effect(() => {
+      const mode = this.wheelStore.eliminate();
+      untracked(() => {
+        const undo = this.undoState();
+        if (undo?.kind === 'load' && onlyMode(undo) && undo.mode?.set !== mode) {
+          this.undoState.set(null);
+        }
+      });
+    });
   }
 
   save(input: string, replace: boolean): WheelsResult {
@@ -90,7 +133,7 @@ export class SavedWheelsStore {
     const { name, replaces } = check;
     if (replaces !== null && !replace) return refused('exists');
 
-    const wheel: SavedWheel = { name, options };
+    const wheel: SavedWheel = { name, options, eliminate: this.wheelStore.eliminate() };
     const next =
       replaces === null
         ? [...stored, wheel]
@@ -109,15 +152,41 @@ export class SavedWheelsStore {
     const wheel = findWheel(stored, name);
     if (wheel === undefined) return refused('missing');
 
+    return done('loaded', wheel.name, this.apply(wheel));
+  }
+
+  /** Puts the wheel's options and mode on screen. Returns the mode when that changed it. */
+  private apply(wheel: SavedWheel): boolean | undefined {
     const before = this.wheelStore.options();
-    if (sameOptions(before, wheel.options)) {
+    const mode = this.wheelStore.eliminate();
+    const set = wheel.eliminate === mode ? undefined : wheel.eliminate;
+    if (!sameOptions(before, wheel.options)) {
+      this.wheelStore.replaceOptions(wheel.options, false, set);
+      this.undoState.set({
+        kind: 'load',
+        name: wheel.name,
+        before,
+        after: this.wheelStore.options(),
+        mode: set === undefined ? null : { before: mode, set },
+      });
+    } else if (set === undefined) {
       if (this.undoState()?.kind !== 'load') this.undoState.set(null);
     } else {
-      this.wheelStore.replaceOptions(wheel.options);
-      const after = this.wheelStore.options();
-      this.undoState.set({ kind: 'load', name: wheel.name, before, after });
+      // Only the mode differs: the options stay as they are, and so does the result.
+      const pending = this.undoState();
+      // A pending undo of loaded options now covers this load too.
+      const kept =
+        pending?.kind === 'load' && !onlyMode(pending) && pending.after === before ? pending : null;
+      this.wheelStore.setEliminate(set);
+      this.undoState.set({
+        kind: 'load',
+        name: wheel.name,
+        before: kept?.before ?? before,
+        after: before,
+        mode: { before: kept?.mode?.before ?? mode, set },
+      });
     }
-    return done('loaded', wheel.name);
+    return set;
   }
 
   remove(name: string): WheelsResult {
@@ -143,7 +212,7 @@ export class SavedWheelsStore {
     if (!check.ok) return refused(check.error);
     if (check.replaces !== null) return refused('exists');
     if (check.name !== wheel.name) {
-      const renamed = { name: check.name, options: wheel.options };
+      const renamed: SavedWheel = { ...wheel, name: check.name };
       if (!this.write(stored.map((other) => (other === wheel ? renamed : other)))) {
         return refused('storage');
       }
@@ -196,7 +265,11 @@ export class SavedWheelsStore {
     const plan = planImport(incoming, stored);
     if (!plan.ok) return refused(plan.error);
     const lost = stored.filter((wheel) => !plan.wheels.includes(wheel));
-    const agreed = (wheel: SavedWheel) => mayReplace.some((seen) => sameWheels([seen], [wheel]));
+    // By name and options: an import keeps the mode, so a change to it loses nothing.
+    const agreed = (wheel: SavedWheel) =>
+      mayReplace.some(
+        (seen) => seen.name === wheel.name && sameOptions(seen.options, wheel.options),
+      );
     if (!lost.every(agreed)) return refused('exists');
     if (plan.added.length + plan.replaced.length > 0) {
       if (!this.write(plan.wheels)) return refused('storage');
@@ -209,11 +282,7 @@ export class SavedWheelsStore {
     const undo = this.undoState();
     if (undo === null || !this.canUndo()) return null;
     if (this.wheelStore.spinning()) return refused('spinning');
-    if (undo.kind === 'load') {
-      this.wheelStore.replaceOptions(undo.before);
-      this.undoState.set(null);
-      return done('load-undone', undo.name);
-    }
+    if (undo.kind === 'load') return this.undoLoad(undo);
 
     const stored = this.read();
     if (stored === null) return refused('storage');
@@ -230,9 +299,7 @@ export class SavedWheelsStore {
       const current = findWheel(stored, undo.after.name);
       if (current === undefined) return refused('missing');
       // Only while it is still what this tab wrote, so another tab's newer version isn't lost.
-      if (current.name !== undo.after.name || !sameOptions(current.options, undo.after.options)) {
-        return refused('exists');
-      }
+      if (!sameWheel(current, undo.after)) return refused('exists');
       restored = undo.before;
       next = stored.map((other) => (other === current ? undo.before : other));
     } else {
@@ -244,6 +311,20 @@ export class SavedWheelsStore {
     if (!this.write(next)) return refused('storage');
     this.undoState.set(null);
     return done('restored', restored.name);
+  }
+
+  /** The mode goes back only if a covered load changed it, and it is still what the last one set. */
+  private undoLoad(undo: LoadUndo): WheelsResult {
+    const current = this.wheelStore.eliminate();
+    const { mode } = undo;
+    // An undo of the mode alone is only offered while the mode is what was set, so there is always a change to make.
+    const changed = onlyMode(undo) || (mode?.set === current && mode.before !== current);
+    const back = changed ? !current : undefined;
+    // Cleared first: the change of mode below must not be taken for one made by hand.
+    this.undoState.set(null);
+    if (onlyMode(undo)) this.wheelStore.setEliminate(!current);
+    else this.wheelStore.replaceOptions(undo.before, false, back);
+    return done('load-undone', undo.name, back);
   }
 
   private read(): SavedWheel[] | null {

@@ -77,7 +77,7 @@ test.describe('upgrade from the earlier storage', () => {
       '"history":[{"label":"trash","atMs":1700000000000}]}';
     const wheels =
       '{"wheels":[{"name":"Chores","options":[{"label":"mop"},{"label":"sweep x3"}]},' +
-      '{"name":"Today","options":[{"label":"dishes x2"},{"label":"trash"}]}]}';
+      '{"name":"Today","options":[{"label":"dishes x2"},{"label":"trash"}],"eliminate":true}]}';
 
     // A tab still running the earlier release saves its own state.
     await store(page, {

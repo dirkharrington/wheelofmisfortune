@@ -304,3 +304,17 @@ describe('readLink', () => {
     expect(readLink(fragment)).toEqual({ ok: false, error });
   });
 });
+
+describe('misfortune mode', () => {
+  const wheel = { name: 'Dinner', options: opts('pizza') };
+
+  it('is not part of a file', () => {
+    expect(written([{ ...wheel, eliminate: true }])).toBe(written([wheel]));
+    expect(written([{ ...wheel, eliminate: false }])).toBe(written([wheel]));
+  });
+
+  it('is not taken from a file', () => {
+    const read = readFileText(file([{ ...dinner, eliminate: true }]));
+    expect(read.ok && read.wheels).toStrictEqual([wheel]);
+  });
+});

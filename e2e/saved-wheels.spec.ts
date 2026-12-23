@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import {
   clearAll,
@@ -224,9 +225,9 @@ test.describe('saved wheels', () => {
 
   test('brings back what misfortune mode removed', async ({ page }) => {
     await openApp(page);
-    await saveWheel(page, 'Chores');
     const mode = page.getByLabel('Misfortune mode: remove the winner after each spin');
     await mode.check();
+    await saveWheel(page, 'Chores');
     await spinButton(page).click();
     await expect(optionItems(page)).toHaveCount(5);
     await button(page, 'Load Chores').click();
@@ -360,5 +361,43 @@ test.describe('saved wheels', () => {
     await expect(optionItems(page)).toHaveCount(7);
     await expect(optionItems(page).last()).toContainText('Caf\u00e9');
     await expect(savedNames(page)).toHaveText(['Cr\u00e8me']);
+  });
+});
+
+test.describe('saved wheels and misfortune mode', () => {
+  test('saves the mode with a wheel, loads it by keyboard, and undoes it', async ({ page }) => {
+    // Unbroken wide letters are the worst case for wrapping.
+    const name = 'W'.repeat(40);
+    const mode = page.getByLabel(/^Misfortune mode/);
+    await openApp(page);
+    await mode.check();
+    await saveWheel(page, name);
+    await expect(status(page)).toHaveText(`Saved "${name}", with misfortune mode on.`);
+    await expect(page.locator('.saved-mode')).toHaveText('Misfortune mode on');
+    await mode.uncheck();
+    await page.reload();
+
+    const load = button(page, `Load ${name}`);
+    await expect(load).toHaveAccessibleDescription('Misfortune mode on');
+    await load.focus();
+    await page.keyboard.press('Enter');
+    await expect(mode).toBeChecked();
+    await expect(status(page)).toHaveText(
+      `Loaded "${name}". Misfortune mode is now on. You can undo this.`,
+    );
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .exclude('.slice-label')
+      .analyze();
+    expect(violations.map((violation) => violation.id)).toEqual([]);
+
+    await button(page, 'Undo').focus();
+    await page.keyboard.press('Enter');
+    await expect(mode).not.toBeChecked();
+    await expect(status(page)).toHaveText('Misfortune mode is off again.');
   });
 });

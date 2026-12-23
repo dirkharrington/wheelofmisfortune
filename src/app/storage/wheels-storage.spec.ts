@@ -155,3 +155,28 @@ describe('readWheels and writeWheels', () => {
     expect(writeWheels(null, [])).toBe(false);
   });
 });
+
+describe('the misfortune mode of a wheel', () => {
+  const one = { name: 'a', options: opts('x') };
+
+  it.each([true, false])('keeps %j over the round trip', (eliminate) => {
+    const storage = new MemoryStorage();
+    writeWheels(storage, [{ ...one, eliminate }]);
+    expect(storage.getItem(WHEELS_KEY)).toBe(
+      `{"wheels":[{"name":"a","options":[{"label":"x"}],"eliminate":${String(eliminate)}}]}`,
+    );
+    expect(readWheels(storage)).toStrictEqual([{ ...one, eliminate }]);
+  });
+
+  it('keeps an absent one absent', () => {
+    const storage = new MemoryStorage();
+    writeWheels(storage, [one]);
+    expect(storage.getItem(WHEELS_KEY)).toBe('{"wheels":[{"name":"a","options":[{"label":"x"}]}]}');
+    expect(readWheels(storage)).toStrictEqual([one]);
+  });
+
+  it.each(['"yes"', '1', 'null'])('reads %s as absent and keeps the wheel', (value) => {
+    const raw = `{"wheels":[{"name":"a","options":[{"label":"x"}],"eliminate":${value}}]}`;
+    expect(parseWheels(raw)).toStrictEqual([one]);
+  });
+});

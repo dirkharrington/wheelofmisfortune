@@ -148,6 +148,8 @@ test.describe('wheel links', () => {
     // Playwright's own Chromium refuses a copy without this; the other browsers don't know the name.
     if (browserName === 'chromium') await context.grantPermissions(['clipboard-write']);
     await openApp(page);
+    const mode = page.getByLabel(/^Misfortune mode/);
+    await mode.check();
     await button(page, 'Remove Walk the dog').click();
     // Focus moves to Undo a moment later; taken before that, it would be lost again.
     await expect(button(page, 'Undo').first()).toBeFocused();
@@ -177,6 +179,8 @@ test.describe('wheel links', () => {
     await page.keyboard.press('Enter');
     await expect(offer(page)).toHaveCount(0);
     await expect(labels(page)).toHaveText(sent);
+    // A link carries no mode, so it leaves the mode as it is.
+    await expect(mode).toBeChecked();
     await expect(page).not.toHaveURL(/#/);
     await expect(page.getByRole('button', { name: 'Spin', exact: true })).toBeFocused();
     await page.locator('wom-option-list').getByRole('button', { name: 'Undo' }).click();

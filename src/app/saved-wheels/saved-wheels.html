@@ -124,7 +124,12 @@
         </div>
       </form>
       } @else {
-      <span class="saved-name">{{ wheel.name }}</span>
+      <span class="saved-about">
+        <span class="saved-name">{{ wheel.name }}</span>
+        @if (wheel.eliminate) {
+        <span class="saved-mode" id="wom-wheel-mode-{{ $index }}">Misfortune mode on</span>
+        }
+      </span>
       <span class="saved-actions">
         <button
           #loadButton
@@ -132,6 +137,7 @@
           class="button button-secondary saved-load"
           [disabled]="spinning()"
           [attr.aria-label]="'Load ' + wheel.name"
+          [attr.aria-describedby]="wheel.eliminate ? 'wom-wheel-mode-' + $index : null"
           (click)="load(wheel.name, $event)"
           (keydown)="ignoreKeyRepeat($event)"
         >

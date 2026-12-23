@@ -158,10 +158,15 @@ export class SavedWheels {
     }
     this.empty();
     this.undoesImport = false;
+    const mode = this.wheelStore.eliminate() ? ', with misfortune mode on' : '';
     this.outcome.set(
       result.action === 'replaced'
-        ? { text: `Replaced "${result.name}". You can undo this.`, error: false, offersUndo: true }
-        : { text: `Saved "${result.name}".`, error: false },
+        ? {
+            text: `Replaced "${result.name}"${mode}. You can undo this.`,
+            error: false,
+            offersUndo: true,
+          }
+        : { text: `Saved "${result.name}"${mode}.`, error: false },
     );
   }
 
@@ -180,8 +185,12 @@ export class SavedWheels {
     const undoable = this.store.canUndo();
     this.undoesImport = false;
     const offer = undoable ? ' You can undo this.' : '';
+    const mode =
+      result.eliminate === undefined
+        ? ''
+        : ` Misfortune mode is now ${result.eliminate ? 'on' : 'off'}.`;
     this.outcome.set({
-      text: `Loaded "${result.name}".${offer}`,
+      text: `Loaded "${result.name}".${mode}${offer}`,
       error: false,
       offersUndo: undoable,
       load: true,
@@ -214,6 +223,7 @@ export class SavedWheels {
   protected undo(event: MouseEvent): void {
     this.keepFocus(event);
     if (isRepeatClick(event)) return;
+    const options = this.wheelStore.options();
     const result = this.store.undo();
     if (result === null) return;
     if (!result.ok) {
@@ -230,10 +240,16 @@ export class SavedWheels {
       this.focusAfterRender(() => this.importButton());
       return;
     }
-    const text =
-      result.action === 'load-undone'
-        ? 'Your earlier options are back.'
-        : `Restored "${result.name}".`;
+    let text = `Restored "${result.name}".`;
+    if (result.action === 'load-undone') {
+      const said: string[] = [];
+      // An undo of the mode alone leaves the options where they are.
+      if (this.wheelStore.options() !== options) said.push('Your earlier options are back.');
+      if (result.eliminate !== undefined) {
+        said.push(`Misfortune mode is ${result.eliminate ? 'on' : 'off'} again.`);
+      }
+      text = said.join(' ');
+    }
     this.outcome.set({ text, error: false });
     this.focusAfterRender(() => this.loadButton(result.name));
   }
@@ -252,8 +268,11 @@ export class SavedWheels {
       return;
     }
     const wheels = count(this.store.wheels().length);
+    const mode = this.store.wheels().some((wheel) => wheel.eliminate)
+      ? " Misfortune mode isn't part of the file."
+      : '';
     this.say(
-      `Saving ${wheels} to "${EXPORT_FILE_NAME}". Anyone who has the file can read it.`,
+      `Saving ${wheels} to "${EXPORT_FILE_NAME}". Anyone who has the file can read it.${mode}`,
       false,
     );
   }

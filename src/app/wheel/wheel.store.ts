@@ -168,11 +168,15 @@ export class WheelStore {
     this.persist();
   }
 
-  /** Puts a whole set of options on the wheel. Returns false, changing nothing, while it spins. */
-  replaceOptions(options: readonly WheelOption[], undoable = false): boolean {
+  /**
+   * Puts a whole set of options on the wheel, and sets misfortune mode in the same write when one is given. Returns false,
+   * changing nothing, while it spins.
+   */
+  replaceOptions(options: readonly WheelOption[], undoable = false, eliminate?: boolean): boolean {
     if (this.spinningState()) return false;
     if (undoable) this.changeUndoably([...options]);
     else this.optionsState.set([...options]);
+    if (eliminate !== undefined) this.eliminateState.set(eliminate);
     this.resultState.set(null);
     this.persist();
     return true;
