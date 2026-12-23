@@ -31,6 +31,11 @@
             "x-data-class": "public",
             "items": { "$ref": "urn:wheelofmisfortune:option:1" },
             "description": "In list order, no case-insensitive duplicate labels."
+          },
+          "eliminate": {
+            "type": "boolean",
+            "x-data-class": "public",
+            "description": "Misfortune mode when the wheel was saved. Added by 7.2, and written by every save from then on. Absent, or not a boolean: loading leaves the mode alone. Earlier releases drop it from every wheel when they write the list (ADR 0010)."
           }
         }
       }
@@ -39,7 +44,7 @@
   "examples": [
     {
       "wheels": [
-        { "name": "Dinner", "options": [{ "label": "pizza", "weight": 2 }, { "label": "tacos" }] },
+        { "name": "Dinner", "options": [{ "label": "pizza", "weight": 2 }, { "label": "tacos" }], "eliminate": true },
         { "name": "Chores, weekdays", "options": [{ "label": "Do the dishes", "paused": true }] }
       ]
     }

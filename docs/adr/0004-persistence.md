@@ -3,6 +3,7 @@
 - Status: **Accepted** (2026-12-21, by the user)
 - Date: 2026-12-21
 - Changed by ADR 0006 (new keys, the theme in its own, and what happens when storage fails) and, from pull request 4.4, by ADR 0007 (the last line)
+- ADR 0010 keeps up to 100 results, in a second key, from pull request 7.1
 
 ## Decision
 

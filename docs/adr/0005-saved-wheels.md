@@ -4,6 +4,7 @@
 - Date: 2026-12-22
 - Extends: ADR 0004 (adds a second `localStorage` key; the first is unchanged)
 - Changed by ADR 0006: weights go to a new key, `wheelofmisfortune:wheels:v2`
+- ADR 0010 changes points 2 and 10: from pull request 7.2 a saved wheel holds misfortune mode, and loading sets it
 
 ## Context
 

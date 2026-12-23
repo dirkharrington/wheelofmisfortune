@@ -4,6 +4,7 @@
 - Date: 2026-12-22
 - Extends: ADR 0003 (weighted draws). Replaces parts of ADR 0004 (keys and shapes) and ADR 0005 (points 1 and 3, the
   saved-wheels key)
+- ADR 0010 adds `wheelofmisfortune:results:v1`, and settles misfortune mode in saved wheels with an accepted loss
 
 ## Context
 
