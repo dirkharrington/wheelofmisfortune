@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryStorage } from '../testing/fake-platform';
+import { DEFAULT_SETTINGS } from '../domain/settings';
 import { OLD_STORAGE_KEY } from './persisted-state';
 import { SETTINGS_KEY, readSettings, writeSetting } from './settings-storage';
 
@@ -15,40 +16,149 @@ const oldDark = '{"options":["a"],"eliminate":false,"history":[],"theme":"dark"}
 describe('readSettings', () => {
   it('defaults to the system theme', () => {
     expect(SETTINGS_KEY).toBe('wheelofmisfortune:settings:v1');
-    expect(readSettings(new MemoryStorage())).toEqual({ theme: 'system' });
-    expect(readSettings(null)).toEqual({ theme: 'system' });
+    expect(readSettings(new MemoryStorage())).toEqual({
+      theme: 'system',
+      spinLength: 'normal',
+      sound: false,
+      volume: 50,
+      confetti: false,
+    });
+    expect(readSettings(null)).toEqual({
+      theme: 'system',
+      spinLength: 'normal',
+      sound: false,
+      volume: 50,
+      confetti: false,
+    });
   });
 
   it('reads every theme', () => {
     for (const theme of ['system', 'light', 'dark']) {
-      expect(readSettings(storageWith(JSON.stringify({ theme })))).toEqual({ theme });
+      expect(readSettings(storageWith(JSON.stringify({ theme })))).toEqual({
+        theme,
+        spinLength: 'normal',
+        sound: false,
+        volume: 50,
+        confetti: false,
+      });
     }
   });
 
   it('takes the old theme while its own key is absent', () => {
-    expect(readSettings(storageWith(null, oldDark))).toEqual({ theme: 'dark' });
+    expect(readSettings(storageWith(null, oldDark))).toEqual({
+      theme: 'dark',
+      spinLength: 'normal',
+      sound: false,
+      volume: 50,
+      confetti: false,
+    });
   });
 
   it.each(['', '{no', '[]', '{}', '{"theme":"neon"}'])(
     'does not fall back to the old theme when its key holds %j',
     (value) => {
-      expect(readSettings(storageWith(value, oldDark))).toEqual({ theme: 'system' });
+      expect(readSettings(storageWith(value, oldDark))).toEqual({
+        theme: 'system',
+        spinLength: 'normal',
+        sound: false,
+        volume: 50,
+        confetti: false,
+      });
     },
   );
 
   it.each(['{no', 'null', '{"theme":"neon"}'])('defaults when the old key holds %j', (old) => {
-    expect(readSettings(storageWith(null, old))).toEqual({ theme: 'system' });
+    expect(readSettings(storageWith(null, old))).toEqual({
+      theme: 'system',
+      spinLength: 'normal',
+      sound: false,
+      volume: 50,
+      confetti: false,
+    });
+  });
+
+  it('reads every spin length', () => {
+    for (const spinLength of ['none', 'short', 'normal', 'long']) {
+      expect(readSettings(storageWith(JSON.stringify({ spinLength })))).toEqual({
+        ...DEFAULT_SETTINGS,
+        spinLength,
+      });
+    }
+  });
+
+  it.each(['"slow"', '"toString"', '"__proto__"', '2000', 'null', '["short"]'])(
+    'keeps the theme when the spin length is %s',
+    (value) => {
+      expect(readSettings(storageWith(`{"theme":"dark","spinLength":${value}}`))).toEqual({
+        ...DEFAULT_SETTINGS,
+        theme: 'dark',
+        spinLength: 'normal',
+        sound: false,
+        volume: 50,
+        confetti: false,
+      });
+    },
+  );
+
+  it('keeps the spin length when the theme is bad', () => {
+    expect(readSettings(storageWith('{"theme":"neon","spinLength":"long"}'))).toEqual({
+      ...DEFAULT_SETTINGS,
+      spinLength: 'long',
+    });
+  });
+
+  it('is quiet and plain until told otherwise', () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({ sound: false, volume: 50, confetti: false });
+  });
+
+  it('reads sound, every volume and confetti', () => {
+    for (let volume = 10; volume <= 100; volume += 10) {
+      const stored = JSON.stringify({ sound: true, volume, confetti: true });
+      expect(readSettings(storageWith(stored))).toEqual({
+        ...DEFAULT_SETTINGS,
+        sound: true,
+        volume,
+        confetti: true,
+      });
+    }
+  });
+
+  it.each([
+    ['sound', ['1', '"true"', 'null']],
+    ['volume', ['0', '5', '15', '110', '-10', '"50"', '50.5', '1e999']],
+    ['confetti', ['1', '"yes"', '{}']],
+  ] as const)('falls back for a bad %s alone', (field, values) => {
+    const good = { theme: 'dark', spinLength: 'long', sound: true, volume: 30, confetti: true };
+    for (const value of values) {
+      const stored = JSON.stringify({ ...good, [field]: 'VALUE' }).replace('"VALUE"', value);
+      expect(readSettings(storageWith(stored))).toEqual({
+        ...good,
+        [field]: DEFAULT_SETTINGS[field],
+      });
+    }
   });
 
   it('ignores a value over 4096 characters', () => {
     const stored = JSON.stringify({ theme: 'dark', more: 'x'.repeat(4096) });
-    expect(readSettings(storageWith(stored))).toEqual({ theme: 'system' });
+    expect(readSettings(storageWith(stored))).toEqual({
+      theme: 'system',
+      spinLength: 'normal',
+      sound: false,
+      volume: 50,
+      confetti: false,
+    });
   });
 
   it('never throws', () => {
     const storage = storageWith('{"theme":"dark"}');
     storage.failReads = true;
-    expect(readSettings(storage)).toEqual({ theme: 'system' });
+    expect(readSettings(storage)).toEqual({
+      theme: 'system',
+      spinLength: 'normal',
+      sound: false,
+      volume: 50,
+      confetti: false,
+    });
   });
 });
 

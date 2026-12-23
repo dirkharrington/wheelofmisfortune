@@ -1,0 +1,11 @@
+@for (piece of pieces(); track $index) {
+<span
+  class="confetti-piece"
+  [attr.data-color]="piece.color"
+  [style.left.%]="piece.left"
+  [style.animation-delay.ms]="piece.delayMs"
+  [style.animation-duration.ms]="piece.durationMs"
+  [style.--wom-drift]="piece.drift"
+  [style.--wom-turn]="piece.turn"
+></span>
+}

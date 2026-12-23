@@ -245,3 +245,223 @@ describe('links and the clipboard', () => {
     expect(removeEventListener).toHaveBeenCalledWith('hashchange', listener);
   });
 });
+
+describe('full screen', () => {
+  function screenWindow() {
+    const document = {
+      fullscreenElement: null as object | null,
+      documentElement: { requestFullscreen: vi.fn(() => Promise.resolve()) },
+      exitFullscreen: vi.fn(() => Promise.resolve()),
+      addEventListener: vi.fn<(type: string, listener: () => void) => void>(),
+      removeEventListener: vi.fn(),
+    };
+    const platform = createBrowserPlatform({ document } as unknown as Window);
+    return { platform, document };
+  }
+
+  it('asks for the whole page, and leaves only when there is something to leave', async () => {
+    const { platform, document } = screenWindow();
+    await expect(platform.setFullScreen(true)).resolves.toBe(true);
+    expect(document.documentElement.requestFullscreen).toHaveBeenCalledOnce();
+    await expect(platform.setFullScreen(false)).resolves.toBe(true);
+    expect(document.exitFullscreen).not.toHaveBeenCalled();
+    document.fullscreenElement = document.documentElement;
+    await expect(platform.setFullScreen(false)).resolves.toBe(true);
+    expect(document.exitFullscreen).toHaveBeenCalledOnce();
+  });
+
+  it('answers false when the browser refuses, or has no full screen at all', async () => {
+    const { platform, document } = screenWindow();
+    document.documentElement.requestFullscreen.mockRejectedValueOnce(new TypeError('no'));
+    await expect(platform.setFullScreen(true)).resolves.toBe(false);
+    Object.assign(document, { documentElement: {} });
+    await expect(platform.setFullScreen(true)).resolves.toBe(false);
+  });
+
+  it('reports each change with where the page is now, until unsubscribed', () => {
+    const { platform, document } = screenWindow();
+    const listener = vi.fn();
+    const unsubscribe = platform.onFullScreenChange(listener);
+    const [type, changed] = document.addEventListener.mock.calls[0] ?? [];
+    expect(type).toBe('fullscreenchange');
+    changed?.();
+    document.fullscreenElement = document.documentElement;
+    changed?.();
+    expect(listener.mock.calls).toEqual([[false], [true]]);
+    unsubscribe();
+    expect(document.removeEventListener).toHaveBeenCalledWith('fullscreenchange', changed);
+  });
+});
+
+describe('playTones', () => {
+  function audioWindow(state = 'running') {
+    const made: { frequency: number; start: number; stop: number; level: number; end: number }[] =
+      [];
+    const outputs: { disconnect: ReturnType<typeof vi.fn> }[] = [];
+    let resumed: () => void = () => undefined;
+    let refused: () => void = () => undefined;
+    const audio = {
+      state,
+      currentTime: 10,
+      destination: {},
+      resume: vi.fn(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            resumed = resolve;
+            refused = () => {
+              reject(new Error('not allowed'));
+            };
+          }),
+      ),
+      createGain: vi.fn(() => {
+        const node = {
+          level: 0,
+          end: 0,
+          gain: {
+            setValueAtTime: (value: number) => {
+              node.level = value;
+            },
+            linearRampToValueAtTime: (value: number, at: number) => {
+              expect(value).toBe(0);
+              node.end = at;
+            },
+          },
+          to: null as object | null,
+          connect: (to: object) => {
+            node.to = to;
+          },
+          disconnect: vi.fn(),
+        };
+        outputs.push(node);
+        return node;
+      }),
+      createOscillator: vi.fn(() => {
+        const note = { frequency: 0, start: 0, stop: 0, level: 0, end: 0 };
+        made.push(note);
+        let level = { level: 0, end: 0 };
+        return {
+          frequency: {
+            set value(hz: number) {
+              note.frequency = hz;
+            },
+          },
+          connect: (node: { level: number; end: number }) => {
+            level = node;
+          },
+          start: (at: number) => {
+            note.start = at;
+          },
+          stop: (at: number) => {
+            note.stop = at;
+            note.level = level.level;
+            note.end = level.end;
+          },
+        };
+      }),
+    };
+    let now = 1000;
+    const AudioContext = vi.fn(function () {
+      return audio;
+    });
+    const win = { AudioContext, performance: { now: () => now } } as unknown as Window;
+    return {
+      platform: createBrowserPlatform(win),
+      audio,
+      made,
+      outputs,
+      AudioContext,
+      wake: async (afterMs: number) => {
+        now += afterMs;
+        resumed();
+        await Promise.resolve();
+      },
+      refuse: async () => {
+        refused();
+        await Promise.resolve();
+      },
+    };
+  }
+
+  const tones = [
+    { atMs: 0, durationMs: 100, frequencyHz: 440, gain: 0.5 },
+    { atMs: 200, durationMs: 100, frequencyHz: 880, gain: 0.25 },
+    { atMs: 500, durationMs: 100, frequencyHz: 660, gain: 0.1 },
+  ];
+
+  it('makes one context at the first sound, and schedules each tone on its clock', () => {
+    const { platform, AudioContext, made } = audioWindow();
+    expect(AudioContext).not.toHaveBeenCalled();
+    platform.playTones(tones.slice(0, 2));
+    platform.playTones([]);
+    expect(AudioContext).toHaveBeenCalledOnce();
+    expect(made).toEqual([
+      { frequency: 440, start: 10, stop: 10.1, level: 0.5, end: 10.1 },
+      { frequency: 880, start: 10.2, stop: 10.3, level: 0.25, end: 10.3 },
+    ]);
+  });
+
+  it('silences everything at once when stopped', () => {
+    const { platform, outputs, audio } = audioWindow();
+    const stop = platform.playTones(tones);
+    const [output] = outputs as unknown as { to: object; disconnect: () => void }[];
+    expect(output?.to).toBe(audio.destination);
+    // Each tone's level goes into that one node.
+    for (const level of outputs.slice(1) as unknown as { to: object }[]) {
+      expect(level.to).toBe(output);
+    }
+    expect(output?.disconnect).not.toHaveBeenCalled();
+    stop?.();
+    expect(output?.disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('leaves out what has gone by when the context wakes late, so nothing comes in a burst', async () => {
+    const { platform, made, wake } = audioWindow('suspended');
+    platform.playTones(tones);
+    expect(made).toEqual([]);
+    await wake(250);
+    // The first is over, the second has 50 ms left, the third is still to come.
+    expect(made.map((note) => note.frequency)).toEqual([880, 660]);
+    expect(made[0]?.start).toBeCloseTo(10);
+    expect(made[0]?.stop).toBeCloseTo(10.05);
+    expect(made[1]?.start).toBeCloseTo(10.25);
+  });
+
+  it('plays a short sound whole when the context wakes a little late, and not at all when much too late', async () => {
+    // As long as the chime for a result, which is over before Firefox has woken up.
+    const chime = tones.slice(0, 2);
+    const soon = audioWindow('suspended');
+    soon.platform.playTones(chime);
+    await soon.wake(400);
+    expect(soon.made.map(({ start, stop }) => [start, stop])).toEqual([
+      [10, 10.1],
+      [10.2, 10.3],
+    ]);
+    const late = audioWindow('suspended');
+    late.platform.playTones(chime);
+    await late.wake(5000);
+    expect(late.made).toEqual([]);
+  });
+
+  it('plays nothing that was stopped while the context was asleep', async () => {
+    const { platform, made, wake } = audioWindow('suspended');
+    platform.playTones(tones)?.();
+    await wake(0);
+    expect(made).toEqual([]);
+  });
+
+  it('stays quiet when the browser will not wake the context', async () => {
+    const { platform, made, refuse } = audioWindow('suspended');
+    expect(platform.playTones(tones)).not.toBeNull();
+    await refuse();
+    expect(made).toEqual([]);
+  });
+
+  it('answers null where there is no sound, or it throws', () => {
+    expect(createBrowserPlatform({} as Window).playTones(tones)).toBeNull();
+    const { platform, audio } = audioWindow();
+    audio.createOscillator.mockImplementationOnce(() => {
+      throw new Error('no more');
+    });
+    expect(platform.playTones(tones)).toBeNull();
+  });
+});

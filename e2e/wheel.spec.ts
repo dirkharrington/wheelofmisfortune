@@ -64,6 +64,22 @@ test.describe('wheel', () => {
     await expect(page.getByLabel('Add options')).toBeFocused();
   });
 
+  test('jumps to the bar on "/" after a spin from the button, and types it there', async ({
+    page,
+  }) => {
+    await openApp(page);
+    const spin = page.getByRole('button', { name: 'Spin' });
+    await spin.click();
+    await expect(result(page)).toContainText('Fate has chosen:');
+    await expect(spin).toBeFocused();
+    await page.keyboard.press('/');
+    const bar = page.getByLabel('Add options');
+    await expect(bar).toBeFocused();
+    await expect(bar).toHaveValue('');
+    await page.keyboard.press('/');
+    await expect(bar).toHaveValue('/');
+  });
+
   test('removes the winner in misfortune mode', async ({ page }) => {
     await openApp(page);
     await page.getByLabel('Misfortune mode: remove the winner after each spin').check();

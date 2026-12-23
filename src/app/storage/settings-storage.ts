@@ -1,5 +1,11 @@
 import { isRecord } from '../domain/options';
-import { DEFAULT_SETTINGS, type Settings, type ThemePreference } from '../domain/settings';
+import {
+  DEFAULT_SETTINGS,
+  SPIN_LENGTHS_MS,
+  type Settings,
+  type SpinLength,
+  type ThemePreference,
+} from '../domain/settings';
 import { OLD_STORAGE_KEY } from './persisted-state';
 
 export const SETTINGS_KEY = 'wheelofmisfortune:settings:v1';
@@ -8,6 +14,14 @@ export const MAX_STORED_LENGTH = 4096;
 
 export function isTheme(value: unknown): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark';
+}
+
+function isSpinLength(value: unknown): value is SpinLength {
+  return typeof value === 'string' && Object.hasOwn(SPIN_LENGTHS_MS, value);
+}
+
+export function isVolume(value: unknown): value is number {
+  return typeof value === 'number' && value >= 10 && value <= 100 && value % 10 === 0;
 }
 
 /** The stored object with everything in it, or an empty one when the text isn't a usable object. */
@@ -31,8 +45,19 @@ export function readSettings(storage: Storage | null): Settings {
   if (storage === null) return DEFAULT_SETTINGS;
   try {
     const raw = storage.getItem(SETTINGS_KEY);
-    const theme = raw === null ? oldTheme(storage) : parseObject(raw, MAX_STORED_LENGTH)['theme'];
-    return { theme: isTheme(theme) ? theme : DEFAULT_SETTINGS.theme };
+    const stored = parseObject(raw, MAX_STORED_LENGTH);
+    const theme = raw === null ? oldTheme(storage) : stored['theme'];
+    const { spinLength, sound, volume, confetti } = stored as Partial<
+      Record<keyof Settings, unknown>
+    >;
+    // Each field on its own, so one bad value doesn't lose the others.
+    return {
+      theme: isTheme(theme) ? theme : DEFAULT_SETTINGS.theme,
+      spinLength: isSpinLength(spinLength) ? spinLength : DEFAULT_SETTINGS.spinLength,
+      sound: typeof sound === 'boolean' ? sound : DEFAULT_SETTINGS.sound,
+      volume: isVolume(volume) ? volume : DEFAULT_SETTINGS.volume,
+      confetti: typeof confetti === 'boolean' ? confetti : DEFAULT_SETTINGS.confetti,
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }

@@ -4,15 +4,19 @@ import {
   type ElementRef,
   Injector,
   afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
 import { CommandBar } from '../command-bar/command-bar';
+import { Confetti } from '../confetti/confetti';
 import { MAX_OPTIONS } from '../domain/options';
+import { Draws } from '../draws/draws';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { OptionList } from '../options/option-list';
+import { Presenter } from '../presenter/presenter';
 import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from '../repeat-click';
 import { SaveWarning } from '../save-warning/save-warning';
 import { LinkOffer } from '../sharing/link-offer';
@@ -23,8 +27,13 @@ import type { HistoryEntry } from '../storage/persisted-state';
 import { Wheel } from '../wheel/wheel';
 import { WheelStore } from '../wheel/wheel.store';
 
-/** Elements that handle Space and "/" themselves; the global shortcuts leave them alone. */
+/** Elements that handle Space themselves; the global shortcut leaves it to them. */
 const INTERACTIVE = 'input, textarea, select, button, a[href], [contenteditable]';
+
+/** Elements where "/" is typed text, or a select's type-ahead. From anything else it goes to the option bar. */
+const TYPING =
+  'input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset], [type=file]), ' +
+  'textarea, select, [contenteditable]';
 
 /** What a panel last did, shown while the list it describes is still the current one. */
 interface Status {
@@ -32,15 +41,26 @@ interface Status {
   of: readonly HistoryEntry[];
 }
 
-function isInteractive(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(INTERACTIVE) !== null;
+function isWithin(target: EventTarget | null, selector: string): boolean {
+  return target instanceof Element && target.closest(selector) !== null;
 }
 
 /** The whole app, when it isn't in another site's frame: the wheel and its panels. */
 @Component({
   selector: 'wom-board',
-  imports: [Wheel, CommandBar, OptionList, SavedWheels, SaveWarning, LinkOffer, ShareLink],
+  imports: [
+    Wheel,
+    CommandBar,
+    OptionList,
+    SavedWheels,
+    SaveWarning,
+    LinkOffer,
+    ShareLink,
+    Draws,
+    Confetti,
+  ],
   templateUrl: './board.html',
+  providers: [Presenter],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'board',
@@ -52,15 +72,23 @@ function isInteractive(target: EventTarget | null): boolean {
 export class Board {
   protected readonly store = inject(WheelStore);
   protected readonly settingsStore = inject(SettingsStore);
+  protected readonly presenter = inject(Presenter);
+  private readonly presentButton =
+    viewChild.required<ElementRef<HTMLButtonElement>>('presentButton');
+  /** What the focus was last moved for. */
+  private presented = false;
   private readonly injector = inject(Injector);
   private readonly commandBar = viewChild.required<CommandBar>('commandBar');
   private readonly linkOffer = viewChild.required<LinkOffer>('linkOffer');
   private readonly optionList = viewChild.required<OptionList>('optionList');
   private readonly spinButton = viewChild.required<ElementRef<HTMLButtonElement>>('spinButton');
+  private readonly spinExtra = viewChild.required<ElementRef<HTMLElement>>('spinExtra');
   private readonly historyUndoButton =
     viewChild<ElementRef<HTMLButtonElement>>('historyUndoButton');
   private readonly clearHistoryButton =
     viewChild<ElementRef<HTMLButtonElement>>('clearHistoryButton');
+  /** How the last link was answered, for the presenter view. */
+  protected readonly linkNews = signal('');
   private readonly historyOutcome = signal<Status | null>(null);
   private readonly timeFormat = new Intl.DateTimeFormat(undefined, {
     hour: 'numeric',
@@ -75,13 +103,68 @@ export class Board {
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ] as const;
+  protected readonly spinLengths = [
+    { value: 'none', label: 'None' },
+    { value: 'short', label: 'Short' },
+    { value: 'normal', label: 'Normal' },
+    { value: 'long', label: 'Long' },
+  ] as const;
+  protected readonly volumes = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
+  /** A spin with no animation is over before it could be skipped. */
+  protected readonly skippable = computed(
+    () => this.store.spinning() && this.store.spinDurationMs() > 0,
+  );
   protected readonly historyStatus = computed(() => {
     const outcome = this.historyOutcome();
     return outcome?.of === this.store.history() ? outcome.text : '';
   });
+  /** Once the wheel has stopped, focus held during the spin goes back to Spin, unless that can't be pressed. */
+  protected readonly returnFocus = afterRenderEffect(() => {
+    if (this.store.spinning()) return;
+    const held = this.spinExtra().nativeElement;
+    const button = this.spinButton().nativeElement;
+    if (held.contains(held.ownerDocument.activeElement) && !button.disabled) this.focusStage();
+  });
+
+  /** Into the view, focus goes to Spin; out of it, however that happened, back to the button that opened it. */
+  protected readonly viewFocus = afterRenderEffect(() => {
+    const on = this.presenter.on();
+    if (on === this.presented) return;
+    this.presented = on;
+    if (on && !this.spinButton().nativeElement.disabled) this.focusStage();
+    else this.presentButton().nativeElement.focus();
+  });
+
+  /** To Spin, or to a link's question while one is open: from there Space doesn't spin (ADR 0007). */
+  private focusStage(): void {
+    if (this.linkOffer().open()) this.linkOffer().focus();
+    else this.spinButton().nativeElement.focus({ preventScroll: true });
+  }
+
+  protected togglePresenter(event: MouseEvent): void {
+    if (isRepeatClick(event)) return;
+    if (this.presenter.on()) this.presenter.leave();
+    else {
+      this.linkNews.set('');
+      this.presenter.enter();
+    }
+  }
+
   /** With reduced motion a spin ends at once, so the button is ready again before the second click. */
   protected spin(event: MouseEvent): void {
-    if (!isRepeatClick(event)) this.store.spin();
+    if (!isRepeatClick(event) && this.store.spin()) this.holdFocus();
+  }
+
+  protected skip(event: MouseEvent): void {
+    if (!isRepeatClick(event) && this.store.skipSpin()) this.holdFocus();
+  }
+
+  /**
+   * Spin is disabled while the wheel turns, and Skip goes away when it stops; either would drop focus onto the page. It
+   * waits beside Skip, not on it, so that pressing the same key again doesn't skip.
+   */
+  private holdFocus(): void {
+    this.spinExtra().nativeElement.focus({ preventScroll: true });
   }
 
   protected clearHistory(event: MouseEvent): void {
@@ -109,7 +192,7 @@ export class Board {
     if (
       isRepeatClick(event) &&
       focused !== event.target &&
-      focused?.matches('button, .option-edit input')
+      focused?.matches('button, .option-edit input, .spin-extra')
     ) {
       event.preventDefault();
     }
@@ -131,8 +214,7 @@ export class Board {
   protected focusSpin(): void {
     afterNextRender(
       () => {
-        const button = this.spinButton().nativeElement;
-        if (!button.disabled) button.focus({ preventScroll: true });
+        if (!this.spinButton().nativeElement.disabled) this.focusStage();
       },
       { injector: this.injector },
     );
@@ -140,14 +222,17 @@ export class Board {
 
   /** Focus moves on from the question: to Spin, or to the option bar when the wheel can't spin. */
   protected onLinkAnswered(used: boolean): void {
-    this.optionList().announce(
-      used ? 'Now using the wheel from the link. You can undo this.' : 'Kept your wheel.',
-    );
+    const text = used
+      ? 'Now using the wheel from the link. You can undo this.'
+      : 'Kept your wheel.';
+    this.optionList().announce(text);
+    this.linkNews.set(text);
     afterNextRender(
       () => {
         const button = this.spinButton().nativeElement;
-        if (button.disabled) this.commandBar().focus();
-        else button.focus({ preventScroll: true });
+        if (!button.disabled) button.focus({ preventScroll: true });
+        else if (this.presenter.on()) this.presentButton().nativeElement.focus();
+        else this.commandBar().focus();
       },
       { injector: this.injector },
     );
@@ -161,6 +246,26 @@ export class Board {
     const value = (event.target as HTMLSelectElement).value;
     const theme = this.themes.find((choice) => choice.value === value)?.value;
     if (theme) this.settingsStore.set({ theme });
+  }
+
+  protected onSpinLengthChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const spinLength = this.spinLengths.find((choice) => choice.value === value)?.value;
+    if (spinLength) this.settingsStore.set({ spinLength });
+  }
+
+  protected onSoundChange(event: Event): void {
+    this.settingsStore.set({ sound: (event.target as HTMLInputElement).checked });
+  }
+
+  protected onVolumeChange(event: Event): void {
+    const value = Number((event.target as HTMLSelectElement).value);
+    const volume = this.volumes.find((choice) => choice === value);
+    if (volume) this.settingsStore.set({ volume });
+  }
+
+  protected onConfettiChange(event: Event): void {
+    this.settingsStore.set({ confetti: (event.target as HTMLInputElement).checked });
   }
 
   protected onEliminateChange(event: Event): void {
@@ -184,15 +289,21 @@ export class Board {
     );
   }
 
-  /** Space spins and "/" focuses the option bar, unless a field or button has focus or a modifier is held. */
+  /**
+   * Space spins, unless a field, button or link has focus. "/" focuses the option bar, unless it would be typed
+   * somewhere. A held Space spins once: with no animation it would empty the wheel in misfortune mode. Neither does anything with a modifier held. Esc leaves the presenter view, and has no other meaning here.
+   */
   protected onKeydown(event: KeyboardEvent): void {
-    if (event.key !== ' ' && event.key !== '/') return;
-    if (event.ctrlKey || event.metaKey || event.altKey || isInteractive(event.target)) return;
+    if (event.key === 'Escape') this.presenter.leave();
+    // The option bar is hidden while presenting.
+    if (event.key !== ' ' && (event.key !== '/' || this.presenter.on())) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isWithin(event.target, event.key === ' ' ? INTERACTIVE : TYPING)) return;
     // With a link's question open, Space only scrolls: what it would spin may be about to change (ADR 0007).
     if (event.key === ' ' && this.linkOffer().open()) return;
     event.preventDefault();
     if (event.key === ' ') {
-      this.store.spin();
+      if (!event.repeat) this.store.spin();
     } else {
       this.commandBar().focus();
     }

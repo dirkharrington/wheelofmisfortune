@@ -473,6 +473,7 @@ describe('App', () => {
       expect([...host.querySelectorAll('.panel-title')].map((title) => title.id)).toEqual([
         'wom-options-title',
         'wom-wheels-title',
+        'wom-draws-title',
         'wom-history-title',
       ]);
     });

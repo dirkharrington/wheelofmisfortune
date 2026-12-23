@@ -120,6 +120,24 @@ test.describe('accessibility (axe)', () => {
       await expectNoViolations(page);
     });
 
+    test(`a turning wheel with Skip showing, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page, { reducedMotion: false });
+      await page.getByLabel('Spin length').selectOption('long');
+      await page.locator('.spin-button').click();
+      await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test(`the presenter view with a result, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await page.getByRole('button', { name: 'Presenter view' }).click();
+      await page.getByRole('button', { name: 'Spin', exact: true }).click();
+      await expect(result(page)).toContainText('Fate has chosen:');
+      await expectNoViolations(page);
+    });
+
     test(`default page, ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       await openApp(page);

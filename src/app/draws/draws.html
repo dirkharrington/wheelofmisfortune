@@ -1,0 +1,139 @@
+<section class="panel" aria-labelledby="wom-draws-title">
+  <h2 id="wom-draws-title" class="panel-title">Draws and teams</h2>
+  <p class="command-bar-hint">Paused options are left out, and nothing is removed or saved.</p>
+  @if (total() < 2) {
+  <p class="command-bar-hint draw-state">
+    @if (total() < store.options().length) { Drawing needs two options that aren't paused. Resume or
+    add some. } @else { Add at least two options to draw from. }
+  </p>
+  } @else if (store.spinning()) {
+  <p class="command-bar-hint draw-state">You can draw once the wheel has stopped.</p>
+  }
+  <div class="draw-setting">
+    <label class="command-bar-label" for="wom-draw-count">How many to draw</label>
+    <select
+      id="wom-draw-count"
+      class="select"
+      aria-describedby="wom-draw-weights"
+      [disabled]="total() < 2"
+      (change)="onCountChange($event)"
+    >
+      <option value="all" [selected]="count() === total()">All, in order</option>
+      @for (number of counts(); track number) {
+      <option [value]="number" [selected]="count() === number">{{ number }}</option>
+      }
+    </select>
+    <button
+      type="button"
+      class="button button-secondary draw-button"
+      [disabled]="!ready()"
+      (click)="draw($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      @if (total() < 2) { Draw } @else if (count() === total()) { Put all {{ total() }} in order }
+      @else { Draw {{ count() }} }
+    </button>
+    <p id="wom-draw-weights" class="command-bar-hint">
+      Weights count: a heavier option is more likely to come out early.
+    </p>
+    @if (total() >= 2 && short()) {
+    <p class="command-bar-hint draw-short">
+      There are only {{ total() }} options to draw from now, so all of them will be.
+    </p>
+    }
+  </div>
+  <div class="draw-setting">
+    <label class="command-bar-label" for="wom-team-count">How many teams</label>
+    <select
+      id="wom-team-count"
+      class="select"
+      aria-describedby="wom-team-weights"
+      [disabled]="total() < 2"
+      (change)="onTeamCountChange($event)"
+    >
+      @for (number of teamCounts(); track number) {
+      <option [value]="number" [selected]="teamCount() === number">{{ number }}</option>
+      }
+    </select>
+    <button
+      type="button"
+      class="button button-secondary team-button"
+      [disabled]="!ready()"
+      (click)="makeTeams($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      @if (total() < 2) { Make teams } @else { Make {{ teamCount() }} teams }
+    </button>
+    <p id="wom-team-weights" class="command-bar-hint">
+      Teams ignore weights. Their sizes differ by one at most.
+    </p>
+    @if (total() >= 2 && fewerTeams()) {
+    <p class="command-bar-hint team-short">
+      There are only {{ total() }} options now, so there will be {{ total() }} teams.
+    </p>
+    }
+  </div>
+  <p class="command-bar-status draw-status" role="status" aria-live="polite">
+    @if (drawn(); as result) { @if (result.teams) { Draw {{ result.number }}: {{
+    result.groups.length }} teams from {{ result.of.length }} options.
+    <span class="visually-hidden">
+      @for (team of result.groups; track $index) { Team {{ $index + 1 }}: {{ quoted(team) }}. }
+    </span>
+    } @else { Draw {{ result.number }}: {{ result.groups[0]?.length }} of {{ result.of.length }}
+    options.
+    <span class="visually-hidden">
+      @for (label of result.groups[0]; track label) { {{ $index + 1 }}, "{{ label }}". }
+    </span>
+    } }
+  </p>
+  @if (drawn(); as result) {
+  <div class="draw-output">
+    @if (outdated()) {
+    <p class="command-bar-hint draw-outdated">
+      The options have changed since this draw. Draw again to use the current ones.
+    </p>
+    } @if (result.teams) {
+    <ul class="draw-teams" aria-label="Teams">
+      @for (team of result.groups; track $index) {
+      <li>
+        <h3 class="draw-team-name">Team {{ $index + 1 }}</h3>
+        <ul class="draw-team">
+          @for (label of team; track label) {
+          <li>{{ label }}</li>
+          }
+        </ul>
+      </li>
+      }
+    </ul>
+    } @else {
+    <ol class="draw-order" aria-label="Drawn, in order">
+      @for (label of result.groups[0]; track label) {
+      <li>{{ label }}</li>
+      }
+    </ol>
+    }
+    <button
+      type="button"
+      class="button button-ghost draw-copy"
+      (click)="copyResult($event, result)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Copy result
+    </button>
+  </div>
+  }
+  <p
+    class="command-bar-status draw-copy-status"
+    [class.is-error]="copy()?.error"
+    role="status"
+    aria-live="polite"
+  >
+    {{ copy()?.text }}
+  </p>
+  @if (copy()?.byHand; as text) {
+  <label class="command-bar-field">
+    <span class="command-bar-label">Result of this draw</span>
+    <textarea #field class="draw-text" readonly rows="6" [value]="text"></textarea>
+  </label>
+  }
+</section>

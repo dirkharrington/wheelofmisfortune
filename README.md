@@ -11,8 +11,18 @@ offline, remembers your wheel, and needs no account.
   what will be added, or why not (duplicate, too long, wheel full).
 - **Weights.** End an option with `x2` to `x10` (`dishes x2`) to make it that many times as likely. To keep such an
   ending as part of the name, add `x1`: `Model x2 x1` is an option called `Model x2`.
+- **Draw several.** Draw as many options as you like, one after another with none twice, or put them all in order, and
+  copy the result. Weights count, paused options are left out, and nothing is removed or saved.
+- **Teams.** Split the options into 2 or more teams whose sizes differ by one at most, and copy them a team per line.
+  Weights are ignored and paused options are left out.
 - **Fair spins.** The winner is drawn with `crypto.getRandomValues` and rejection sampling, so every option's chance is
   exactly its weight out of the total. The animation only shows the result; it doesn't decide it.
+- **Spin length and skip.** Choose None, Short, Normal or Long under the wheel. While it turns, Skip ends the spin at
+  once on the winner already drawn. Reduced motion skips the animation whatever is chosen.
+- **Presenter view.** The wheel, Spin, Skip and the result, large, and full screen where the browser allows it. Leave
+  with its button or <kbd>Esc</kbd>.
+- **Sound and confetti.** Both off until you turn them on, under the wheel. Ticks as the slices pass, a short chime for
+  the winner, and a volume from 10 to 100%. Confetti is never shown with reduced motion.
 - **Saved wheels.** Name the current wheel, keep up to 10, and load one with a click. The last load, replace or delete
   can be undone until you reload the page; undoing a load also ends when you change the options.
 - **Edit in place.** Rename an option or change its weight where it is in the list.
@@ -44,6 +54,7 @@ offline, remembers your wheel, and needs no account.
 | <kbd>Enter</kbd> (in the name field)      | Save or replace      |
 | <kbd>Esc</kbd> (in the name field)        | Clear the name       |
 | <kbd>Space</kbd> (outside fields/buttons) | Spin                 |
+| <kbd>Esc</kbd> (in the presenter view)    | Leave the view       |
 
 ## Development
 

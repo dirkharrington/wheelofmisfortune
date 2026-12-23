@@ -75,6 +75,9 @@
   --wom-text-md: 1rem;
   --wom-text-lg: 1.25rem;
   --wom-text-xl: 1.75rem;
+  /* The presenter view, read from across a room. */
+  --wom-text-present: clamp(1.5rem, 2.5vw, 2rem);
+  --wom-text-present-result: clamp(2rem, 5vw, 4rem);
   --wom-weight-regular: 400;
   --wom-weight-bold: 650;
   --wom-line: 1.5;
@@ -109,6 +112,11 @@ body {
   min-height: 100dvh;
   background: var(--wom-bg);
   color: var(--wom-text);
+}
+
+/* Whatever else sets a display, hidden means gone: from the screen, the Tab order and screen readers. */
+[hidden] {
+  display: none !important;
 }
 
 h1,
@@ -182,7 +190,9 @@ kbd {
   font-size: var(--wom-text-sm);
 }
 
-.theme-picker {
+.theme-picker,
+.spin-length,
+.volume {
   display: flex;
   align-items: center;
   gap: var(--wom-space-2);
@@ -253,6 +263,92 @@ kbd {
   width: var(--wom-wheel-size);
 }
 
+/* On a short desktop window the wheel gives way, so that the result under it is still on the screen. */
+@media (min-width: 64rem) {
+  .layout:not(.is-presenting) .stage-wheel {
+    width: min(var(--wom-wheel-size), max(20rem, 100vh - 20rem));
+  }
+}
+
+.stage-controls,
+.stage-settings {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wom-space-4);
+  max-width: 100%;
+}
+
+.stage-settings {
+  flex-flow: row wrap;
+  justify-content: center;
+}
+
+.stage-effects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wom-space-4);
+  color: var(--wom-text-muted);
+  font-size: var(--wom-text-sm);
+}
+
+.stage-effects .effect-toggle {
+  gap: var(--wom-space-2);
+}
+
+.present-button {
+  align-self: center;
+}
+
+/* ---- Presenter view: the wheel beside its controls on a wide screen, above them on a narrow one ---- */
+
+.layout.is-presenting {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  max-width: none;
+}
+
+.is-presenting .stage {
+  flex-flow: row wrap;
+  justify-content: center;
+  position: relative;
+}
+
+/* At the top: a long result makes the controls taller than the wheel, and that must not push it off the screen. */
+.is-presenting .stage-wheel {
+  align-self: flex-start;
+  width: min(100%, calc(100vh - 4rem));
+}
+
+@media (min-width: 64rem) {
+  .is-presenting .stage-wheel {
+    width: min(100%, 60vw, calc(100vh - 4rem));
+  }
+}
+
+.is-presenting .stage-controls {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.is-presenting .spin-button {
+  min-height: 4.5rem;
+  font-size: var(--wom-text-present);
+}
+
+.is-presenting .result {
+  max-width: 100%;
+  font-size: var(--wom-text-present);
+}
+
+.is-presenting .result-label {
+  display: block;
+  font-size: var(--wom-text-present-result);
+  line-height: 1.2;
+}
+
 .side {
   display: flex;
   flex-direction: column;
@@ -299,7 +395,7 @@ kbd {
   }
 
   .stage {
-    position: static;
+    position: relative;
   }
 
   .topbar {
@@ -323,48 +419,61 @@ kbd {
   transition-timing-function: var(--wom-spin-easing);
 }
 
+/* A skip: changing only the duration would leave a running transition running. */
+.wheel-rotor.is-still {
+  transition-property: none;
+}
+
 .slice {
   stroke: var(--wom-slice-stroke);
   stroke-width: 0.75;
 }
 
 .slice[data-color='0'],
-.swatch[data-color='0'] {
+.swatch[data-color='0'],
+.confetti-piece[data-color='0'] {
   fill: var(--wom-slice-0);
   background: var(--wom-slice-0);
 }
 .slice[data-color='1'],
-.swatch[data-color='1'] {
+.swatch[data-color='1'],
+.confetti-piece[data-color='1'] {
   fill: var(--wom-slice-1);
   background: var(--wom-slice-1);
 }
 .slice[data-color='2'],
-.swatch[data-color='2'] {
+.swatch[data-color='2'],
+.confetti-piece[data-color='2'] {
   fill: var(--wom-slice-2);
   background: var(--wom-slice-2);
 }
 .slice[data-color='3'],
-.swatch[data-color='3'] {
+.swatch[data-color='3'],
+.confetti-piece[data-color='3'] {
   fill: var(--wom-slice-3);
   background: var(--wom-slice-3);
 }
 .slice[data-color='4'],
-.swatch[data-color='4'] {
+.swatch[data-color='4'],
+.confetti-piece[data-color='4'] {
   fill: var(--wom-slice-4);
   background: var(--wom-slice-4);
 }
 .slice[data-color='5'],
-.swatch[data-color='5'] {
+.swatch[data-color='5'],
+.confetti-piece[data-color='5'] {
   fill: var(--wom-slice-5);
   background: var(--wom-slice-5);
 }
 .slice[data-color='6'],
-.swatch[data-color='6'] {
+.swatch[data-color='6'],
+.confetti-piece[data-color='6'] {
   fill: var(--wom-slice-6);
   background: var(--wom-slice-6);
 }
 .slice[data-color='7'],
-.swatch[data-color='7'] {
+.swatch[data-color='7'],
+.confetti-piece[data-color='7'] {
   fill: var(--wom-slice-7);
   background: var(--wom-slice-7);
 }
@@ -398,6 +507,42 @@ kbd {
   }
 }
 
+/* ---- Confetti: falls once through the stage, over it and out of the way of the pointer. Nothing blinks. ---- */
+
+.confetti {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -1rem;
+  width: 0.5rem;
+  height: 0.875rem;
+  animation-name: wom-fall;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  --wom-drift: 0;
+  --wom-turn: 0deg;
+}
+
+@keyframes wom-fall {
+  to {
+    top: 100%;
+    transform: translateX(var(--wom-drift)) rotate(var(--wom-turn));
+  }
+}
+
+/* For someone who asks for less motion while pieces are still falling. */
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+}
+
 /* ---- Buttons ---- */
 
 .button {
@@ -417,6 +562,12 @@ kbd {
 .button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+
+/* Firefox tells the page nothing about a press on a disabled button, and lets it take the focus away. So the second press
+   of a double-click on Spin goes to what is behind it, where the board can keep the focus in place. */
+.spin-button:disabled {
+  pointer-events: none;
 }
 
 .button-primary {
@@ -450,6 +601,23 @@ kbd {
 .spin-hint {
   color: var(--wom-text-muted);
   font-size: var(--wom-text-sm);
+}
+
+/* The hint and Skip share one place, so nothing below moves when a spin starts or ends. */
+.spin-extra {
+  display: grid;
+  place-items: center;
+  min-width: 12rem;
+  min-height: var(--wom-target);
+  border-radius: var(--wom-radius-pill);
+}
+
+.spin-extra > * {
+  grid-area: 1 / 1;
+}
+
+.spin-extra > .is-hidden {
+  visibility: hidden;
 }
 
 .result {
@@ -552,7 +720,8 @@ kbd {
 
 /* ---- Toggle, option list, history ---- */
 
-.toggle {
+.toggle,
+.effect-toggle {
   display: flex;
   align-items: center;
   gap: var(--wom-space-3);
@@ -560,7 +729,8 @@ kbd {
   cursor: pointer;
 }
 
-.toggle-input {
+.toggle-input,
+.effect-input {
   width: 1.25rem;
   height: 1.25rem;
   margin: 0;
@@ -803,6 +973,64 @@ kbd {
   color: var(--wom-text-muted);
   font-size: var(--wom-text-sm);
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- Draws ---- */
+
+.draw-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wom-space-2);
+}
+
+.draw-setting > .command-bar-label,
+.draw-setting > .command-bar-hint {
+  flex-basis: 100%;
+}
+
+/* With too few options the team counts are empty, and the field keeps a target's width. */
+.draw-setting > .select {
+  min-width: var(--wom-target);
+}
+
+.draw-output {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wom-space-3);
+  overflow-wrap: anywhere;
+}
+
+.draw-order,
+.draw-team {
+  margin: 0;
+  padding-left: var(--wom-space-6);
+}
+
+.draw-teams {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wom-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draw-team-name {
+  margin: 0;
+  font-size: var(--wom-text-md);
+  font-weight: var(--wom-weight-bold);
+}
+
+.draw-text {
+  width: 100%;
+  padding: var(--wom-space-2) var(--wom-space-3);
+  border: 1px solid var(--wom-border);
+  border-radius: var(--wom-radius-sm);
+  background: var(--wom-surface);
+  color: var(--wom-text);
+  font: inherit;
+  resize: vertical;
 }
 
 /* ---- Saved wheels ---- */

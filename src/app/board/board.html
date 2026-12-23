@@ -1,4 +1,4 @@
-<header class="topbar">
+<header class="topbar" [hidden]="presenter.on()">
   <div class="brand">
     <svg class="brand-mark" viewBox="-16 -16 32 32" aria-hidden="true">
       <circle class="brand-mark-rim" r="15" />
@@ -25,38 +25,121 @@
   </label>
 </header>
 
-<main class="layout">
+<main class="layout" [class.is-presenting]="presenter.on()">
   <wom-link-offer #linkOffer (answered)="onLinkAnswered($event)" />
 
   <section class="stage" aria-labelledby="wom-stage-title">
     <h2 id="wom-stage-title" class="visually-hidden">The wheel</h2>
+    <!-- The options panel says this too, but it is hidden in the presenter view. Emptied by the next question. -->
+    <p class="visually-hidden stage-news" role="status" aria-live="polite">
+      {{ presenter.on() && !linkOffer.open() ? linkNews() : '' }}
+    </p>
+    <wom-confetti />
     <wom-wheel
       class="stage-wheel"
       [options]="store.active()"
       [rotation]="store.rotation()"
       [durationMs]="store.spinDurationMs()"
     />
-    <button
-      #spinButton
-      type="button"
-      class="button button-primary spin-button"
-      [disabled]="!store.canSpin()"
-      (click)="spin($event)"
-      (keydown)="ignoreKeyRepeat($event)"
-    >
-      @if (store.spinning()) { Spinning… } @else { Spin }
-    </button>
-    <p class="spin-hint">Or press <kbd>Space</kbd>.</p>
-    <p class="result" role="status" aria-live="polite">
-      @if (store.result(); as result) { Fate has chosen:
-      <strong class="result-label">{{ result }}</strong>
-      } @else if (store.active().length < 2) { @if (store.active().length < store.options().length)
-      { Spinning needs two options that aren't paused. Resume or add some. } @else { Add at least
-      two options to spin. } }
-    </p>
+    <div class="stage-controls">
+      <button
+        #spinButton
+        type="button"
+        class="button button-primary spin-button"
+        [disabled]="!store.canSpin()"
+        (click)="spin($event)"
+        (keydown)="ignoreKeyRepeat($event)"
+      >
+        @if (store.spinning()) { Spinning… } @else { Spin }
+      </button>
+      <div #spinExtra class="spin-extra" tabindex="-1" role="group" aria-label="Spin controls">
+        <p class="spin-hint" [class.is-hidden]="skippable()">Or press <kbd>Space</kbd>.</p>
+        <button
+          type="button"
+          class="button button-secondary skip-button"
+          [class.is-hidden]="!skippable()"
+          (click)="skip($event)"
+          (keydown)="ignoreKeyRepeat($event)"
+        >
+          Skip
+        </button>
+      </div>
+      <p class="result" role="status" aria-live="polite">
+        @if (store.result(); as result) { Fate has chosen:
+        <strong class="result-label">{{ result }}</strong>
+        } @else if (store.active().length < 2) { @if (store.active().length <
+        store.options().length) { Spinning needs two options that aren't paused. Resume or add some.
+        } @else { Add at least two options to spin. } }
+      </p>
+      @if (presenter.on()) {
+      <!-- The one in the options panel is hidden with the panel. -->
+      <wom-save-warning />
+      }
+      <div class="stage-settings">
+        <label class="spin-length">
+          <span>Spin length</span>
+          <select class="select" (change)="onSpinLengthChange($event)">
+            @for (length of spinLengths; track length.value) {
+            <option
+              [value]="length.value"
+              [selected]="settingsStore.settings().spinLength === length.value"
+            >
+              {{ length.label }}
+            </option>
+            }
+          </select>
+        </label>
+        <div class="stage-effects" role="group" aria-label="Sound and confetti">
+          <!-- The handlers only cancel a double-click's second click; the checkboxes are the controls. -->
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+          <label class="effect-toggle" (click)="ignoreRepeatClick($event)">
+            <input
+              type="checkbox"
+              class="effect-input sound-toggle"
+              [checked]="settingsStore.settings().sound"
+              (change)="onSoundChange($event)"
+            />
+            <span>Sound</span>
+          </label>
+          <label class="volume">
+            <span>Volume</span>
+            <select
+              class="select"
+              [disabled]="!settingsStore.settings().sound"
+              (change)="onVolumeChange($event)"
+            >
+              @for (volume of volumes; track volume) {
+              <option [value]="volume" [selected]="settingsStore.settings().volume === volume">
+                {{ volume }}%
+              </option>
+              }
+            </select>
+          </label>
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+          <label class="effect-toggle" (click)="ignoreRepeatClick($event)">
+            <input
+              type="checkbox"
+              class="effect-input confetti-toggle"
+              [checked]="settingsStore.settings().confetti"
+              (change)="onConfettiChange($event)"
+            />
+            <span>Confetti</span>
+          </label>
+        </div>
+        <button
+          #presentButton
+          type="button"
+          class="button button-ghost present-button"
+          (click)="togglePresenter($event)"
+          (keydown)="ignoreKeyRepeat($event)"
+        >
+          @if (presenter.on()) { Leave presenter view } @else { Presenter view }
+        </button>
+      </div>
+    </div>
   </section>
 
-  <div class="side">
+  <div class="side" [hidden]="presenter.on()">
     <section class="panel" aria-labelledby="wom-options-title">
       <h2 id="wom-options-title" class="panel-title">
         Options <span class="panel-count">{{ store.options().length }} / {{ maxOptions }}</span>
@@ -79,6 +162,8 @@
     </section>
 
     <wom-saved-wheels (loaded)="focusSpin()" />
+
+    <wom-draws />
 
     <section class="panel" aria-labelledby="wom-history-title">
       <h2 id="wom-history-title" class="panel-title">Recent results</h2>
@@ -125,6 +210,6 @@
   </div>
 </main>
 
-<footer class="footer">
+<footer class="footer" [hidden]="presenter.on()">
   <p>Works offline. Nothing leaves this device unless you share it.</p>
 </footer>

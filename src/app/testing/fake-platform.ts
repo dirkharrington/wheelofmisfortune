@@ -1,4 +1,4 @@
-import type { FileText, Platform } from '../platform/platform';
+import type { FileText, Platform, Tone } from '../platform/platform';
 
 /** An in-memory Storage that can be told to fail, for tests. */
 export class MemoryStorage implements Storage {
@@ -136,6 +136,74 @@ export class FakePlatform implements Platform {
     this.fragmentListeners.forEach((listener) => {
       listener();
     });
+  }
+
+  /** Whether the pretend browser is full screen. Held requests wait for releaseFullScreen(). */
+  fullScreen = false;
+  fullScreenRefused = false;
+  fullScreenHeld = false;
+  readonly fullScreenCalls: boolean[] = [];
+  private heldFullScreen: (() => void)[] = [];
+  private readonly fullScreenListeners = new Set<(on: boolean) => void>();
+
+  setFullScreen(on: boolean): Promise<boolean> {
+    this.fullScreenCalls.push(on);
+    const apply = () => {
+      if (this.fullScreenRefused) return false;
+      if (this.fullScreen !== on) {
+        this.fullScreen = on;
+        this.announceFullScreen(on);
+      }
+      return true;
+    };
+    // As the browser platform does: with no full screen to leave it answers at once, even while a request to enter is
+    // still on its way.
+    const nothingToDo = !on && !this.fullScreen;
+    if (!this.fullScreenHeld || nothingToDo) return Promise.resolve(apply());
+    return new Promise((resolve) => {
+      this.heldFullScreen.push(() => {
+        resolve(apply());
+      });
+    });
+  }
+
+  /** Answers every held request, in the order they were made. */
+  releaseFullScreen(): void {
+    for (const answer of this.heldFullScreen.splice(0)) answer();
+  }
+
+  announceFullScreen(on: boolean): void {
+    for (const listener of this.fullScreenListeners) listener(on);
+  }
+
+  /** As when someone presses Esc and the browser keeps the key to itself. */
+  browserLeavesFullScreen(): void {
+    this.fullScreen = false;
+    this.announceFullScreen(false);
+  }
+
+  onFullScreenChange(listener: (on: boolean) => void): () => void {
+    this.fullScreenListeners.add(listener);
+    return () => {
+      this.fullScreenListeners.delete(listener);
+    };
+  }
+
+  get fullScreenListenerCount(): number {
+    return this.fullScreenListeners.size;
+  }
+
+  /** What was asked to sound, and whether it was silenced. There is no sound while soundMissing is set. */
+  readonly sounds: { tones: readonly Tone[]; stopped: boolean }[] = [];
+  soundMissing = false;
+
+  playTones(tones: readonly Tone[]): (() => void) | null {
+    if (this.soundMissing) return null;
+    const sound = { tones, stopped: false };
+    this.sounds.push(sound);
+    return () => {
+      sound.stopped = true;
+    };
   }
 
   readTextFile(): Promise<FileText> {

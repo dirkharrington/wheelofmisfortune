@@ -8,6 +8,16 @@ export type FileText =
 /** How long a saved file's object URL is kept: some browsers read it after the click returns. */
 const RELEASE_AFTER_MS = 10_000;
 
+/** A short note: when, for how long, how high and how loud. */
+export interface Tone {
+  /** From now. */
+  atMs: number;
+  durationMs: number;
+  frequencyHz: number;
+  /** 0 to 1. */
+  gain: number;
+}
+
 /** Every browser API the app uses. Only createBrowserPlatform touches real globals (CLAUDE.md). */
 export interface Platform {
   /** null when storage is unavailable or blocked. */
@@ -36,7 +46,20 @@ export interface Platform {
   clearFragment(): boolean;
   /** Calls the listener when only the `#` part changes; returns a function that unsubscribes. */
   onFragmentChange(listener: () => void): () => void;
+  /** Call from a click or key handler to enter. False when the browser can't or won't. */
+  setFullScreen(on: boolean): Promise<boolean>;
+  /** Calls the listener with whether the page is full screen now; returns a function that unsubscribes. */
+  onFullScreenChange(listener: (on: boolean) => void): () => void;
+  /**
+   * Schedules the tones; returns a function that silences them at once. Null when there is no sound here. Call from a
+   * click or key handler the first time, or the browser keeps the sound off.
+   */
+  playTones(tones: readonly Tone[]): (() => void) | null;
 }
+
+/** A sound no longer than this, such as the chime, goes with nothing on the screen, so it may come a little late. */
+const SHORT_SOUND_MS = 500;
+const LATEST_MS = 2000;
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const DARK_SCHEME = '(prefers-color-scheme: dark)';
@@ -50,7 +73,34 @@ function safeStorage(win: Window): Storage | null {
   }
 }
 
+/** How much of the tones to leave out when the sound wakes this late: none of a short one, unless its moment is gone. */
+function missed(tones: readonly Tone[], lateMs: number): number {
+  const lengthMs = Math.max(...tones.map((tone) => tone.atMs + tone.durationMs));
+  return lengthMs <= SHORT_SOUND_MS && lateMs <= LATEST_MS ? 0 : lateMs;
+}
+
+/** One oscillator for each tone, fading out so that it doesn't click. What is over by `lateMs` is left out. */
+function schedule(audio: AudioContext, output: AudioNode, tones: readonly Tone[], lateMs: number) {
+  for (const { atMs, durationMs, frequencyHz, gain } of tones) {
+    // Tones don't overlap, so at most one is already under way; it plays for what is left of it.
+    if (atMs + durationMs <= lateMs) continue;
+    const start = audio.currentTime + Math.max(atMs - lateMs, 0) / 1000;
+    const end = audio.currentTime + (atMs + durationMs - lateMs) / 1000;
+    const oscillator = audio.createOscillator();
+    const level = audio.createGain();
+    oscillator.frequency.value = frequencyHz;
+    level.gain.setValueAtTime(gain, start);
+    level.gain.linearRampToValueAtTime(0, end);
+    oscillator.connect(level);
+    level.connect(output);
+    oscillator.start(start);
+    oscillator.stop(end);
+  }
+}
+
 export function createBrowserPlatform(win: Window): Platform {
+  /** One for the page, made when the first sound is asked for. */
+  let context: AudioContext | null = null;
   const media = (query: string): MediaQueryList | null =>
     typeof win.matchMedia === 'function' ? win.matchMedia(query) : null;
   return {
@@ -115,6 +165,57 @@ export function createBrowserPlatform(win: Window): Platform {
       return () => {
         win.removeEventListener('hashchange', listener);
       };
+    },
+    setFullScreen: async (on) => {
+      const { document } = win as Window & typeof globalThis;
+      try {
+        // Asked for before any await, so that it still counts as the click's doing.
+        if (on) await document.documentElement.requestFullscreen();
+        else if (document.fullscreenElement) await document.exitFullscreen();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    onFullScreenChange: (listener) => {
+      const { document } = win as Window & typeof globalThis;
+      const changed = () => {
+        listener(Boolean(document.fullscreenElement));
+      };
+      document.addEventListener('fullscreenchange', changed);
+      return () => {
+        document.removeEventListener('fullscreenchange', changed);
+      };
+    },
+    playTones: (tones) => {
+      const { AudioContext, performance } = win as Window & typeof globalThis;
+      try {
+        const audio = (context ??= new AudioContext());
+        // Everything goes through one node, so that cutting it off silences the lot.
+        const output = audio.createGain();
+        output.connect(audio.destination);
+        let stopped = false;
+        if (audio.state === 'running') {
+          schedule(audio, output, tones, 0);
+        } else {
+          // A sleeping context's clock stands still, so what is scheduled now would all come late. Wait for it, then
+          // leave out what the wheel has already gone past.
+          const asked = performance.now();
+          audio
+            .resume()
+            .then(() => {
+              if (!stopped)
+                schedule(audio, output, tones, missed(tones, performance.now() - asked));
+            })
+            .catch(() => undefined);
+        }
+        return () => {
+          stopped = true;
+          output.disconnect();
+        };
+      } catch {
+        return null;
+      }
     },
     readTextFile: async (file, maxBytes) => {
       if (file.size > maxBytes) return { ok: false, error: 'too-large' };

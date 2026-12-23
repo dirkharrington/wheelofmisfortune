@@ -9,7 +9,7 @@ async function sidewaysOverflow(page: Page): Promise<number> {
 
 async function expectTargets(page: Page): Promise<void> {
   const targets = page.locator(
-    'button:visible, select:visible, input[type="text"]:visible, label.toggle',
+    'button:visible, select:visible, input[type="text"]:visible, label.toggle:visible, label.effect-toggle:visible',
   );
   const count = await targets.count();
   expect(count).toBeGreaterThan(0);
@@ -47,6 +47,53 @@ test.describe('layout', () => {
   test('gives every control a 44 px target', async ({ page }) => {
     await openApp(page);
     await expectTargets(page);
+  });
+
+  test('keeps Skip a 44 px target in the place of the hint', async ({ page }) => {
+    await openApp(page, { reducedMotion: false });
+    await page.getByLabel('Spin length').selectOption('long');
+    const top = async () => (await page.locator('.result').boundingBox())?.y;
+    await page.locator('.spin-button').scrollIntoViewIfNeeded();
+    const before = await top();
+    await page.locator('.spin-button').click();
+    await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+    expect(await top()).toBe(before);
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+  });
+
+  test('shows the presenter view large, without scrolling sideways', async ({ page, isMobile }) => {
+    await openApp(page);
+    await clearAll(page);
+    const bar = page.getByLabel('Add options');
+    await bar.fill(`${'W'.repeat(40)}, ${'M'.repeat(40)}`);
+    await bar.press('Enter');
+    await page.getByRole('button', { name: 'Presenter view' }).click();
+    await page.getByRole('button', { name: 'Spin', exact: true }).click();
+    const label = page.locator('.result-label');
+    await expect(label).toBeVisible();
+    await expect(page.locator('.side')).toBeHidden();
+
+    const size = await label.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    expect(size).toBeGreaterThanOrEqual(isMobile ? 32 : 60);
+    const wheel = await page.locator('wom-wheel').boundingBox();
+    expect(wheel?.width ?? 0).toBeGreaterThanOrEqual(isMobile ? 300 : 650);
+    if (!isMobile) {
+      // Wheel and result are on the screen together.
+      const result = await page.locator('.result').boundingBox();
+      expect((result?.y ?? 0) + (result?.height ?? 0)).toBeLessThanOrEqual(800);
+      expect((wheel?.y ?? 0) + (wheel?.height ?? 0)).toBeLessThanOrEqual(800);
+    }
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+  });
+
+  test('shows the result without scrolling on a desktop window', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a phone scrolls');
+    await openApp(page);
+    await page.getByRole('button', { name: 'Spin', exact: true }).click();
+    await expect(page.locator('.result-label')).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
   test('fits ten saved wheels with the longest names', async ({ page }) => {
