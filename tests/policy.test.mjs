@@ -1,5 +1,6 @@
 // Repo rules that lint can't see (CLAUDE.md, ADR 0002).
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
@@ -131,4 +132,43 @@ test('every screen size in CI has both its Playwright projects, and nothing else
   assert.ok(sizes, 'ci.yml has no project matrix');
   assert.match(ci, /--project="\$PW_PROJECT\*"/);
   assert.deepEqual(names.sort(), sizes.flatMap((size) => [size, `${size}-animation`]).sort());
+});
+
+/** Lines with a character that changes the direction of text, so code can read differently from what runs. */
+function hiddenDirection(text) {
+  return text.split('\n').flatMap((line, index) => {
+    const found = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u.exec(line);
+    if (!found) return [];
+    const code = found[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+    return [`${index + 1}: U+${code}`];
+  });
+}
+
+test('no file hides text-direction characters (Trojan Source, CVE-2021-42574)', () => {
+  // Written as escapes, so this file passes its own check.
+  for (const char of '\u061C\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069') {
+    assert.equal(hiddenDirection(`safe\nif (a) { ${char}\n`).length, 1);
+  }
+  assert.deepEqual(hiddenDirection('caf\u00E9 \u05D0 \u0627 \u{1F3B2}\n'), []);
+
+  const files = execFileSync('git', ['ls-files', '-z'], { cwd: repo, encoding: 'utf8' })
+    .split('\0')
+    .filter((file) => file !== '');
+  assert.ok(files.includes('tests/policy.test.mjs'), 'git listed no files');
+  for (const file of files) {
+    assert.deepEqual(hiddenDirection(file), [], `the name of ${JSON.stringify(file)}`);
+    // Every tracked file, whatever its type: a picture that happens to match would show up here and need a decision.
+    let text;
+    try {
+      text = read(join(repo, file));
+    } catch (error) {
+      if (error.code === 'ENOENT') continue; // deleted, not committed yet
+      throw error;
+    }
+    assert.deepEqual(
+      hiddenDirection(text),
+      [],
+      `${file} has hidden text-direction characters; write them as \\u escapes`,
+    );
+  }
 });
