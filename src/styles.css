@@ -837,8 +837,14 @@ kbd {
   gap: var(--wom-space-2);
 }
 
-.draw-setting .command-bar-label {
+.draw-setting > .command-bar-label,
+.draw-setting > .command-bar-hint {
   flex-basis: 100%;
+}
+
+/* With too few options the team counts are empty, and the field keeps a target's width. */
+.draw-setting > .select {
+  min-width: var(--wom-target);
 }
 
 .draw-output {
@@ -848,9 +854,25 @@ kbd {
   overflow-wrap: anywhere;
 }
 
-.draw-order {
+.draw-order,
+.draw-team {
   margin: 0;
   padding-left: var(--wom-space-6);
+}
+
+.draw-teams {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wom-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draw-team-name {
+  margin: 0;
+  font-size: var(--wom-text-md);
+  font-weight: var(--wom-weight-bold);
 }
 
 .draw-text {

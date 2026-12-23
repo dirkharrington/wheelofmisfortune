@@ -57,3 +57,13 @@ export function drawMany(weights: readonly number[], count: number, fill: FillRa
   }
   return drawn;
 }
+
+/**
+ * 0 to n - 1 dealt round the teams in a shuffled order, so sizes differ by at most one and anyone is as likely as
+ * anyone else to be on a larger team. Weights play no part. Never more teams than there are to share out.
+ */
+export function splitTeams(n: number, teams: number, fill: FillRandom): number[][] {
+  const count = Math.max(Math.min(Math.floor(teams), n), 0);
+  const order = count > 0 ? shuffled(n, fill) : [];
+  return Array.from({ length: count }, (_, team) => order.filter((_, i) => i % count === team));
+}

@@ -94,4 +94,33 @@ test.describe('draws', () => {
       await expectFits(page);
     });
   }
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`makes teams and copies them a line each, ${theme} theme`, async ({
+      page,
+      context,
+      browserName,
+    }) => {
+      if (browserName === 'chromium') await context.grantPermissions(['clipboard-write']);
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await useLabels(page);
+      const panel = page.locator('wom-draws');
+      await panel.getByRole('button', { name: 'Make 2 teams' }).click();
+      const teams = panel.locator('.draw-team');
+      await expect(teams).toHaveCount(2);
+      const members = await Promise.all(
+        [teams.nth(0), teams.nth(1)].map((team) => team.locator('li').allTextContents()),
+      );
+      expect(members.map((team) => team.length)).toEqual([2, 1]);
+      expect(members.flat().sort()).toEqual([...labels].sort());
+      await panel.getByRole('button', { name: 'Copy result' }).click();
+      await expect(panel.locator('.draw-copy-status')).toHaveText('Result copied.');
+      await expectNoViolations(page);
+      await expectFits(page);
+      expect(await clipboardText(page)).toBe(
+        members.map((team, i) => `Team ${String(i + 1)}: ${team.join(', ')}`).join('\n'),
+      );
+    });
+  }
 });

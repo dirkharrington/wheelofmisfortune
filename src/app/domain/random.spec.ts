@@ -6,6 +6,7 @@ import {
   drawWeighted,
   drawMany,
   shuffled,
+  splitTeams,
 } from './random';
 
 /** A FillRandom that returns the given values in turn. */
@@ -149,5 +150,54 @@ describe('shuffled', () => {
     };
     expect(shuffled(0, unused)).toEqual([]);
     expect(shuffled(1, unused)).toEqual([0]);
+  });
+});
+
+describe('splitTeams', () => {
+  /** A different draw each time, the same every run. */
+  function varied(): FillRandom {
+    let value = 1;
+    return (array) => {
+      value = (value * 48271) % 0x7fffffff;
+      array[0] = value;
+      return array;
+    };
+  }
+
+  it('leaves nobody out, with sizes one apart at most, for 2 to 24 and every team count', () => {
+    for (let n = 2; n <= 24; n += 1) {
+      for (let count = 2; count <= n; count += 1) {
+        const teams = splitTeams(n, count, varied());
+        expect(teams).toHaveLength(count);
+        const sizes = teams.map((team) => team.length);
+        expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
+        expect(Math.min(...sizes)).toBeGreaterThanOrEqual(1);
+        expect(teams.flat().sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, i) => i));
+      }
+    }
+  });
+
+  it('puts each of three on the larger of two teams as often as the others', () => {
+    const larger = [0, 0, 0];
+    for (let second = 0; second < 2; second += 1) {
+      for (let third = 0; third < 3; third += 1) {
+        const values = [second, third];
+        const [first = []] = splitTeams(3, 2, (array) => {
+          array[0] = values.shift() ?? Number.NaN;
+          return array;
+        });
+        expect(first).toHaveLength(2);
+        for (const i of first) larger[i] = (larger[i] ?? 0) + 1;
+      }
+    }
+    expect(larger).toEqual([4, 4, 4]);
+  });
+
+  it('makes no more teams than there are options, and none from nothing', () => {
+    expect(splitTeams(2, 5, sequence(0))).toHaveLength(2);
+    expect(splitTeams(0, 2, sequence())).toEqual([]);
+    expect(splitTeams(3, 0, sequence())).toEqual([]);
+    expect(splitTeams(3, -1, sequence())).toEqual([]);
+    expect(splitTeams(4, 2.5, varied())).toHaveLength(2);
   });
 });

@@ -22,7 +22,18 @@ describe('Draws', () => {
     const find = (selector: string) =>
       required(host.querySelector<HTMLElement>(selector), selector);
     const button = find('.draw-button') as HTMLButtonElement;
-    const select = find('select') as HTMLSelectElement;
+    const select = find('#wom-draw-count') as HTMLSelectElement;
+    const teamSelect = find('#wom-team-count') as HTMLSelectElement;
+    const teamButton = find('.team-button') as HTMLButtonElement;
+    const chooseTeams = async (value: string) => {
+      teamSelect.value = value;
+      teamSelect.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+    };
+    const teams = () =>
+      [...host.querySelectorAll('.draw-team')].map((team) =>
+        [...team.querySelectorAll('li')].map(textOf),
+      );
 
     const stable = () => fixture.whenStable();
     async function click(target: HTMLElement, detail = 1) {
@@ -35,16 +46,20 @@ describe('Draws', () => {
       await stable();
     }
     const drawn = () => [...host.querySelectorAll('.draw-order li')].map(textOf);
-    const state = () => host.querySelector('.draw-state')?.textContent.trim() ?? '';
+    const state = (selector = '.draw-state') =>
+      host.querySelector(selector)?.textContent.trim() ?? '';
     const offered = () => [...select.options].map(textOf);
 
     return {
-      fixture,
       host,
       find,
       store,
       button,
       select,
+      teamButton,
+      teamSelect,
+      chooseTeams,
+      teams,
       click,
       choose,
       drawn,
@@ -64,7 +79,7 @@ describe('Draws', () => {
     expect(offered()).toEqual(['All, in order', '1', '2', '3']);
     expect(select.value).toBe('all');
     expect(textOf(button)).toBe('Put all 4 in order');
-    expect(textOf(required(host.querySelector('.command-bar-hint')))).toContain('Weights count');
+    expect(textOf(required(host.querySelector('#wom-draw-weights')))).toContain('Weights count');
     expect(textOf(required(host.querySelector('.command-bar-hint')))).toContain(
       'Paused options are left out',
     );
@@ -158,11 +173,13 @@ describe('Draws', () => {
     expect(offered()).toEqual(['All, in order', '1']);
     expect(select.value).toBe('all');
     expect(textOf(button)).toBe('Put all 2 in order');
-    expect(state()).toBe('There are only 2 options to draw from now, so all of them will be.');
+    expect(state('.draw-short')).toBe(
+      'There are only 2 options to draw from now, so all of them will be.',
+    );
     store.add('a, b');
     await stable();
     expect(select.value).toBe('3');
-    expect(state()).toBe('');
+    expect(state('.draw-short')).toBe('');
     await choose('all');
     expect(textOf(button)).toBe('Put all 4 in order');
   });
@@ -205,5 +222,95 @@ describe('Draws', () => {
     expect(field.readOnly).toBe(true);
     expect(document.activeElement).toBe(field);
     expect(field.selectionEnd).toBe(field.value.length);
+  });
+
+  describe('teams', () => {
+    it('offers 2 teams up to one each, and says weights are ignored', async () => {
+      const { teamSelect, teamButton, host } = await setup();
+      expect([...teamSelect.options].map(textOf)).toEqual(['2', '3', '4']);
+      expect(teamSelect.value).toBe('2');
+      expect(textOf(teamButton)).toBe('Make 2 teams');
+      expect(textOf(required(host.querySelector('#wom-team-weights')))).toBe(
+        'Teams ignore weights. Their sizes differ by one at most.',
+      );
+    });
+
+    it('shares out everyone not paused, whatever the weights, and stores nothing', async () => {
+      const { store, click, teamButton, teams, host, stable } = await setup('a x10, b, c, d, e, f');
+      store.setPaused('f', true);
+      await stable();
+      const before = platform.storage?.getItem(STORAGE_KEY);
+      await click(teamButton);
+      // Every draw is 0, so each goes in front of those before it: e d c b a, dealt in turn.
+      expect(teams()).toEqual([
+        ['e', 'c', 'a'],
+        ['d', 'b'],
+      ]);
+      expect([...host.querySelectorAll('.draw-team-name')].map(textOf)).toEqual([
+        'Team 1',
+        'Team 2',
+      ]);
+      expect(host.querySelector('.draw-order')).toBeNull();
+      expect(textOf(required(host.querySelector('.draw-status')))).toBe(
+        'Draw 1: 2 teams from 5 options. Team 1: "e", "c", "a". Team 2: "d", "b".',
+      );
+      expect(document.activeElement).toBe(teamButton);
+      expect(platform.storage?.getItem(STORAGE_KEY)).toBe(before);
+    });
+
+    it('copies one team a line, and by hand when refused', async () => {
+      const { click, teamButton, find } = await setup();
+      await click(teamButton);
+      await click(find('.draw-copy'));
+      expect(platform.copied).toEqual(['Team 1: d, b\nTeam 2: c, a']);
+      platform.copyFails = true;
+      await click(find('.draw-copy'));
+      expect((find('textarea') as HTMLTextAreaElement).value).toBe('Team 1: d, b\nTeam 2: c, a');
+    });
+
+    it('replaces an order with teams, and teams with an order', async () => {
+      const { click, button, teamButton, drawn, teams } = await setup();
+      await click(button);
+      expect(drawn()).toHaveLength(4);
+      await click(teamButton);
+      expect(drawn()).toEqual([]);
+      expect(teams()).toHaveLength(2);
+      await click(button);
+      expect(teams()).toEqual([]);
+    });
+
+    it('makes one each when more teams were chosen than are left, and goes back after', async () => {
+      const { store, chooseTeams, teamSelect, teamButton, state, stable } = await setup();
+      await chooseTeams('4');
+      store.remove('a');
+      await stable();
+      expect(teamSelect.value).toBe('3');
+      expect(textOf(teamButton)).toBe('Make 3 teams');
+      expect(state('.team-short')).toBe('There are only 3 options now, so there will be 3 teams.');
+      store.add('a');
+      await stable();
+      expect(teamSelect.value).toBe('4');
+      expect(state('.team-short')).toBe('');
+    });
+
+    it('makes none from one option, or while the wheel turns', async () => {
+      const { store, teamButton, teamSelect, stable } = await setup();
+      store.spin();
+      await stable();
+      expect(teamButton.disabled).toBe(true);
+      platform.flushTimers();
+      store.clear();
+      store.add('a');
+      await stable();
+      expect(teamButton.disabled).toBe(true);
+      expect(teamSelect.disabled).toBe(true);
+      expect(textOf(teamButton)).toBe('Make teams');
+    });
+
+    it('ignores the second click of a double-click', async () => {
+      const { click, teamButton, host } = await setup();
+      await click(teamButton, 2);
+      expect(host.querySelector('.draw-output')).toBeNull();
+    });
   });
 });
