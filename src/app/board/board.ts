@@ -190,8 +190,9 @@ export class Board {
     if (this.linkOffer().open()) this.linkOffer().focus();
     else if (before === this.spinExtra().nativeElement && !this.store.spinning()) this.focusStage();
     else if (before.isConnected && !before.matches(':disabled') && !before.closest('[hidden]')) {
-      // The page itself can't be given focus; closing the dialog has put it there already.
-      before.focus();
+      // The page itself can't be given focus, only what has it can lose it.
+      if (before === before.ownerDocument.body) this.help().dropFocus();
+      else before.focus();
     } else {
       (this.presenter.on() ? this.presentButton() : this.helpButton()).nativeElement.focus();
     }

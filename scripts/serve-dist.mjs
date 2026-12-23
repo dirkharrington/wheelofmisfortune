@@ -20,7 +20,12 @@ const TYPES = {
 };
 
 function resolveFile(pathname) {
-  const relative = decodeURIComponent(pathname.slice(BASE.length)) || 'index.html';
+  let relative;
+  try {
+    relative = decodeURIComponent(pathname.slice(BASE.length)) || 'index.html';
+  } catch {
+    return null; // Not a path at all, such as a lone "%".
+  }
   const full = normalize(join(root, relative));
   // Path traversal guard: the resolved file must stay inside dist/.
   if (!full.startsWith(root.endsWith(sep) ? root : root + sep)) return null;

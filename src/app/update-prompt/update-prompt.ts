@@ -28,8 +28,11 @@ import { WheelStore } from '../wheel/wheel.store';
   host: { class: 'update-slot' },
 })
 export class UpdatePrompt {
-  /** A reload would end the presenter view and its full screen, so the prompt waits until that is over. */
-  readonly presenting = input(false);
+  /**
+   * The prompt waits while something else has the page: the presenter view, whose full screen a reload would end; a link's
+   * question, which on a phone it would cover (ADR 0007); the shortcuts help, behind which its pause would run out unseen.
+   */
+  readonly held = input(false);
   /** Later was chosen and focus would fall to the page: the parent says where it goes. */
   readonly dismissed = output();
 
@@ -39,7 +42,7 @@ export class UpdatePrompt {
   private readonly ready = signal(false);
 
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
-  protected readonly shown = computed(() => this.ready() && !this.presenting());
+  protected readonly shown = computed(() => this.ready() && !this.held());
   protected readonly spinning = this.store.spinning;
   protected readonly paused = signal(true);
   protected readonly failed = signal(false);
@@ -48,7 +51,7 @@ export class UpdatePrompt {
   /** What a reload would cost, which depends on whether this browser is keeping anything. */
   protected readonly warning = computed(() =>
     this.store.saving() === 'ok'
-      ? 'Reloading loses Undo, anything typed or open, and any draw or teams on screen. Your options, saved wheels and settings stay.'
+      ? 'Reloading loses Undo, anything typed or open, and any draw or teams on screen. What this browser has saved stays.'
       : "Your changes aren't being saved, so reloading loses them, along with Undo and anything typed or open.",
   );
 

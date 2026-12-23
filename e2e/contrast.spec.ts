@@ -101,7 +101,11 @@ test.describe('forced colours', () => {
     // The rows after it take the numbers of the slices that are left.
     expect((await ties(page)).rows[1]).toBe('1. Take out the trash');
 
+    // By keyboard: after a click, Firefox shows no ring for focus that a script gives.
     await page.getByLabel('Spin length').focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(page.getByLabel('Spin length')).toBeFocused();
     expect(await style(page, '.spin-length select', 'outline-style')).toEqual(['solid']);
 
     // Off until sound is on.

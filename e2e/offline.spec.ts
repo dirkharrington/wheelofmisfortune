@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, openApp, test } from './fixtures';
+import { expect, linkFragment, openApp, test } from './fixtures';
 
 test.describe('offline', () => {
   test('works offline once loaded', async ({ page, context, isMobile }) => {
@@ -88,6 +88,13 @@ test.describe('a new version', () => {
         const { violations } = await new AxeBuilder({ page }).include('.update-card').analyze();
         expect(violations.map((violation) => violation.id)).toEqual([]);
       }
+      // On a phone it would lie over the buttons that answer a link's question, so it waits.
+      await page.setViewportSize({ width: 360, height: 640 });
+      await page.goto(`${address}${linkFragment([{ label: 'ramen' }, { label: 'sushi' }])}`);
+      const keep = page.getByRole('button', { name: 'Keep mine' });
+      await expect(prompt).toBeHidden();
+      await keep.click();
+      await expect(prompt).toBeVisible();
       await prompt.getByRole('button', { name: 'Later' }).click();
       await expect(prompt).toBeHidden();
       await page.reload();

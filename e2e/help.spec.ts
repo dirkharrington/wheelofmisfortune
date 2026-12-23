@@ -46,11 +46,15 @@ test.describe('shortcuts help', () => {
     isMobile,
   }) => {
     await openApp(page);
+    const full = page.evaluate(() =>
+      new Promise((resolve) => {
+        document.addEventListener('fullscreenchange', resolve, { once: true });
+      }).then(() => null),
+    );
     await page.getByRole('button', { name: 'Presenter view' }).click();
-    // An Esc while the browser is still on its way to full screen would be about that. iPhones have none (ADR 0009).
-    if (browserName !== 'webkit' || !isMobile) {
-      await page.waitForFunction(() => document.fullscreenElement !== null);
-    }
+    // WebKit reports entering and leaving as one when they follow at a test's speed. iPhones have none (ADR 0009).
+    if (browserName !== 'webkit' || !isMobile) await full;
+    else full.catch(() => null);
     const spin = page.getByRole('button', { name: 'Spin', exact: true });
     await expect(spin).toBeFocused();
     await page.keyboard.press('?');

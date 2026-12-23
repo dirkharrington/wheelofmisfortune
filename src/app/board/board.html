@@ -1,4 +1,7 @@
-<wom-update-prompt [presenting]="presenter.on()" (dismissed)="onUpdatePutOff()" />
+<wom-update-prompt
+  [held]="presenter.on() || linkOffer.open() || help.isOpen()"
+  (dismissed)="onUpdatePutOff()"
+/>
 
 <header class="topbar" [hidden]="presenter.on()">
   <div class="brand">

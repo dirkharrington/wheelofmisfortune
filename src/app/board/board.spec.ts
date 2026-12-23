@@ -249,6 +249,32 @@ describe('Board', () => {
   });
 
   describe('update prompt', () => {
+    it("never covers a link's question, and starts its pause again after it", async () => {
+      const { card, reload, later, click, finish, find, fixture } = await updated();
+      await finish();
+      expect(reload().disabled).toBe(false);
+      const link = writeLink(opts('x', 'y'));
+      platform.changeFragment(link.ok ? link.fragment : '');
+      await fixture.whenStable();
+      expect(card()).toBeNull();
+      expect(document.activeElement).toBe(find('#wom-offer-title'));
+      // The question's own pause, which runs from when it was asked.
+      await finish();
+      await click(find('.link-offer .button-ghost, .link-offer .button-secondary'));
+      expect(card()).not.toBeNull();
+      expect(later().disabled).toBe(true);
+    });
+
+    it('waits while the shortcuts help is open', async () => {
+      const { card, reload, finish, click, find } = await updated();
+      await finish();
+      await click(find('.help-button'));
+      expect(card()).toBeNull();
+      await click(find('.help-close'));
+      expect(card()).not.toBeNull();
+      expect(reload().disabled).toBe(true);
+    });
+
     async function updated() {
       const app = await setup();
       platform.updateReady();
