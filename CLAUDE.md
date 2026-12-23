@@ -26,7 +26,8 @@ and the user accepts it in `docs/security/accepted-risks.md`.
 - Components have no `styles` or `styleUrl`: every style lives in `src/styles.css`, so the strict CSP needs no
   `'unsafe-inline'` (ADR 0002). `tests/policy.test.mjs` enforces it.
 - Every browser API reaches the app through the `PLATFORM` token (`src/app/platform/platform.ts`), so unit tests run
-  without a real browser. Only `createBrowserPlatform` reads real globals.
+  without a real browser. Only `platform.ts` reads real globals; ESLint's `no-restricted-globals` enforces it (specs and
+  `testing/` excepted).
 - No module throws for expected conditions (bad input, blocked storage). It returns a result or keeps the old state.
 - Keyboard first: every action works without a mouse, and axe runs on every e2e page state.
 

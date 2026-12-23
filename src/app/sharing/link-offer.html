@@ -1,0 +1,42 @@
+<p class="link-refusal" [class.is-empty]="refusal() === ''" role="status" aria-live="polite">
+  {{ refusal() }}
+</p>
+@if (rows(); as shown) {
+<section class="panel link-offer" aria-labelledby="wom-offer-title">
+  <h2 #heading id="wom-offer-title" class="panel-title" tabindex="-1">
+    Someone shared a wheel with you
+  </h2>
+  <p>
+    Use it in place of your current options? You can undo that, and your saved wheels stay as they
+    are.
+  </p>
+  <ul class="import-options">
+    @for (row of shown; track row.label) {
+    <li>
+      {{ row.label }}
+      <span class="import-note">(weight {{ row.weight }}, {{ row.chance }} chance)</span>
+    </li>
+    }
+  </ul>
+  <div class="option-edit-actions">
+    <button
+      type="button"
+      class="button button-secondary"
+      [disabled]="paused() || spinning()"
+      (click)="use($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Use this wheel
+    </button>
+    <button
+      type="button"
+      class="button button-ghost"
+      [disabled]="paused()"
+      (click)="keep($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Keep mine
+    </button>
+  </div>
+</section>
+}

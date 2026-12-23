@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { PLATFORM, createBrowserPlatform } from './platform';
+import { PLATFORM, browserServiceWorkerScript, createBrowserPlatform } from './platform';
 
 interface FakeWindowOptions {
   matches?: boolean;
@@ -93,5 +93,155 @@ describe('PLATFORM', () => {
     const platform = TestBed.inject(PLATFORM);
     expect(platform.storage).toBe(window.localStorage);
     expect(platform.fillRandom(new Uint32Array(4))).toHaveLength(4);
+  });
+});
+
+describe('isFramed', () => {
+  it('is false in a window of its own, and true when the top window is another one', () => {
+    const own = {} as { self: unknown; top: unknown };
+    own.self = own;
+    own.top = own;
+    expect(createBrowserPlatform(own as unknown as Window).isFramed()).toBe(false);
+
+    own.top = {};
+    expect(createBrowserPlatform(own as unknown as Window).isFramed()).toBe(true);
+  });
+});
+
+describe('browserServiceWorkerScript', () => {
+  it('names the service worker for the real window', () => {
+    expect(browserServiceWorkerScript()).toBe('ngsw-worker.js');
+  });
+});
+
+describe('saveTextFile', () => {
+  function downloadWindow() {
+    const link = { href: '', download: '', click: vi.fn() };
+    const timers: { callback: () => void; delayMs: number }[] = [];
+    const blobs: { parts: string[]; type: string }[] = [];
+    const url = { createObjectURL: vi.fn(() => 'blob:wheels'), revokeObjectURL: vi.fn() };
+    const win = {
+      Blob: function Blob(parts: string[], { type }: { type: string }) {
+        blobs.push({ parts, type });
+      },
+      URL: url,
+      document: { createElement: vi.fn(() => link) },
+      setTimeout: (callback: () => void, delayMs: number) => timers.push({ callback, delayMs }),
+    };
+    return { platform: createBrowserPlatform(win as unknown as Window), link, timers, blobs, url };
+  }
+
+  it('offers the text as a download, and releases its URL afterwards', () => {
+    const { platform, link, timers, blobs, url } = downloadWindow();
+    expect(platform.saveTextFile('wheels.json', '{}')).toBe(true);
+    expect(blobs).toEqual([{ parts: ['{}'], type: 'application/json' }]);
+    expect(link).toMatchObject({ href: 'blob:wheels', download: 'wheels.json' });
+    expect(link.click).toHaveBeenCalledOnce();
+    expect(url.revokeObjectURL).not.toHaveBeenCalled();
+    timers[0]?.callback();
+    expect(url.revokeObjectURL).toHaveBeenCalledWith('blob:wheels');
+    expect(timers[0]?.delayMs).toBeGreaterThan(0);
+  });
+
+  it('answers false when the browser refuses, and still releases the URL', () => {
+    const { platform, link, timers, url } = downloadWindow();
+    link.click.mockImplementation(() => {
+      throw new Error('refused');
+    });
+    expect(platform.saveTextFile('wheels.json', '{}')).toBe(false);
+    timers[0]?.callback();
+    expect(url.revokeObjectURL).toHaveBeenCalledWith('blob:wheels');
+  });
+});
+
+describe('readTextFile', () => {
+  const platform = createBrowserPlatform(window);
+  function blob(bytes: number[], size = bytes.length) {
+    const arrayBuffer = vi.fn(() => Promise.resolve(new Uint8Array(bytes).buffer));
+    return { file: { size, arrayBuffer } as unknown as Blob, arrayBuffer };
+  }
+
+  it('reads UTF-8, without a byte order mark', async () => {
+    const { file } = blob([0xef, 0xbb, 0xbf, 0x63, 0xc3, 0xa9]);
+    expect(await platform.readTextFile(file, 10)).toEqual({ ok: true, text: 'c\u00e9' });
+  });
+
+  it('never reads a file over the limit', async () => {
+    const { file, arrayBuffer } = blob([], 131_073);
+    expect(await platform.readTextFile(file, 131_072)).toEqual({ ok: false, error: 'too-large' });
+    expect(arrayBuffer).not.toHaveBeenCalled();
+    expect(await platform.readTextFile(blob([0x61], 5).file, 5)).toMatchObject({ ok: true });
+  });
+
+  it('refuses bytes that are not UTF-8, and a file that cannot be read', async () => {
+    const unreadable = { ok: false, error: 'unreadable' };
+    expect(await platform.readTextFile(blob([0x61, 0xff]).file, 10)).toEqual(unreadable);
+    const gone = { size: 1, arrayBuffer: () => Promise.reject(new Error('gone')) };
+    expect(await platform.readTextFile(gone as unknown as Blob, 10)).toEqual(unreadable);
+  });
+});
+
+describe('links and the clipboard', () => {
+  function linkWindow() {
+    const writeText = vi.fn(() => Promise.resolve());
+    const replaceState = vi.fn();
+    const addEventListener = vi.fn();
+    const removeEventListener = vi.fn();
+    const location = {
+      origin: 'https://example.test',
+      pathname: '/wheel/',
+      search: '?a=1',
+      hash: '#wheel=abc',
+    };
+    const win = {
+      crypto: {},
+      localStorage: null,
+      location,
+      navigator: { clipboard: { writeText } },
+      history: { state: { kept: true }, replaceState },
+      addEventListener,
+      removeEventListener,
+    } as unknown as Window;
+    const platform = createBrowserPlatform(win);
+    return { platform, win, writeText, replaceState, addEventListener, removeEventListener };
+  }
+
+  it('writes the clipboard, and says when the browser refuses', async () => {
+    const { platform, writeText } = linkWindow();
+    await expect(platform.copyText('x')).resolves.toBe(true);
+    expect(writeText).toHaveBeenCalledWith('x');
+    writeText.mockRejectedValueOnce(new DOMException('no', 'NotAllowedError'));
+    await expect(platform.copyText('x')).resolves.toBe(false);
+  });
+
+  it('has no clipboard outside a secure context', async () => {
+    const { platform, win } = linkWindow();
+    Object.defineProperty(win, 'navigator', { value: {} });
+    await expect(platform.copyText('x')).resolves.toBe(false);
+  });
+
+  it('gives the address without query or `#` part, and reads the `#` part', () => {
+    const { platform } = linkWindow();
+    expect(platform.pageAddress()).toBe('https://example.test/wheel/');
+    expect(platform.readFragment()).toBe('#wheel=abc');
+  });
+
+  it('clears the `#` part without a new history entry, and says when it can not', () => {
+    const { platform, replaceState } = linkWindow();
+    expect(platform.clearFragment()).toBe(true);
+    expect(replaceState).toHaveBeenCalledWith({ kept: true }, '', '/wheel/?a=1');
+    replaceState.mockImplementationOnce(() => {
+      throw new DOMException('too often', 'SecurityError');
+    });
+    expect(platform.clearFragment()).toBe(false);
+  });
+
+  it('subscribes to changes of the `#` part', () => {
+    const { platform, addEventListener, removeEventListener } = linkWindow();
+    const listener = vi.fn();
+    const unsubscribe = platform.onFragmentChange(listener);
+    expect(addEventListener).toHaveBeenCalledWith('hashchange', listener);
+    unsubscribe();
+    expect(removeEventListener).toHaveBeenCalledWith('hashchange', listener);
   });
 });

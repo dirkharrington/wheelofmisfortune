@@ -1,6 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { clearAll, expect, openApp, result, saveWheel, test } from './fixtures';
+import {
+  copyText,
+  clearAll,
+  expect,
+  linkFragment,
+  openApp,
+  result,
+  saveWheel,
+  test,
+} from './fixtures';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -19,6 +28,98 @@ async function expectNoViolations(page: Page): Promise<void> {
 
 test.describe('accessibility (axe)', () => {
   for (const theme of ['light', 'dark'] as const) {
+    test(`a saved wheel open for renaming, then refused, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await saveWheel(page, 'Chores');
+      await saveWheel(page, 'Dinner');
+      await page.getByRole('button', { name: 'Edit saved wheel Dinner' }).click();
+      const name = page.getByLabel('New name for Dinner');
+      await expect(name).toBeFocused();
+      await expectNoViolations(page);
+      await name.fill('chores');
+      await name.press('Enter');
+      await expect(name).toHaveAttribute('aria-invalid', 'true');
+      await expectNoViolations(page);
+    });
+
+    for (const [method, message] of [
+      ['getItem', "Your saved options can't be read, so changes here aren't kept."],
+      ['setItem', "Changes can't be saved: this browser's storage is blocked or full."],
+    ] as const) {
+      test(`storage that throws on ${method}, ${theme} theme`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.addInitScript((name) => {
+          Object.defineProperty(Storage.prototype, name, {
+            value() {
+              throw new DOMException('blocked', 'SecurityError');
+            },
+          });
+        }, method);
+        await openApp(page);
+        await page.getByRole('button', { name: 'Remove Walk the dog' }).click();
+        await expect(page.locator('.save-warning')).toContainText(message);
+        await expectNoViolations(page);
+      });
+    }
+
+    test(`a file to import, previewed and then refused, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      const choose = (text: string) =>
+        page.locator('input[type="file"]').setInputFiles({
+          name: 'wheels.json',
+          mimeType: 'application/json',
+          buffer: Buffer.from(text),
+        });
+      await choose(
+        '{"format":"wheelofmisfortune","version":1,"wheels":[{"name":"Dinner","options":' +
+          '[{"label":"pizza","weight":3},{"label":"sushi","paused":true}]}]}',
+      );
+      await expect(page.getByRole('heading', { name: 'Import these wheels?' })).toBeFocused();
+      await expectNoViolations(page);
+      await choose('{}');
+      await expect(page.locator('.file-status')).toContainText("Couldn't import that file.");
+      await expectNoViolations(page);
+    });
+
+    test(`a wheel from a link on offer, then a link refused, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await page.goto(`./${linkFragment([{ label: 'ramen', weight: 3 }, { label: 'sushi' }])}`);
+      await expect(
+        page.getByRole('heading', { name: 'Someone shared a wheel with you' }),
+      ).toBeFocused();
+      await expectNoViolations(page);
+      await page.goto('./#wheel=cut');
+      await expect(page.locator('.link-refusal')).toContainText("That link couldn't be opened.");
+      await expectNoViolations(page);
+    });
+
+    test(`a starter wheel loaded with Undo showing, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await page.getByRole('button', { name: 'Dinner starter wheel' }).click();
+      await expect(page.getByText('Loaded the "Dinner" starter wheel.')).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test(`a pasted list, then a paste that is too long, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      const bar = page.getByLabel('Add options');
+      const paste = async (text: string) => {
+        await copyText(page, text);
+        await bar.press('ControlOrMeta+v');
+      };
+      await paste('ramen\nfalafel');
+      await expect(bar).toHaveValue('ramen, falafel');
+      await expectNoViolations(page);
+      await paste('x'.repeat(2401));
+      await expect(page.getByText('Nothing was pasted.')).toBeVisible();
+      await expectNoViolations(page);
+    });
+
     test(`default page, ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       await openApp(page);

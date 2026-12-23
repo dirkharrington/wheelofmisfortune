@@ -20,6 +20,8 @@ import {
   parseEdit,
   sameOptions,
 } from '../domain/options';
+import type { SavedWheel } from '../domain/saved-wheel';
+import { STARTER_WHEELS } from '../domain/starters';
 import { buildSlices } from '../domain/wheel-geometry';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from '../repeat-click';
@@ -35,7 +37,7 @@ interface Row {
   colorIndex: number | null;
 }
 
-/** The options on the wheel: change one in place, remove one or all, and undo a removal. */
+/** The options on the wheel: change one in place, remove one or all, load a starter wheel, and undo. */
 @Component({
   selector: 'wom-option-list',
   templateUrl: './option-list.html',
@@ -45,6 +47,8 @@ interface Row {
 export class OptionList {
   /** Nothing here can take focus, so the option bar, which belongs to the parent, should. */
   readonly needsFocus = output();
+  /** A starter wheel was loaded; the Spin button, which takes focus next, belongs to the parent. */
+  readonly loaded = output();
 
   protected readonly store = inject(WheelStore);
   private readonly injector = inject(Injector);
@@ -59,15 +63,19 @@ export class OptionList {
   private readonly clearButton = viewChild<ElementRef<HTMLButtonElement>>('clearButton');
   private readonly editButtons = viewChildren<ElementRef<HTMLButtonElement>>('editButton');
   private readonly removeButtons = viewChildren<ElementRef<HTMLButtonElement>>('removeButton');
+  private readonly starterButtons = viewChildren<ElementRef<HTMLButtonElement>>('starterButton');
+  /** The list the last starter wheel left, while its Undo can still be the current one. */
+  private starterLoad: { name: string; list: readonly WheelOption[] } | null = null;
 
   protected readonly maxLength = MAX_INPUT_CODE_UNITS;
+  protected readonly starters = STARTER_WHEELS;
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
   protected readonly ignoreRepeatClick = ignoreRepeatClick;
   /** The label of the option being edited; '', which no option has, when none is. */
   protected readonly editing = signal('');
   protected readonly draft = signal('');
-  /** Why the last save was refused; cleared as soon as the user types. */
-  private readonly refusal = signal<string | null>(null);
+  /** Why the last save was refused; cleared as soon as the user types, or the list it was said about changes. */
+  private readonly refusal = signal<{ text: string; of: readonly WheelOption[] } | null>(null);
   /** What was last done, shown while the list it describes is still the current one. */
   private readonly outcome = signal<{ text: string; of: readonly WheelOption[] } | null>(null);
 
@@ -101,7 +109,7 @@ export class OptionList {
   /** What Enter would do with the text in the edit field, or why the last try was refused. */
   protected readonly editStatus = computed(() => {
     const refusal = this.refusal();
-    if (refusal !== null) return { text: refusal, error: true };
+    if (refusal?.of === this.store.options()) return { text: refusal.text, error: true };
     const current = this.option(this.editing());
     const result = parseEdit(this.draft(), current, this.store.options());
     if (!result.ok) return { text: ADD_ERROR_MESSAGES[result.error], error: true };
@@ -110,6 +118,11 @@ export class OptionList {
       : `Press Enter to save ${describeOption(result.option)}.`;
     return { text, error: false };
   });
+
+  /** Says what another part of the page did to this list, while the list is as that left it. */
+  announce(text: string): void {
+    this.outcome.set({ text, of: this.store.options() });
+  }
 
   protected edit(label: string, event: MouseEvent): void {
     if (isRepeatClick(event)) return;
@@ -136,7 +149,7 @@ export class OptionList {
     const before = this.store.options();
     const result = this.store.edit(label, this.draft());
     if (!result.ok) {
-      this.refusal.set(ADD_ERROR_MESSAGES[result.error]);
+      this.refusal.set({ text: ADD_ERROR_MESSAGES[result.error], of: this.store.options() });
       return;
     }
     const options = this.store.options();
@@ -208,7 +221,33 @@ export class OptionList {
     this.offerUndo('Cleared all options.');
   }
 
-  /** Focus then goes back to what was removed: the row's button, or "Clear all". */
+  /**
+   * One click, with Undo. Trying one starter after another keeps the way back to the list from before the first.
+   */
+  protected loadStarter(starter: SavedWheel, event: MouseEvent): void {
+    if (isRepeatClick(event)) {
+      // The press took focus back from Spin. Only after a load: another button's second click can land here.
+      if (this.starterLoad?.list === this.store.options()) this.loaded.emit();
+      return;
+    }
+    // Safari doesn't focus a clicked button, and focus left on the page body would let Space spin.
+    (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+    if (sameOptions(this.store.options(), starter.options)) {
+      const text = `The "${starter.name}" starter wheel is already loaded.`;
+      this.outcome.set({ text, of: this.store.options() });
+    } else {
+      if (this.starterLoad?.list === this.store.options()) this.store.undoOptions();
+      if (!this.store.replaceOptions(starter.options, true)) return;
+      this.starterLoad = { name: starter.name, list: this.store.options() };
+      this.outcome.set({
+        text: `Loaded the "${starter.name}" starter wheel. You can undo this.`,
+        of: this.store.options(),
+      });
+    }
+    this.loaded.emit();
+  }
+
+  /** Focus then goes back to what was removed: the row's button, or "Clear all"; after a starter, its button. */
   protected undo(event: MouseEvent): void {
     if (isRepeatClick(event)) return;
     const before = this.store.options();
@@ -219,7 +258,9 @@ export class OptionList {
     // Nothing went and nothing came back: only the order changed.
     const reordered = before.length === options.length && restored === undefined;
     this.outcome.set({ text: 'Your earlier options are back.', of: options });
+    const starter = this.starterLoad?.list === before ? this.starterLoad.name : null;
     this.focusAfterRender(() => {
+      if (starter !== null) return this.starterButton(starter);
       if (reordered) return this.shuffledLast ? this.shuffleButton() : this.sortButton();
       return this.button(this.removeButtons(), 'Remove', restored?.label) ?? this.clearButton();
     });
@@ -277,6 +318,10 @@ export class OptionList {
     return buttons.find(
       (button) => button.nativeElement.getAttribute('aria-label') === `${verb} ${String(label)}`,
     );
+  }
+
+  private starterButton(name: string): ElementRef<HTMLButtonElement> | undefined {
+    return this.starterButtons()[this.starters.findIndex((starter) => starter.name === name)];
   }
 
   private offerUndo(done: string): void {

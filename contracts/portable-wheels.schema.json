@@ -25,7 +25,7 @@
             "minLength": 1,
             "maxLength": 80,
             "x-data-class": "public",
-            "description": "Required in a file. Links are written without it, and a reader ignores it there. The same rules as in saved-wheels-v2.schema.json."
+            "description": "Required in a file. Links are written without it, and a reader ignores it there. The same rules as in saved-wheels-v2.schema.json, and no hidden characters (ADR 0007)."
           },
           "options": {
             "type": "array",

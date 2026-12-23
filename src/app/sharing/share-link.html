@@ -1,0 +1,26 @@
+<div class="share-link">
+  <button
+    type="button"
+    class="button button-ghost"
+    aria-describedby="wom-share-note"
+    (click)="copy($event)"
+    (keydown)="ignoreKeyRepeat($event)"
+  >
+    Copy link to this wheel
+  </button>
+  <p id="wom-share-note" class="command-bar-hint">Anyone with the link can read the options.</p>
+  <p
+    class="command-bar-status share-status"
+    [class.is-error]="shown()?.error"
+    role="status"
+    aria-live="polite"
+  >
+    {{ shown()?.text }}
+  </p>
+  @if (shown()?.address; as address) {
+  <label class="command-bar-field">
+    <span class="command-bar-label">Link to this wheel</span>
+    <input #field class="command-bar-input share-address" type="text" readonly [value]="address" />
+  </label>
+  }
+</div>

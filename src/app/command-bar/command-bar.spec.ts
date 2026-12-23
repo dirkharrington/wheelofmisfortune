@@ -34,7 +34,18 @@ describe('CommandBar', () => {
       return event;
     }
 
-    return { fixture, store, input, status, type, submit };
+    /** A paste, with the caret or selection where asked. jsdom has no ClipboardEvent, and pastes nothing itself. */
+    async function paste(text: string | null, start = input.value.length, end = start) {
+      input.setSelectionRange(start, end);
+      const event = new Event('paste', { cancelable: true });
+      const clipboardData = text === null ? null : { getData: () => text };
+      Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+      input.dispatchEvent(event);
+      await fixture.whenStable();
+      return event;
+    }
+
+    return { fixture, store, input, status, type, submit, paste };
   }
 
   beforeEach(() => {
@@ -46,7 +57,7 @@ describe('CommandBar', () => {
     expect(input.value).toBe('');
     expect(textOf(status)).toBe('');
     expect(input.getAttribute('aria-invalid')).toBe('false');
-    expect(input.getAttribute('maxlength')).toBe('400');
+    expect(input.hasAttribute('maxlength')).toBe(false);
   });
 
   it('previews what Enter will add', async () => {
@@ -140,4 +151,89 @@ describe('CommandBar', () => {
     fixture.componentInstance.focus();
     expect(document.activeElement).toBe(input);
   });
+
+  describe('pasting', () => {
+    it('turns lines into a comma-separated list and skips the blank ones', async () => {
+      const { input, status, paste, submit, store } = await setup();
+      const event = await paste('pizza\r\n\n  tacos  \rsushi\u2028soup\n');
+      expect(event.defaultPrevented).toBe(true);
+      expect(input.value).toBe('pizza, tacos, sushi, soup');
+      expect(input.selectionStart).toBe(input.value.length);
+      expect(textOf(status)).toBe('Press Enter to add pizza, tacos, sushi, soup.');
+      await submit();
+      expect(store.options()).toEqual(opts('pizza', 'tacos', 'sushi', 'soup'));
+    });
+
+    it.each([
+      ['pizza', 5, 5, 'pizza, a, b', 11],
+      ['pizza, ', 7, 7, 'pizza, a, b', 11],
+      ['pizza', 0, 0, 'a, b, pizza', 6],
+      [', pizza', 0, 0, 'a, b, pizza', 4],
+      ['one two three', 4, 7, 'one , a, b,  three', 12],
+      ['old', 0, 3, 'a, b', 4],
+    ])('keeps a list apart from "%s" (%i to %i)', async (before, start, end, after, caret) => {
+      const { input, type, paste } = await setup();
+      await type(before);
+      await paste('a\nb', start, end);
+      expect(input.value).toBe(after);
+      expect(input.selectionStart).toBe(caret);
+      expect(input.selectionEnd).toBe(caret);
+    });
+
+    it('puts a single copied line where the caret is, without its line break', async () => {
+      const { input, type, paste } = await setup();
+      await type('pizza ');
+      await paste('night\n');
+      expect(input.value).toBe('pizza night');
+    });
+
+    it.each(['tacos, sushi', '\n\n', ''])('leaves %j to the browser', async (text) => {
+      const { input, type, paste } = await setup();
+      await type('pizza');
+      expect((await paste(text)).defaultPrevented).toBe(false);
+      expect(input.value).toBe('pizza');
+    });
+
+    it('leaves a paste with no clipboard data to the browser', async () => {
+      const { paste } = await setup();
+      expect((await paste(null)).defaultPrevented).toBe(false);
+    });
+
+    it.each([
+      ['one line', 'x'.repeat(2401)],
+      ['a list', `${'x'.repeat(1200)}\n${'y'.repeat(1199)}`],
+    ])('refuses %s that is too long whole, rather than cut it', async (_, text) => {
+      const { input, status, type, paste } = await setup();
+      await type('pizza');
+      expect((await paste(text)).defaultPrevented).toBe(true);
+      expect(input.value).toBe('pizza');
+      expect(textOf(status)).toBe(
+        "That's too much text at once (2400 characters at most). Nothing was pasted.",
+      );
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('counts the selection that the paste replaces', async () => {
+      const { type, paste } = await setup();
+      await type('pizza');
+      expect((await paste('x'.repeat(2400), 0, 5)).defaultPrevented).toBe(false);
+      expect((await paste('x'.repeat(2400), 0, 4)).defaultPrevented).toBe(true);
+    });
+  });
+
+  it.each(['submit', 'Escape'])(
+    'empties the field when typing and %s happen within one frame',
+    async (how) => {
+      const { fixture, input } = await setup();
+      input.value = 'pizza';
+      input.dispatchEvent(new Event('input'));
+      if (how === 'submit') {
+        required(input.form).dispatchEvent(new Event('submit', { cancelable: true }));
+      } else {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      }
+      await fixture.whenStable();
+      expect(input.value).toBe('');
+    },
+  );
 });

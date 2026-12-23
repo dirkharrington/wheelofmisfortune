@@ -1,4 +1,4 @@
-import type { Platform } from '../platform/platform';
+import type { FileText, Platform } from '../platform/platform';
 
 /** An in-memory Storage that can be told to fail, for tests. */
 export class MemoryStorage implements Storage {
@@ -44,6 +44,12 @@ export class FakePlatform implements Platform {
   storage: Storage | null = new MemoryStorage();
   reducedMotion = false;
   dark = false;
+  framed = false;
+  /** What was saved as a file; saving fails while savingFails is set. */
+  readonly savedFiles: { name: string; text: string }[] = [];
+  savingFails = false;
+  /** What reading the next chosen file answers. */
+  fileText: FileText = { ok: false, error: 'unreadable' };
   nowMs = 1_700_000_000_000;
   /** Values handed out by fillRandom, in turn; 0 once they run out. */
   randomValues: number[] = [];
@@ -80,6 +86,60 @@ export class FakePlatform implements Platform {
 
   prefersDark(): boolean {
     return this.dark;
+  }
+
+  isFramed(): boolean {
+    return this.framed;
+  }
+
+  saveTextFile(name: string, text: string): boolean {
+    if (this.savingFails) return false;
+    this.savedFiles.push({ name, text });
+    return true;
+  }
+
+  /** The address's `#` part, and what was copied. Copying fails while copyFails is set. */
+  fragment = '';
+  readonly copied: string[] = [];
+  copyFails = false;
+  private readonly fragmentListeners = new Set<() => void>();
+
+  copyText(text: string): Promise<boolean> {
+    if (this.copyFails) return Promise.resolve(false);
+    this.copied.push(text);
+    return Promise.resolve(true);
+  }
+
+  pageAddress(): string {
+    return 'https://example.test/wheel/';
+  }
+
+  readFragment(): string {
+    return this.fragment;
+  }
+
+  clearFragment(): boolean {
+    this.fragment = '';
+    return true;
+  }
+
+  onFragmentChange(listener: () => void): () => void {
+    this.fragmentListeners.add(listener);
+    return () => {
+      this.fragmentListeners.delete(listener);
+    };
+  }
+
+  /** As when someone changes only the `#` part in an open tab. */
+  changeFragment(fragment: string): void {
+    this.fragment = fragment;
+    this.fragmentListeners.forEach((listener) => {
+      listener();
+    });
+  }
+
+  readTextFile(): Promise<FileText> {
+    return Promise.resolve(this.fileText);
   }
 
   onColorSchemeChange(listener: () => void): () => void {

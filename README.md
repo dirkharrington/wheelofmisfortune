@@ -24,8 +24,12 @@ offline, remembers your wheel, and needs no account.
 - **Recent results.** The last 10 winners, newest first.
 - **Light, Dark or System theme.**
 - **Offline and installable.** Once loaded, it works with no network and can be installed as an app.
-- **Private by design.** No backend, no account, no analytics. Your options and saved wheels stay in your browser's
-  local storage.
+- **Private by design.** No backend, no account, no analytics. The app sends nothing anywhere: what you type stays in
+  your browser until you share it. A saved file is a copy that anyone who gets it can read.
+- **Wheel files.** Export your saved wheels to `wheels.json`, and import them in another browser. You see what will be
+  added or replaced before anything changes.
+- **Wheel links.** Copy a link to the wheel on screen. Whoever opens it sees every option and its odds, and chooses
+  before anything changes. Anyone with the link can read the options.
 - **Keyboard first,** and usable on phones down to 360 px wide. Reduced motion skips the spin animation.
 
 ## Keyboard

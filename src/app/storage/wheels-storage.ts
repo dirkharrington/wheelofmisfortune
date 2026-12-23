@@ -43,15 +43,20 @@ export function readWheels(storage: Storage | null): SavedWheel[] | null {
   }
 }
 
-/** Never throws. Returns false when nothing could be stored. */
-export function writeWheels(storage: Storage | null, wheels: readonly SavedWheel[]): boolean {
-  if (storage === null) return false;
+/** The stored form of the list. */
+export function serializeWheels(wheels: readonly SavedWheel[]): string {
   const stored = wheels.map(({ name, options }) => ({
     name,
     options: options.map(writeOption),
   }));
+  return JSON.stringify({ wheels: stored });
+}
+
+/** Never throws. Returns false when nothing could be stored. */
+export function writeWheels(storage: Storage | null, wheels: readonly SavedWheel[]): boolean {
+  if (storage === null) return false;
   try {
-    storage.setItem(WHEELS_KEY, JSON.stringify({ wheels: stored }));
+    storage.setItem(WHEELS_KEY, serializeWheels(wheels));
     return true;
   } catch {
     return false;

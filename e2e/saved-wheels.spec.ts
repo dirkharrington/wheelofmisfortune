@@ -55,6 +55,32 @@ test.describe('saved wheels', () => {
     await expect(savedNames(page)).toHaveCount(0);
   });
 
+  test('renames and moves a wheel by keyboard, and keeps it over a reload', async ({ page }) => {
+    await openApp(page);
+    await saveWheel(page, 'Chores');
+    await saveWheel(page, 'Dinner');
+    const edit = button(page, 'Edit saved wheel Dinner');
+    await edit.focus();
+    await page.keyboard.press('Enter');
+    const name = page.getByLabel('New name for Dinner');
+    await expect(name).toBeFocused();
+    await page.keyboard.type('Supper');
+    await page.keyboard.press('Enter');
+    await expect(status(page)).toHaveText('Renamed "Dinner" to "Supper".');
+    await expect(button(page, 'Edit saved wheel Supper')).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(page.getByLabel('New name for Supper')).toBeFocused();
+    await button(page, 'Move up saved wheel Supper').click();
+    await expect(status(page)).toHaveText('Moved "Supper" to position 1 of 2.');
+    await expect(button(page, 'Move down saved wheel Supper')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(button(page, 'Edit saved wheel Supper')).toBeFocused();
+
+    await page.reload();
+    await expect(savedNames(page)).toHaveText(['Supper', 'Chores']);
+  });
+
   test('works by keyboard alone', async ({ page }) => {
     await openApp(page);
     await saveWheel(page, 'Chores');
@@ -62,6 +88,8 @@ test.describe('saved wheels', () => {
     await page.keyboard.press('Tab'); // Save
     await page.keyboard.press('Tab'); // Load Chores
     await expect(button(page, 'Load Chores')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(button(page, 'Edit saved wheel Chores')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(button(page, 'Delete saved wheel Chores')).toBeFocused();
     await page.keyboard.press('Enter');

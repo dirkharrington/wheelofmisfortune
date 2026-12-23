@@ -75,3 +75,40 @@ export async function clearAll(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Clear all' }).click();
   await expect(page.locator('wom-option-list').getByRole('button', { name: 'Undo' })).toBeFocused();
 }
+
+/** A link's `#` part as someone else could write it: nothing is checked. */
+export function linkFragment(options: object[], extra: object = {}): string {
+  const file = { format: 'wheelofmisfortune', version: 1, wheels: [{ options }], ...extra };
+  return `#wheel=${Buffer.from(JSON.stringify(file)).toString('base64url')}`;
+}
+
+/** Puts text on the real clipboard the way a person would, which needs no permission in any browser. */
+export async function copyText(page: Page, text: string): Promise<void> {
+  await page.evaluate((value) => {
+    const source = document.createElement('textarea');
+    source.id = 'copy-source';
+    source.value = value;
+    document.body.append(source);
+    source.select();
+  }, text);
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.evaluate(() => document.getElementById('copy-source')?.remove());
+}
+
+/** What is on the real clipboard, pasted the way a person would. Takes the focus. */
+export async function clipboardText(page: Page): Promise<string> {
+  await page.evaluate(() => {
+    const target = document.createElement('textarea');
+    target.id = 'paste-target';
+    document.body.append(target);
+    target.focus();
+  });
+  const target = page.locator('#paste-target');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(target).not.toHaveValue('');
+  const text = await target.inputValue();
+  await target.evaluate((element) => {
+    element.remove();
+  });
+  return text;
+}

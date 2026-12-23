@@ -1,0 +1,47 @@
+<div
+  class="import-preview"
+  role="group"
+  aria-labelledby="wom-import-title"
+  (keydown.escape)="cancel($event)"
+>
+  <h3 #heading id="wom-import-title" class="import-title" tabindex="-1">Import these wheels?</h3>
+  @for (item of items(); track item.wheel.name) {
+  <div class="import-wheel">
+    <p class="import-name">{{ item.action }} "{{ item.wheel.name }}"</p>
+    <ul class="import-options">
+      @for (option of item.wheel.options; track option.label) {
+      <li>
+        {{ option.label }} @if (option.weight > 1) {
+        <span class="import-note">(weight {{ option.weight }})</span>
+        } @if (option.paused) {
+        <span class="import-note">(paused)</span>
+        }
+      </li>
+      }
+    </ul>
+  </div>
+  }
+  <!-- One paragraph for each, as a name may hold a comma. -->
+  @for (name of unchanged(); track name) {
+  <p class="import-note">"{{ name }}" is already saved as it is.</p>
+  }
+  <div class="option-edit-actions">
+    <button
+      type="button"
+      class="button button-secondary import-confirm"
+      [disabled]="busy()"
+      (click)="confirm($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Import
+    </button>
+    <button
+      type="button"
+      class="button button-ghost import-cancel"
+      (click)="cancel($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Cancel
+    </button>
+  </div>
+</div>

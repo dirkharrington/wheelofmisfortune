@@ -1,0 +1,130 @@
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="-16 -16 32 32" aria-hidden="true">
+      <circle class="brand-mark-rim" r="15" />
+      <path class="slice" data-color="0" d="M 0 0 L 0 -13 A 13 13 0 0 1 13 0 Z" />
+      <path class="slice" data-color="2" d="M 0 0 L 13 0 A 13 13 0 0 1 0 13 Z" />
+      <path class="slice" data-color="4" d="M 0 0 L 0 13 A 13 13 0 0 1 -13 0 Z" />
+      <path class="slice" data-color="6" d="M 0 0 L -13 0 A 13 13 0 0 1 0 -13 Z" />
+      <circle class="wheel-hub" r="3" />
+    </svg>
+    <div>
+      <h1 class="brand-title">Wheel of Misfortune</h1>
+      <p class="brand-tagline">Let fate decide who does it.</p>
+    </div>
+  </div>
+  <label class="theme-picker">
+    <span class="theme-picker-label">Theme</span>
+    <select class="select" (change)="onThemeChange($event)">
+      @for (theme of themes; track theme.value) {
+      <option [value]="theme.value" [selected]="settingsStore.settings().theme === theme.value">
+        {{ theme.label }}
+      </option>
+      }
+    </select>
+  </label>
+</header>
+
+<main class="layout">
+  <wom-link-offer #linkOffer (answered)="onLinkAnswered($event)" />
+
+  <section class="stage" aria-labelledby="wom-stage-title">
+    <h2 id="wom-stage-title" class="visually-hidden">The wheel</h2>
+    <wom-wheel
+      class="stage-wheel"
+      [options]="store.active()"
+      [rotation]="store.rotation()"
+      [durationMs]="store.spinDurationMs()"
+    />
+    <button
+      #spinButton
+      type="button"
+      class="button button-primary spin-button"
+      [disabled]="!store.canSpin()"
+      (click)="spin($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      @if (store.spinning()) { Spinning… } @else { Spin }
+    </button>
+    <p class="spin-hint">Or press <kbd>Space</kbd>.</p>
+    <p class="result" role="status" aria-live="polite">
+      @if (store.result(); as result) { Fate has chosen:
+      <strong class="result-label">{{ result }}</strong>
+      } @else if (store.active().length < 2) { @if (store.active().length < store.options().length)
+      { Spinning needs two options that aren't paused. Resume or add some. } @else { Add at least
+      two options to spin. } }
+    </p>
+  </section>
+
+  <div class="side">
+    <section class="panel" aria-labelledby="wom-options-title">
+      <h2 id="wom-options-title" class="panel-title">
+        Options <span class="panel-count">{{ store.options().length }} / {{ maxOptions }}</span>
+      </h2>
+      <wom-save-warning />
+      <wom-command-bar #commandBar />
+      <!-- The handler only cancels a double-click's second click; the checkbox is the control, and it takes the keyboard. -->
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+      <label class="toggle" (click)="ignoreRepeatClick($event)">
+        <input
+          type="checkbox"
+          class="toggle-input"
+          [checked]="store.eliminate()"
+          (change)="onEliminateChange($event)"
+        />
+        <span>Misfortune mode: remove the winner after each spin</span>
+      </label>
+      <wom-option-list #optionList (needsFocus)="focusBar()" (loaded)="focusSpin()" />
+      <wom-share-link />
+    </section>
+
+    <wom-saved-wheels (loaded)="focusSpin()" />
+
+    <section class="panel" aria-labelledby="wom-history-title">
+      <h2 id="wom-history-title" class="panel-title">Recent results</h2>
+      <div class="undo-status">
+        <p class="command-bar-status history-status" role="status" aria-live="polite">
+          {{ historyStatus() }}
+        </p>
+        @if (store.canUndoHistory()) {
+        <button
+          #historyUndoButton
+          type="button"
+          class="button button-secondary"
+          [disabled]="store.spinning()"
+          (click)="undoHistory($event)"
+          (keydown)="ignoreKeyRepeat($event)"
+        >
+          Undo
+        </button>
+        }
+      </div>
+      <ol class="history-list">
+        @for (entry of store.history(); track $index) {
+        <li class="history-item">
+          <span class="history-label">{{ entry.label }}</span>
+          <time class="history-time" [attr.datetime]="isoOf(entry)">{{ timeOf(entry) }}</time>
+        </li>
+        } @empty {
+        <li class="history-empty">No spins yet.</li>
+        }
+      </ol>
+      @if (store.history().length > 0) {
+      <button
+        #clearHistoryButton
+        type="button"
+        class="button button-ghost"
+        [disabled]="store.spinning()"
+        (click)="clearHistory($event)"
+        (keydown)="ignoreKeyRepeat($event)"
+      >
+        Clear history
+      </button>
+      }
+    </section>
+  </div>
+</main>
+
+<footer class="footer">
+  <p>Works offline. Nothing leaves this device unless you share it.</p>
+</footer>

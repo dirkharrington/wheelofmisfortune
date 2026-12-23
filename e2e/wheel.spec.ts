@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openApp, optionItems, result, test } from './fixtures';
+import { copyText, expect, openApp, optionItems, result, test } from './fixtures';
 
 const DEFAULTS = [
   'Do the dishes',
@@ -284,9 +284,7 @@ test.describe('wheel', () => {
   test('never switches misfortune mode on by a double-click on an option', async ({ page }) => {
     await openApp(page);
     const box = page.getByLabel('Misfortune mode: remove the winner after each spin');
-    // On a phone, the end of the page leaves the first row above the screen. A taller one keeps it in reach.
-    const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-    if (width < 1024) await page.setViewportSize({ width, height: height + 240 });
+    const { width } = page.viewportSize() ?? { width: 0 };
     // Removing a row shortens the page. At its end everything then moves down, and the box can land under the pointer.
     for (let up = 0; up <= 40; up += 8) {
       await page.evaluate(() => {
@@ -294,6 +292,14 @@ test.describe('wheel', () => {
         localStorage.setItem('wheelofmisfortune:v2', JSON.stringify(state));
       });
       await page.reload();
+      // A screen just tall enough for the first row to be on it at the end of the page, however long the panels are.
+      const height = await optionItems(page)
+        .first()
+        .evaluate(
+          (row) =>
+            document.documentElement.scrollHeight - row.getBoundingClientRect().top - scrollY,
+        );
+      await page.setViewportSize({ width, height: Math.ceil(height) + 16 });
       await page.evaluate((y) => {
         window.scrollTo(0, document.documentElement.scrollHeight - window.innerHeight - y);
       }, up);
@@ -354,4 +360,48 @@ test.describe('wheel', () => {
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.locator('wom-root')).toHaveAttribute('data-theme', 'light');
   });
+});
+
+test('a pasted list adds one option per line', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+  await copyText(page, 'ramen\n\nfalafel\ngnocchi\n');
+  const bar = page.getByRole('textbox', { name: 'Add options' });
+  await bar.focus();
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(bar).toHaveValue('ramen, falafel, gnocchi');
+  await page.keyboard.press('Enter');
+  await expect(optionItems(page)).toHaveCount(3);
+  await expect(bar).toHaveValue('');
+});
+
+test('plain pasted text behaves as usual, undo included, and too much is refused', async ({
+  page,
+}) => {
+  await openApp(page);
+  const bar = page.getByRole('textbox', { name: 'Add options' });
+  await copyText(page, 'night');
+  await bar.fill('pizza ');
+  await bar.press('ControlOrMeta+v');
+  await expect(bar).toHaveValue('pizza night');
+  await bar.press('ControlOrMeta+z');
+  await expect(bar).toHaveValue('pizza ');
+
+  await copyText(page, 'x'.repeat(2400));
+  await bar.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(bar).toHaveValue('pizza ');
+  await expect(page.getByText('Nothing was pasted.')).toBeVisible();
+});
+
+test('a starter wheel loads with one click, and Undo brings the list back', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Yes or no starter wheel' }).click();
+  await expect(page.getByRole('button', { name: 'Spin' })).toBeFocused();
+  await expect(optionItems(page)).toHaveCount(2);
+  await optionsPanel(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'Yes or no starter wheel' })).toBeFocused();
+  await expect(optionItems(page)).toHaveText(DEFAULTS.map((label) => new RegExp(label)));
 });

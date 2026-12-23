@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { PLATFORM } from './platform/platform';
-import { writeState, defaultState } from './storage/persisted-state';
+import { LINK_PREFIX, PORTABLE_ERROR_MESSAGES, writeLink } from './domain/portable';
+import { writeState, defaultState, readState } from './storage/persisted-state';
 import { readSettings, writeSetting } from './storage/settings-storage';
 import { SettingsStore } from './settings/settings.store';
 import { writeWheels } from './storage/wheels-storage';
-import { FakePlatform } from './testing/fake-platform';
+import { FakePlatform, type MemoryStorage } from './testing/fake-platform';
 import { required, textOf } from './testing/dom';
 import { WheelStore } from './wheel/wheel.store';
 import { labelsOf, opts } from './testing/options';
@@ -57,6 +58,9 @@ describe('App', () => {
     expect(spinButton.disabled).toBe(false);
     expect(textOf(spinButton)).toBe('Spin');
     expect(textOf(required(host.querySelector('.panel-count')))).toBe('6 / 24');
+    expect(textOf(required(host.querySelector('.footer')))).toBe(
+      'Works offline. Nothing leaves this device unless you share it.',
+    );
   });
 
   describe('theme', () => {
@@ -239,7 +243,7 @@ describe('App', () => {
       await fixture.whenStable();
       expect(store.options()).toEqual([]);
       expect(textOf(required(host.querySelector('.option-empty')))).toBe('No options yet.');
-      expect(host.querySelectorAll('.button-ghost')).toHaveLength(0);
+      expect(host.querySelector('.option-actions')).toBeNull();
     });
 
     it('ignores the second click of a double-click, wherever it lands', async () => {
@@ -574,6 +578,584 @@ describe('App', () => {
         expect(event.defaultPrevented).toBe(false);
       }
       expect(store.spinning()).toBe(false);
+    });
+  });
+
+  it('stops a second click on a label from taking focus from a button', async () => {
+    const { host, spinButton } = await setup();
+    document.body.append(host);
+    const label = required(host.querySelector('.command-bar-label'));
+    const click = (detail: number) => {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, detail });
+      label.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    spinButton.focus();
+    expect(click(1)).toBe(false);
+    spinButton.focus();
+    expect(click(2)).toBe(true);
+    spinButton.blur();
+    expect(click(2)).toBe(false);
+    host.remove();
+  });
+
+  describe('when changes are not kept', () => {
+    const warning = (host: HTMLElement) =>
+      required(host.querySelector<HTMLElement>('.save-warning'));
+    const UNREADABLE =
+      "Your saved options can't be read, so changes here aren't kept. Reload the page to try again.";
+    const FAILED = "Changes can't be saved: this browser's storage is blocked or full.";
+
+    it('says nothing while saving works, in a region of its own', async () => {
+      const { host } = await setup();
+      expect(textOf(warning(host))).toBe('');
+      expect(warning(host).getAttribute('role')).toBe('status');
+      expect(warning(host).getAttribute('aria-live')).toBe('polite');
+      expect(warning(host).classList.contains('is-empty')).toBe(true);
+    });
+
+    it('says the saved options cannot be read, and keeps saying so', async () => {
+      const storage = platform.storage as MemoryStorage;
+      storage.failReads = true;
+      const { host, store, fixture } = await setup();
+      expect(textOf(warning(host))).toBe(UNREADABLE);
+      storage.failReads = false;
+      store.add('soup');
+      await fixture.whenStable();
+      expect(textOf(warning(host))).toBe(UNREADABLE);
+      expect(textOf(required(host.querySelector('.options-status')))).toBe('');
+    });
+
+    it('says a change cannot be saved until one can, beside the panel status', async () => {
+      const storage = platform.storage as MemoryStorage;
+      const { host, fixture } = await setup();
+      storage.failWrites = true;
+      required(host.querySelector<HTMLButtonElement>('[aria-label="Remove Walk the dog"]')).click();
+      await fixture.whenStable();
+      expect(textOf(warning(host))).toBe(FAILED);
+      expect(warning(host).classList.contains('is-empty')).toBe(false);
+      expect(textOf(required(host.querySelector('.options-status')))).toContain('Removed');
+
+      storage.failWrites = false;
+      required(host.querySelector<HTMLButtonElement>('.undo-status button')).click();
+      await fixture.whenStable();
+      expect(textOf(warning(host))).toBe('');
+    });
+
+    it('says so from the start without storage', async () => {
+      platform.storage = null;
+      const { host } = await setup();
+      expect(textOf(warning(host))).toBe(FAILED);
+    });
+  });
+
+  describe('starter wheels', () => {
+    async function withStarters() {
+      const view = await setup();
+      document.body.append(view.host);
+      const click = async (element: HTMLElement, detail = 1) => {
+        element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+        await view.fixture.whenStable();
+      };
+      const starter = (name: string) =>
+        required(
+          view.host.querySelector<HTMLButtonElement>(`[aria-label="${name} starter wheel"]`),
+        );
+      const undo = () =>
+        required(view.host.querySelector<HTMLButtonElement>('wom-option-list .undo-status button'));
+      const status = () => textOf(required(view.host.querySelector('.options-status')));
+      const labels = () => labelsOf(view.store.options());
+      return { ...view, click, starter, undo, status, labels };
+    }
+
+    afterEach(() => {
+      document.querySelector('body > wom-root, body > div')?.remove();
+    });
+
+    const before = labelsOf(defaultState().options);
+
+    it('loads with one click, moves to Spin, and Undo brings the list back', async () => {
+      const { click, starter, undo, status, labels, spinButton } = await withStarters();
+      await click(starter('Yes or no'));
+      expect(labels()).toEqual(['Yes', 'No']);
+      expect(status()).toBe('Loaded the "Yes or no" starter wheel. You can undo this.');
+      expect(document.activeElement).toBe(spinButton);
+
+      await click(undo());
+      expect(labels()).toEqual(before);
+      expect(status()).toBe('Your earlier options are back.');
+      expect(document.activeElement).toBe(starter('Yes or no'));
+    });
+
+    it('keeps the way back to the first list after a second and a third starter', async () => {
+      const { click, starter, undo, labels } = await withStarters();
+      await click(starter('Dinner'));
+      await click(starter('Chores'));
+      await click(starter('Yes or no'));
+      await click(undo());
+      expect(labels()).toEqual(before);
+    });
+
+    it('undoes to the starter once it has been changed', async () => {
+      const { click, starter, undo, labels, store, fixture } = await withStarters();
+      await click(starter('Yes or no'));
+      store.add('Maybe');
+      await fixture.whenStable();
+      await click(starter('Dinner'));
+      await click(undo());
+      expect(labels()).toEqual(['Yes', 'No', 'Maybe']);
+    });
+
+    it('changes nothing, and keeps the Undo, when the starter is already loaded', async () => {
+      const { click, starter, undo, status, labels, spinButton } = await withStarters();
+      await click(starter('Dinner'));
+      await click(starter('Dinner'));
+      expect(status()).toBe('The "Dinner" starter wheel is already loaded.');
+      expect(document.activeElement).toBe(spinButton);
+      await click(undo());
+      expect(labels()).toEqual(before);
+    });
+
+    it('brings back an empty list too, with focus on the starter', async () => {
+      const { click, starter, undo, labels, store, fixture } = await withStarters();
+      store.clear();
+      await fixture.whenStable();
+      await click(starter('Dinner'));
+      await click(undo());
+      expect(labels()).toEqual([]);
+      expect(document.activeElement).toBe(starter('Dinner'));
+    });
+
+    it('takes a second click as nothing but the move to Spin after a load', async () => {
+      const { click, starter, labels, spinButton } = await withStarters();
+      starter('Dinner').focus();
+      await click(starter('Dinner'), 2);
+      expect(labels()).toEqual(before);
+      expect(document.activeElement).toBe(starter('Dinner'));
+      await click(starter('Dinner'));
+      starter('Chores').focus();
+      await click(starter('Chores'), 2);
+      expect(labels()[0]).toBe('Pizza');
+      expect(document.activeElement).toBe(spinButton);
+    });
+
+    it('does nothing while the wheel spins, and ignores a held Enter', async () => {
+      const { click, starter, labels, store, key, fixture } = await withStarters();
+      expect((await key(starter('Dinner'), { key: 'Enter', repeat: true })).defaultPrevented).toBe(
+        true,
+      );
+      const button = starter('Dinner');
+      store.spin();
+      await click(button);
+      expect(labels()).toEqual(before);
+      await fixture.whenStable();
+      expect(button.disabled).toBe(true);
+    });
+  });
+
+  describe('a wheel from a link', () => {
+    function linkFor(...labels: string[]): string {
+      const result = writeLink(opts(...labels));
+      if (!result.ok) throw new Error(result.error);
+      return result.fragment;
+    }
+
+    /** By default the first second has passed, so the buttons are on. */
+    async function open(fragment: string, waited = true) {
+      platform.fragment = fragment;
+      const view = await setup();
+      const { fixture, host, store } = view;
+      if (waited) await view.settle();
+      const offer = () => host.querySelector('.link-offer');
+      const button = (name: string) =>
+        required(
+          Array.from(host.querySelectorAll('button')).find((found) => textOf(found) === name) ??
+            null,
+        );
+      const press = async (name: string, detail = 0) => {
+        button(name).dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, detail }),
+        );
+        await fixture.whenStable();
+      };
+      const follow = async (next: string) => {
+        platform.changeFragment(next);
+        await fixture.whenStable();
+      };
+      const refusal = () => textOf(required(host.querySelector('.link-refusal')));
+      const current = () => labelsOf(store.options());
+      const optionsStatus = () => textOf(required(host.querySelector('.options-status')));
+      return { ...view, offer, button, press, follow, refusal, current, optionsStatus };
+    }
+
+    const defaults = () => labelsOf(defaultState().options);
+
+    it('never says that an option which can win has no chance', async () => {
+      const heavy = Array.from({ length: 11 }, (_, i) => ({ label: `o${String(i)}`, weight: 10 }));
+      const wheels = [{ options: [...heavy, { label: 'rare' }] }];
+      const { offer } = await open(
+        LINK_PREFIX +
+          btoa(JSON.stringify({ format: 'wheelofmisfortune', version: 1, wheels })).replace(
+            /=+$/,
+            '',
+          ),
+      );
+      expect(textOf(required(offer()))).toContain('rare (weight 1, under 1% chance)');
+    });
+
+    it('is shown with weights and odds, and changes nothing before a click', async () => {
+      const fragment =
+        LINK_PREFIX +
+        btoa(
+          JSON.stringify({
+            format: 'wheelofmisfortune',
+            version: 1,
+            wheels: [{ options: [{ label: '<b>pizza</b>', weight: 3 }, { label: 'tacos' }] }],
+          }),
+        ).replace(/=+$/, '');
+      const { offer, host, current } = await open(fragment);
+      const shown = required(offer());
+      expect(textOf(required(shown.querySelector('h2')))).toBe('Someone shared a wheel with you');
+      expect(Array.from(shown.querySelectorAll('li'), (row) => textOf(row))).toEqual([
+        '<b>pizza</b> (weight 3, 75% chance)',
+        'tacos (weight 1, 25% chance)',
+      ]);
+      expect(shown.querySelector('b')).toBeNull();
+      expect(document.activeElement).toBe(shown.querySelector('h2'));
+      expect(current()).toEqual(defaults());
+      expect(readState(platform.storage)).toEqual(defaultState());
+      expect(platform.fragment).toBe(fragment);
+      expect(required(host.querySelector('.link-offer-slot')).classList).not.toContain('is-empty');
+    });
+
+    it('replaces the options with Undo on Use this wheel, and clears the `#` part', async () => {
+      writeWheels(platform.storage, [{ name: 'Mine', options: opts('x') }]);
+      const { offer, press, current, spinButton, optionsStatus, host, fixture } = await open(
+        linkFor('pizza', 'tacos'),
+      );
+      await press('Use this wheel');
+      expect(offer()).toBeNull();
+      expect(current()).toEqual(['pizza', 'tacos']);
+      expect(platform.fragment).toBe('');
+      expect(document.activeElement).toBe(spinButton);
+      expect(optionsStatus()).toBe('Now using the wheel from the link. You can undo this.');
+      expect(textOf(required(host.querySelector('.saved-name')))).toBe('Mine');
+      required(
+        host.querySelector<HTMLButtonElement>('wom-option-list .undo-status button'),
+      ).click();
+      await fixture.whenStable();
+      expect(current()).toEqual(defaults());
+    });
+
+    it('keeps the options on Keep mine, and clears the `#` part', async () => {
+      const { offer, press, current, spinButton, optionsStatus } = await open(linkFor('pizza'));
+      await press('Keep mine');
+      expect(offer()).toBeNull();
+      expect(current()).toEqual(defaults());
+      expect(platform.fragment).toBe('');
+      expect(document.activeElement).toBe(spinButton);
+      expect(optionsStatus()).toBe('Kept your wheel.');
+    });
+
+    it('puts focus in the option bar when the wheel cannot spin afterwards', async () => {
+      writeState(platform.storage, { ...defaultState(), options: [] });
+      const { press, host } = await open(linkFor('pizza'));
+      await press('Keep mine');
+      expect(document.activeElement).toBe(host.querySelector('#wom-option-input'));
+    });
+
+    it('ignores the second click of a double-click', async () => {
+      const { press, offer, current } = await open(linkFor('pizza'));
+      await press('Use this wheel', 2);
+      await press('Keep mine', 2);
+      expect(offer()).not.toBeNull();
+      expect(current()).toEqual(defaults());
+    });
+
+    it('lets no held Enter press a button', async () => {
+      const { button, key } = await open(linkFor('pizza'));
+      for (const name of ['Use this wheel', 'Keep mine']) {
+        expect((await key(button(name), { key: 'Enter', repeat: true })).defaultPrevented).toBe(
+          true,
+        );
+      }
+    });
+
+    it('does not spin on Space while the question is open', async () => {
+      const { key, store, host, press } = await open(linkFor('pizza'));
+      const event = await key(required(host.querySelector('.link-offer h2')), { key: ' ' });
+      await key(document.body, { key: ' ' });
+      expect(event.defaultPrevented).toBe(false);
+      expect(store.spinning()).toBe(false);
+      expect(store.history()).toEqual([]);
+      await press('Keep mine');
+      await key(document.body, { key: ' ' });
+      expect(store.spinning()).toBe(true);
+    });
+
+    it('can not be accepted while the wheel spins', async () => {
+      const { offer, button, press, spinButton, fixture, settle, current } = await open(
+        linkFor('pizza'),
+      );
+      spinButton.click();
+      await fixture.whenStable();
+      expect(button('Use this wheel').disabled).toBe(true);
+      // Even a click that gets through changes nothing, and the offer stays.
+      button('Use this wheel').disabled = false;
+      await press('Use this wheel');
+      expect(offer()).not.toBeNull();
+      expect(platform.fragment).not.toBe('');
+      expect(current()).toEqual(defaults());
+      await settle();
+      expect(button('Use this wheel').disabled).toBe(false);
+    });
+
+    it('turns both buttons off for the first second, as a page can load one offer over another', async () => {
+      const { button, host, settle, press, current } = await open(linkFor('pizza'), false);
+      expect(button('Use this wheel').disabled).toBe(true);
+      expect(button('Keep mine').disabled).toBe(true);
+      expect(document.activeElement).toBe(host.querySelector('.link-offer h2'));
+      expect(platform.timers.map((t) => t.delayMs)).toEqual([1000]);
+      await settle();
+      await press('Use this wheel');
+      expect(current()).toEqual(['pizza']);
+    });
+
+    it('turns both buttons off for a second when another link takes its place', async () => {
+      const { button, follow, host, settle, current, press } = await open(linkFor('pizza'));
+      button('Keep mine').focus();
+      await follow(linkFor('tacos'));
+      expect(textOf(required(host.querySelector('.link-offer li')))).toContain('tacos');
+      expect(button('Use this wheel').disabled).toBe(true);
+      expect(button('Keep mine').disabled).toBe(true);
+      expect(document.activeElement).toBe(host.querySelector('.link-offer h2'));
+      expect(platform.timers.filter((t) => !t.cancelled).map((t) => t.delayMs)).toEqual([1000]);
+      // A third one starts the second again.
+      await follow(linkFor('sushi'));
+      expect(platform.timers.filter((t) => !t.cancelled)).toHaveLength(1);
+      await settle();
+      expect(button('Keep mine').disabled).toBe(false);
+      await press('Use this wheel');
+      expect(current()).toEqual(['sushi']);
+    });
+
+    it('is refused whole, and its `#` part cleared at once', async () => {
+      const { offer, refusal, current } = await open(linkFor('pizza', 'tacos').slice(0, -6));
+      expect(offer()).toBeNull();
+      expect(refusal()).toBe(`That link couldn't be opened. ${PORTABLE_ERROR_MESSAGES.damaged}`);
+      expect(platform.fragment).toBe('');
+      expect(current()).toEqual(defaults());
+    });
+
+    it('stays on offer when a damaged link follows it', async () => {
+      const { offer, refusal, follow, press, current } = await open(linkFor('pizza'));
+      await follow(`${LINK_PREFIX}!`);
+      expect(refusal()).not.toBe('');
+      expect(offer()).not.toBeNull();
+      expect(platform.fragment).toBe('');
+      await press('Use this wheel');
+      expect(refusal()).toBe('');
+      expect(current()).toEqual(['pizza']);
+    });
+
+    it('leaves another `#` part alone, on start, later and after an answer', async () => {
+      const { offer, refusal, follow, press, settle } = await open('#top');
+      expect(offer()).toBeNull();
+      expect(refusal()).toBe('');
+      expect(platform.fragment).toBe('#top');
+      await follow(linkFor('pizza'));
+      await settle();
+      await follow('#help');
+      expect(offer()).not.toBeNull();
+      await press('Keep mine');
+      expect(platform.fragment).toBe('#help');
+    });
+
+    it('writes nothing after a failed read of storage, even when accepted', async () => {
+      writeState(platform.storage, { ...defaultState(), options: opts('kept') });
+      const storage = platform.storage as MemoryStorage;
+      storage.failReads = true;
+      const { press, current } = await open(linkFor('pizza'));
+      storage.failReads = false;
+      await press('Use this wheel');
+      expect(current()).toEqual(['pizza']);
+      expect(labelsOf(required(readState(storage)).options)).toEqual(['kept']);
+    });
+
+    it('stops listening when the app goes', async () => {
+      const { fixture, button, follow } = await open(linkFor('pizza'));
+      await follow(linkFor('tacos'));
+      expect(button('Keep mine').disabled).toBe(true);
+      fixture.destroy();
+      expect(platform.timers.filter((t) => !t.cancelled)).toEqual([]);
+      platform.changeFragment(linkFor('sushi'));
+    });
+  });
+
+  describe('copying a link', () => {
+    async function share(...options: string[]) {
+      writeState(platform.storage, { ...defaultState(), options: opts(...options) });
+      const view = await setup();
+      const { fixture, host, store } = view;
+      const root = required(host.querySelector<HTMLElement>('wom-share-link'));
+      const button = required(root.querySelector('button'));
+      const copy = async (detail = 0) => {
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+        await fixture.whenStable();
+        await fixture.whenStable();
+      };
+      const status = () => textOf(required(root.querySelector('.share-status')));
+      const field = () => root.querySelector<HTMLInputElement>('.share-address');
+      return { fixture, store, root, button, copy, status, field };
+    }
+
+    it('writes the address with the link, only on a click', async () => {
+      const { copy, status, button, root, field } = await share('pizza');
+      expect(platform.copied).toEqual([]);
+      expect(textOf(root)).toContain('Anyone with the link can read the options.');
+      await copy(2);
+      expect(platform.copied).toEqual([]);
+      await copy();
+      const written = writeLink(opts('pizza'));
+      expect(written.ok && platform.copied).toEqual([
+        `https://example.test/wheel/${written.ok ? written.fragment : ''}`,
+      ]);
+      expect(status()).toBe('Link copied.');
+      expect(document.activeElement).toBe(button);
+      expect(field()).toBeNull();
+    });
+
+    it('says that paused options are left out', async () => {
+      const { copy, status, store, fixture } = await share('pizza', 'tacos');
+      store.setPaused('tacos', true);
+      await fixture.whenStable();
+      await copy();
+      expect(status()).toBe('Link copied. Paused options are left out.');
+      // What was said about the old list goes with it.
+      store.setPaused('tacos', false);
+      await fixture.whenStable();
+      expect(status()).toBe('');
+    });
+
+    it('shows the link to copy by hand when the browser refuses', async () => {
+      platform.copyFails = true;
+      const { copy, status, field } = await share('pizza');
+      await copy();
+      expect(status()).toBe("This browser didn't allow copying. Copy the link below.");
+      const shown = required(field());
+      expect(shown.readOnly).toBe(true);
+      expect(shown.value).toMatch(/^https:\/\/example\.test\/wheel\/#wheel=[\w-]+$/);
+      expect(document.activeElement).toBe(shown);
+      expect(shown.selectionEnd).toBe(shown.value.length);
+    });
+
+    it('lets no held Enter press the button', async () => {
+      const { button } = await share('pizza');
+      const event = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, cancelable: true });
+      button.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('makes no link with nothing to share', async () => {
+      const { copy, status } = await share();
+      await copy();
+      expect(status()).toBe("Add an option that isn't paused, then copy the link.");
+      expect(platform.copied).toEqual([]);
+    });
+
+    it('makes no link with a hidden character in an option', async () => {
+      const { copy, status } = await share('pi\u200Bzza');
+      await copy();
+      expect(status()).toBe(
+        'An option has a hidden character or nothing to see, so no link was made. Edit or remove it, then try again.',
+      );
+      expect(platform.copied).toEqual([]);
+    });
+  });
+
+  describe('old storage', () => {
+    it('moves over before the stores read, and goes on the next start', async () => {
+      platform.storage?.setItem(
+        'wheelofmisfortune:v1',
+        JSON.stringify({ options: ['old'], eliminate: false, history: [], theme: 'dark' }),
+      );
+      const { host, store } = await setup();
+      expect(labelsOf(store.options())).toEqual(['old']);
+      expect(host.getAttribute('data-theme')).toBe('dark');
+      expect(platform.storage?.getItem('wheelofmisfortune:v1')).not.toBeNull();
+      TestBed.resetTestingModule();
+      const next = await setup();
+      expect(labelsOf(next.store.options())).toEqual(['old']);
+      expect(next.host.getAttribute('data-theme')).toBe('dark');
+      expect(platform.storage?.getItem('wheelofmisfortune:v1')).toBeNull();
+    });
+  });
+
+  describe('inside a frame', () => {
+    it('leaves old storage as it is', async () => {
+      platform.framed = true;
+      platform.storage?.setItem('wheelofmisfortune:v1', '{"options":["a"],"theme":"dark"}');
+      const fixture = TestBed.configureTestingModule({
+        providers: [...appConfig.providers, { provide: PLATFORM, useValue: platform }],
+      }).createComponent(App);
+      await fixture.whenStable();
+      expect(platform.storage?.length).toBe(1);
+    });
+
+    it('offers nothing and leaves a link where it is', async () => {
+      platform.framed = true;
+      platform.fragment = `${LINK_PREFIX}abc`;
+      const clear = vi.spyOn(platform, 'clearFragment');
+      const read = vi.spyOn(platform, 'readFragment');
+      const fixture = TestBed.configureTestingModule({
+        providers: [...appConfig.providers, { provide: PLATFORM, useValue: platform }],
+      }).createComponent(App);
+      await fixture.whenStable();
+      platform.changeFragment(`${LINK_PREFIX}def`);
+      await fixture.whenStable();
+      expect((fixture.nativeElement as HTMLElement).querySelector('wom-link-offer')).toBeNull();
+      expect(read).not.toHaveBeenCalled();
+      expect(clear).not.toHaveBeenCalled();
+    });
+
+    it('shows only the name and a way out, and neither touches storage nor spins', async () => {
+      platform.framed = true;
+      const storage = platform.storage as MemoryStorage;
+      const reads = vi.spyOn(storage, 'getItem');
+      const writes = vi.spyOn(storage, 'setItem');
+      TestBed.configureTestingModule({
+        providers: [...appConfig.providers, { provide: PLATFORM, useValue: platform }],
+      });
+      const fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      const host = fixture.nativeElement as HTMLElement;
+      const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+      document.dispatchEvent(space);
+      await fixture.whenStable();
+
+      expect(textOf(required(host.querySelector('h1')))).toBe('Wheel of Misfortune');
+      expect(textOf(required(host.querySelector('p')))).toContain("inside another site's frame");
+      const link = required(host.querySelector('a'));
+      expect([link.getAttribute('href'), link.target, link.rel]).toEqual([
+        './',
+        '_blank',
+        'noopener',
+      ]);
+      expect(host.querySelector('button, input, select, svg, wom-board')).toBeNull();
+      expect(space.defaultPrevented).toBe(false);
+      expect(platform.timers).toEqual([]);
+      expect(reads).not.toHaveBeenCalled();
+      expect(writes).not.toHaveBeenCalled();
+    });
+
+    it("follows the system's theme, since the saved one is in storage", async () => {
+      platform.framed = true;
+      platform.dark = true;
+      TestBed.configureTestingModule({ providers: [{ provide: PLATFORM, useValue: platform }] });
+      const fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      expect((fixture.nativeElement as HTMLElement).getAttribute('data-theme')).toBe('dark');
     });
   });
 });

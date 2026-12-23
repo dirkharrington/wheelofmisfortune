@@ -2,182 +2,53 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  type ElementRef,
-  Injector,
-  afterNextRender,
   computed,
   inject,
   signal,
-  viewChild,
 } from '@angular/core';
-import { CommandBar } from './command-bar/command-bar';
-import { MAX_OPTIONS } from './domain/options';
-import { ignoreKeyRepeat } from './ignore-key-repeat';
-import { OptionList } from './options/option-list';
+import { Board } from './board/board';
 import { PLATFORM } from './platform/platform';
-import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from './repeat-click';
-import { SavedWheels } from './saved-wheels/saved-wheels';
 import { SettingsStore } from './settings/settings.store';
-import type { HistoryEntry } from './storage/persisted-state';
-import { Wheel } from './wheel/wheel';
-import { WheelStore } from './wheel/wheel.store';
+import { retireOldKeys } from './storage/old-keys';
 
-/** Elements that handle Space and "/" themselves; the global shortcuts leave them alone. */
-const INTERACTIVE = 'input, textarea, select, button, a[href], [contenteditable]';
-
-/** What a panel last did, shown while the list it describes is still the current one. */
-interface Status {
-  text: string;
-  of: readonly HistoryEntry[];
-}
-
-function isInteractive(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(INTERACTIVE) !== null;
-}
-
+/**
+ * The root. Inside another site's frame it shows only the name and a way out, and creates nothing that reads storage or
+ * listens for keys (ADR 0008).
+ */
 @Component({
   selector: 'wom-root',
-  imports: [Wheel, CommandBar, OptionList, SavedWheels],
+  imports: [Board],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'app',
     '[attr.data-theme]': 'resolvedTheme()',
-    '(document:keydown)': 'onKeydown($event)',
-    '(document:mousedown)': 'onMousedown($event)',
   },
 })
 export class App {
-  protected readonly store = inject(WheelStore);
-  protected readonly settingsStore = inject(SettingsStore);
   private readonly platform = inject(PLATFORM);
-  private readonly injector = inject(Injector);
-  private readonly commandBar = viewChild.required(CommandBar);
-  private readonly spinButton = viewChild.required<ElementRef<HTMLButtonElement>>('spinButton');
-  private readonly historyUndoButton =
-    viewChild<ElementRef<HTMLButtonElement>>('historyUndoButton');
-  private readonly clearHistoryButton =
-    viewChild<ElementRef<HTMLButtonElement>>('clearHistoryButton');
-  private readonly historyOutcome = signal<Status | null>(null);
+  protected readonly framed = this.platform.isFramed();
+  /** Null when framed: the saved theme is in storage, which a framed page leaves alone. */
+  private readonly settingsStore = this.framed ? null : this.start();
   private readonly systemDark = signal(this.platform.prefersDark());
-  private readonly timeFormat = new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
 
-  protected readonly maxOptions = MAX_OPTIONS;
-  protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
-  protected readonly ignoreRepeatClick = ignoreRepeatClick;
-  protected readonly themes = [
-    { value: 'system', label: 'System' },
-    { value: 'light', label: 'Light' },
-    { value: 'dark', label: 'Dark' },
-  ] as const;
-  protected readonly historyStatus = computed(() => {
-    const outcome = this.historyOutcome();
-    return outcome?.of === this.store.history() ? outcome.text : '';
-  });
   /** The theme in effect: the saved preference, or the system's when that is "system". */
   protected readonly resolvedTheme = computed(() => {
-    const { theme } = this.settingsStore.settings();
+    const theme = this.settingsStore?.settings().theme ?? 'system';
     if (theme !== 'system') return theme;
     return this.systemDark() ? 'dark' : 'light';
   });
+
+  /** The old keys are dealt with before anything reads storage (ADR 0006). */
+  private start(): SettingsStore {
+    retireOldKeys(this.platform.storage);
+    return inject(SettingsStore);
+  }
 
   constructor() {
     const unsubscribe = this.platform.onColorSchemeChange(() => {
       this.systemDark.set(this.platform.prefersDark());
     });
     inject(DestroyRef).onDestroy(unsubscribe);
-  }
-
-  /** With reduced motion a spin ends at once, so the button is ready again before the second click. */
-  protected spin(event: MouseEvent): void {
-    if (!isRepeatClick(event)) this.store.spin();
-  }
-
-  protected clearHistory(event: MouseEvent): void {
-    if (dropRepeatClick(event, this.historyUndoButton())) return;
-    this.store.clearHistory();
-    this.historyOutcome.set({
-      text: 'Cleared recent results. You can undo this.',
-      of: this.store.history(),
-    });
-    this.focusAfterRender(() => this.historyUndoButton());
-  }
-
-  protected undoHistory(event: MouseEvent): void {
-    if (isRepeatClick(event) || !this.store.undoHistory()) return;
-    this.historyOutcome.set({ text: 'Your recent results are back.', of: this.store.history() });
-    this.focusAfterRender(() => this.clearHistoryButton());
-  }
-
-  /**
-   * The second press of a double-click can land where nothing takes focus, which would leave it on the page, where
-   * Space spins. So a button or an edit field that has focus keeps it. Inside the field itself the press selects a word.
-   */
-  protected onMousedown(event: MouseEvent): void {
-    const focused = document.activeElement;
-    if (
-      isRepeatClick(event) &&
-      focused !== event.target &&
-      focused?.matches('button, .option-edit input')
-    ) {
-      event.preventDefault();
-    }
-  }
-
-  /** After a load, so that the next Space spins the new wheel. Focus stays put when Spin is disabled. */
-  protected focusSpin(): void {
-    afterNextRender(
-      () => {
-        const button = this.spinButton().nativeElement;
-        if (!button.disabled) button.focus({ preventScroll: true });
-      },
-      { injector: this.injector },
-    );
-  }
-
-  protected focusBar(): void {
-    this.commandBar().focus();
-  }
-
-  protected onThemeChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    const theme = this.themes.find((choice) => choice.value === value)?.value;
-    if (theme) this.settingsStore.set({ theme });
-  }
-
-  protected onEliminateChange(event: Event): void {
-    this.store.setEliminate((event.target as HTMLInputElement).checked);
-  }
-
-  protected timeOf(entry: HistoryEntry): string {
-    return this.timeFormat.format(entry.atMs);
-  }
-
-  protected isoOf(entry: HistoryEntry): string {
-    return new Date(entry.atMs).toISOString();
-  }
-
-  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
-    afterNextRender(
-      () => {
-        target()?.nativeElement.focus();
-      },
-      { injector: this.injector },
-    );
-  }
-
-  /** Space spins and "/" focuses the option bar, unless a field or button has focus or a modifier is held. */
-  protected onKeydown(event: KeyboardEvent): void {
-    if (event.key !== ' ' && event.key !== '/') return;
-    if (event.ctrlKey || event.metaKey || event.altKey || isInteractive(event.target)) return;
-    event.preventDefault();
-    if (event.key === ' ') {
-      this.store.spin();
-    } else {
-      this.commandBar().focus();
-    }
   }
 }
