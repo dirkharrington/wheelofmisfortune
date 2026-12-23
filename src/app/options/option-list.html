@@ -15,7 +15,7 @@
 </div>
 <ul class="option-list">
   @for (row of rows(); track row.label) {
-  <li class="option">
+  <li class="option" [class.is-paused]="row.paused">
     @if (editing() === row.label) {
     <form
       class="option-edit"
@@ -47,16 +47,36 @@
       >
         {{ editStatus().text }}
       </p>
-      <button class="button button-secondary" type="submit" (click)="ignoreRepeatClick($event)">
-        Save
-      </button>
-      <button type="button" class="button button-ghost" (click)="cancel($event, row.label)">
-        Cancel
-      </button>
+      <div class="option-edit-actions">
+        <button class="button button-secondary" type="submit" (click)="ignoreRepeatClick($event)">
+          Save
+        </button>
+        <button type="button" class="button button-ghost" (click)="cancel($event, row.label)">
+          Cancel
+        </button>
+      </div>
+      @if (!row.gone) {
+      <div class="option-edit-actions">
+        <button
+          type="button"
+          class="button button-ghost"
+          [disabled]="store.spinning()"
+          [attr.aria-label]="(row.paused ? 'Resume ' : 'Pause ') + row.label"
+          (click)="togglePause(row, $event)"
+        >
+          {{ row.paused ? 'Resume' : 'Pause' }}
+        </button>
+      </div>
+      }
     </form>
     } @else {
     <span class="swatch" [attr.data-color]="row.colorIndex" aria-hidden="true"></span>
-    <span class="option-label">{{ row.label }}</span>
+    <span class="option-text">
+      <span class="option-label">{{ row.label }}</span>
+      @if (row.paused) {
+      <span class="option-state" id="wom-paused-{{ $index }}">Paused</span>
+      }
+    </span>
     @if (row.weight > 1) {
     <span class="option-weight">
       <span aria-hidden="true">&times;{{ row.weight }}</span>
@@ -68,6 +88,7 @@
       type="button"
       class="button button-secondary option-button"
       [attr.aria-label]="'Edit ' + row.label"
+      [attr.aria-describedby]="row.paused ? 'wom-paused-' + $index : null"
       (click)="edit(row.label, $event)"
       (keydown)="ignoreKeyRepeat($event)"
     >

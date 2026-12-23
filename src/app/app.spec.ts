@@ -196,6 +196,18 @@ describe('App', () => {
       expect(textOf(required(rows[0]?.querySelector('.visually-hidden') ?? null))).toBe('weight 2');
     });
 
+    it('says what to do when too many options are paused', async () => {
+      const { fixture, store, spinButton, result } = await setup();
+      store.clear();
+      store.add('a, b');
+      store.setPaused('b', true);
+      await fixture.whenStable();
+      expect(spinButton.disabled).toBe(true);
+      expect(textOf(result)).toBe(
+        "Spinning needs two options that aren't paused. Resume or add some.",
+      );
+    });
+
     it('lists a paused option, without a slice', async () => {
       writeState(platform.storage, {
         ...defaultState(),
@@ -207,7 +219,9 @@ describe('App', () => {
       expect(host.querySelectorAll('wom-wheel path.slice')).toHaveLength(1);
       expect(textOf(required(host.querySelector('.panel-count')))).toBe('2 / 24');
       expect(spinButton.disabled).toBe(true);
-      expect(textOf(result)).toBe('Add at least two options to spin.');
+      expect(textOf(result)).toBe(
+        "Spinning needs two options that aren't paused. Resume or add some.",
+      );
     });
 
     it('removes one option and clears all', async () => {

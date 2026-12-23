@@ -90,6 +90,17 @@ export class WheelStore {
     return result;
   }
 
+  /** A paused option keeps its place in the list and leaves the wheel. */
+  setPaused(label: string, paused: boolean): void {
+    if (this.spinningState()) return;
+    const options = this.optionsState();
+    if (!options.some((option) => option.label === label && option.paused !== paused)) return;
+    this.optionsState.set(
+      options.map((option) => (option.label === label ? { ...option, paused } : option)),
+    );
+    this.persist();
+  }
+
   remove(label: string): void {
     if (this.spinningState()) return;
     this.changeUndoably(this.optionsState().filter((option) => option.label !== label));

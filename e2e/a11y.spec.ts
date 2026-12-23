@@ -72,6 +72,22 @@ test.describe('accessibility (axe)', () => {
     });
   }
 
+  for (const theme of ['light', 'dark'] as const) {
+    test(`a paused option, at rest and open, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      const edit = page.getByRole('button', { name: 'Edit Walk the dog' });
+      await edit.click();
+      await page.getByRole('button', { name: 'Pause Walk the dog' }).click();
+      await expect(page.getByRole('button', { name: 'Resume Walk the dog' })).toBeFocused();
+      await expectNoViolations(page);
+      await page.getByRole('button', { name: 'Cancel' }).click();
+      await expect(edit).toBeFocused();
+      await expect(edit).toHaveAccessibleDescription('Paused');
+      await expectNoViolations(page);
+    });
+  }
+
   test('empty wheel', async ({ page }) => {
     await openApp(page);
     await clearAll(page);

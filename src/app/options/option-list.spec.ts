@@ -90,7 +90,7 @@ describe('OptionList', () => {
     expect(store.options()[1]?.weight).toBe(3);
     expect(field()).toBeNull();
     expect(document.activeElement).toBe(editButton('nachos'));
-    expect(panelStatus()).toBe('Saved nachos (weight 3).');
+    expect(panelStatus()).toBe('Saved "nachos" (weight 3).');
   });
 
   it('says nothing and keeps the undo when nothing was changed', async () => {
@@ -203,6 +203,52 @@ describe('OptionList', () => {
     const save = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 });
     required(text('Save')).dispatchEvent(save);
     expect(save.defaultPrevented).toBe(true);
+  });
+
+  it('pauses and resumes from the edit view, keeping what was typed', async () => {
+    const { store, host, editButton, field, panelStatus, click, type, text } = await setup();
+    await click(editButton('tacos'));
+    await type('half typed');
+    await click(text('Pause'));
+    expect(store.options()[1]?.paused).toBe(true);
+    expect(field()?.value).toBe('half typed');
+    expect(document.activeElement).toBe(text('Resume'));
+    expect(panelStatus()).toBe('Paused "tacos".');
+
+    await click(text('Resume'), 2);
+    expect(store.options()[1]?.paused).toBe(true);
+    await click(text('Cancel'));
+    const describedBy = required(editButton('tacos')).getAttribute('aria-describedby');
+    expect(textOf(required(host.querySelector(`#${String(describedBy)}`)))).toBe('Paused');
+    expect(editButton('pizza')?.getAttribute('aria-describedby')).toBeNull();
+    expect(host.querySelectorAll('.option.is-paused')).toHaveLength(1);
+
+    await click(editButton('tacos'));
+    await click(text('Resume'));
+    expect(store.options()[1]?.paused).toBe(false);
+    expect(panelStatus()).toBe('Resumed "tacos".');
+  });
+
+  it('keeps a paused option paused when its name is edited', async () => {
+    const { store, editButton, click, type, enter, panelStatus } = await setup();
+    store.setPaused('tacos', true);
+    await click(editButton('tacos'));
+    await type('nachos');
+    await enter();
+    expect(store.options()[1]).toEqual({ label: 'nachos', weight: 1, paused: true });
+    expect(panelStatus()).toBe('Saved "nachos".');
+  });
+
+  it('cannot pause while the wheel spins, or an option that has gone', async () => {
+    const { fixture, store, editButton, click, text } = await setup();
+    await click(editButton('tacos'));
+    store.spin();
+    await fixture.whenStable();
+    expect(required(text('Pause')).disabled).toBe(true);
+    platform.flushTimers();
+    store.replaceOptions([]);
+    await fixture.whenStable();
+    expect(text('Pause')).toBeNull();
   });
 
   it('ignores a held Enter on Edit and in the field', async () => {

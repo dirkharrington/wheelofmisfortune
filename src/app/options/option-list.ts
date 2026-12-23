@@ -28,6 +28,9 @@ import { WheelStore } from '../wheel/wheel.store';
 interface Row {
   label: string;
   weight: number;
+  paused: boolean;
+  /** Removed while it was being edited. */
+  gone: boolean;
   /** Null without a slice: the option is paused, or gone while it was being edited. */
   colorIndex: number | null;
 }
@@ -75,12 +78,16 @@ export class OptionList {
     const colors = new Map(
       buildSlices(this.store.active()).map((slice) => [slice.label, slice.colorIndex]),
     );
-    const rows: Row[] = this.store
-      .options()
-      .map(({ label, weight }) => ({ label, weight, colorIndex: colors.get(label) ?? null }));
+    const rows: Row[] = this.store.options().map(({ label, weight, paused }) => ({
+      label,
+      weight,
+      paused,
+      gone: false,
+      colorIndex: colors.get(label) ?? null,
+    }));
     const editing = this.editing();
     if (editing !== '' && !rows.some((row) => row.label === editing)) {
-      rows.push({ label: editing, weight: 1, colorIndex: null });
+      rows.push({ label: editing, weight: 1, paused: false, gone: true, colorIndex: null });
     }
     return rows;
   });
@@ -128,9 +135,23 @@ export class OptionList {
     }
     const options = this.store.options();
     if (options !== before) {
-      this.outcome.set({ text: `Saved ${describeOption(result.option)}.`, of: options });
+      const { label: saved, weight } = result.option;
+      const suffix = weight === 1 ? '' : ` (weight ${String(weight)})`;
+      this.outcome.set({ text: `Saved "${saved}"${suffix}.`, of: options });
     }
     this.close(result.option.label);
+  }
+
+  /** Takes effect at once, apart from the edit, so what was typed stays in the field. */
+  protected togglePause(row: Row, event: MouseEvent): void {
+    // Safari doesn't focus a clicked button, and focus left on the page body would let Space spin.
+    (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+    if (isRepeatClick(event)) return;
+    this.store.setPaused(row.label, !row.paused);
+    this.outcome.set({
+      text: `${row.paused ? 'Resumed' : 'Paused'} "${row.label}".`,
+      of: this.store.options(),
+    });
   }
 
   protected cancel(event: Event, label: string): void {

@@ -16,6 +16,7 @@ offline, remembers your wheel, and needs no account.
 - **Saved wheels.** Name the current wheel, keep up to 10, and load one with a click. The last load, replace or delete
   can be undone until you reload the page; undoing a load also ends when you change the options.
 - **Edit in place.** Rename an option or change its weight where it is in the list.
+- **Pause.** Leave an option off the wheel for now, without removing it (open it with Edit).
 - **Undo.** Removing an option, clearing all of them or clearing the recent results can be undone. It lasts until the
   next change to the options (or the next result), or a reload.
 - **Misfortune mode.** Optionally remove the winner after each spin, until nobody is left to blame.

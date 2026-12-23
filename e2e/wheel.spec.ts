@@ -106,6 +106,19 @@ test.describe('wheel', () => {
     });
   }
 
+  test('pauses an option, over a reload, until it is resumed', async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: 'Edit Walk the dog' }).click();
+    await page.getByRole('button', { name: 'Pause Walk the dog' }).click();
+    await page.reload();
+    await expect(page.locator('wom-wheel path.slice')).toHaveCount(DEFAULTS.length - 1);
+    await expect(optionItems(page).nth(3).locator('.option-state')).toHaveText('Paused');
+    await expect(optionsPanel(page).locator('.panel-count')).toHaveText('6 / 24');
+    await page.getByRole('button', { name: 'Edit Walk the dog' }).click();
+    await page.getByRole('button', { name: 'Resume Walk the dog' }).click();
+    await expect(page.locator('wom-wheel path.slice')).toHaveCount(DEFAULTS.length);
+  });
+
   test('edits an option in place from the keyboard', async ({ page }) => {
     await openApp(page);
     const edit = page.getByRole('button', { name: 'Edit Walk the dog' });

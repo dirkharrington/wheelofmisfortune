@@ -579,7 +579,7 @@ kbd {
   border-radius: var(--wom-radius-pill);
 }
 
-.option-label,
+.option-text,
 .saved-name {
   flex: 1;
   min-width: 0;
@@ -613,6 +613,34 @@ kbd {
 /* Two lines stay within the row's 44 px, so a label that wraps beside the buttons doesn't move the rows below. */
 .option-label {
   line-height: 1.3;
+}
+
+.option-text {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Said in words, and dimmed with the muted text colour rather than opacity, which would cost contrast. */
+.option-state {
+  color: var(--wom-text-muted);
+  font-size: var(--wom-text-sm);
+  line-height: 1.3;
+}
+
+.option.is-paused .option-label {
+  color: var(--wom-text-muted);
+}
+
+/* A paused option has no slice, so its swatch is an empty ring. */
+.option.is-paused .swatch {
+  border: 2px solid var(--wom-text-muted);
+}
+
+.option-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: var(--wom-space-2);
 }
 
 .option-weight {

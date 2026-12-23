@@ -212,6 +212,71 @@ describe('WheelStore', () => {
       expect(stored().options).toEqual([...opts('a'), paused]);
     });
 
+    it('pauses and resumes in place, and stores it', () => {
+      const store = withPaused('c');
+      store.setPaused('a', true);
+      expect(store.options().map((option) => option.paused)).toEqual([true, true, false]);
+      expect(labelsOf(store.active())).toEqual(['c']);
+      expect(stored().options[0]?.paused).toBe(true);
+      expect(store.canSpin()).toBe(false);
+      store.setPaused('b', false);
+      expect(store.options()[1]).toEqual({ ...paused, paused: false });
+      expect(store.canSpin()).toBe(true);
+    });
+
+    it('changes nothing when already so, unknown, or spinning', () => {
+      const store = withPaused('c');
+      store.remove('c');
+      const options = store.options();
+      store.setPaused('b', true);
+      store.setPaused('nobody', true);
+      expect(store.options()).toBe(options);
+      expect(store.canUndoOptions()).toBe(true);
+      store.undoOptions();
+      store.spin();
+      store.setPaused('a', true);
+      expect(store.active()).toHaveLength(2);
+    });
+
+    it('ends the undo, which would otherwise take the pause back', () => {
+      const store = withPaused('c', 'd');
+      store.remove('d');
+      store.setPaused('a', true);
+      expect(store.canUndoOptions()).toBe(false);
+    });
+
+    it('is never drawn, whatever the draw', () => {
+      const store = withPaused('c', 'd');
+      for (let draw = 0; draw < 3; draw += 1) {
+        platform.randomValues = [draw, 500];
+        store.spin();
+        platform.flushTimers();
+        expect(store.result()).not.toBe('b');
+      }
+    });
+
+    it('counts for duplicates and for the 24', () => {
+      const store = withPaused();
+      expect(store.add('B')).toEqual({ ok: false, error: 'duplicate' });
+      store.add(Array.from({ length: 22 }, (_, i) => `o${String(i)}`).join(','));
+      expect(store.options()).toHaveLength(24);
+      expect(store.add('one more')).toEqual({ ok: false, error: 'too-many' });
+    });
+
+    it('stays paused through a saved wheel and a reload', () => {
+      const store = withPaused('c');
+      const saved = TestBed.inject(SavedWheelsStore);
+      saved.save('Mine', false);
+      store.setPaused('b', false);
+      saved.load('Mine');
+      expect(store.options()[1]).toEqual(paused);
+      saved.undo();
+      expect(store.options()[1]?.paused).toBe(false);
+      saved.load('Mine');
+      TestBed.resetTestingModule();
+      expect(createStore().options()[1]).toEqual(paused);
+    });
+
     it('needs two options that are not paused to spin', () => {
       const store = withPaused();
       expect(store.canSpin()).toBe(false);
