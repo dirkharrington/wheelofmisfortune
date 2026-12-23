@@ -1,0 +1,82 @@
+<section class="panel" aria-labelledby="wom-draws-title">
+  <h2 id="wom-draws-title" class="panel-title">Draw several</h2>
+  <p class="command-bar-hint">
+    Weights count: a heavier option is more likely to come out early. Paused options are left out,
+    and nothing is removed or saved.
+  </p>
+  <label class="draw-setting">
+    <span class="command-bar-label">How many to draw</span>
+    <select class="select" [disabled]="total() < 2" (change)="onCountChange($event)">
+      <option value="all" [selected]="count() === total()">All, in order</option>
+      @for (number of counts(); track number) {
+      <option [value]="number" [selected]="count() === number">{{ number }}</option>
+      }
+    </select>
+  </label>
+  @if (total() < 2) {
+  <p class="command-bar-hint draw-state">
+    @if (total() < store.options().length) { Drawing needs two options that aren't paused. Resume or
+    add some. } @else { Add at least two options to draw from. }
+  </p>
+  } @else if (store.spinning()) {
+  <p class="command-bar-hint draw-state">You can draw once the wheel has stopped.</p>
+  } @else if (short()) {
+  <p class="command-bar-hint draw-state">
+    There are only {{ total() }} options to draw from now, so all of them will be.
+  </p>
+  }
+  <button
+    type="button"
+    class="button button-secondary draw-button"
+    [disabled]="!ready()"
+    (click)="draw($event)"
+    (keydown)="ignoreKeyRepeat($event)"
+  >
+    @if (total() < 2) { Draw } @else if (count() === total()) { Put all {{ total() }} in order }
+    @else { Draw {{ count() }} }
+  </button>
+  <p class="command-bar-status draw-status" role="status" aria-live="polite">
+    @if (drawn(); as result) { Draw {{ result.number }}: {{ result.labels.length }} of {{
+    result.of.length }} options.
+    <span class="visually-hidden">
+      @for (label of result.labels; track label) { {{ $index + 1 }}, "{{ label }}". }
+    </span>
+    }
+  </p>
+  @if (drawn(); as result) {
+  <div class="draw-output">
+    @if (outdated()) {
+    <p class="command-bar-hint draw-outdated">
+      The options have changed since this draw. Draw again to use the current ones.
+    </p>
+    }
+    <ol class="draw-order" aria-label="Drawn, in order">
+      @for (label of result.labels; track label) {
+      <li>{{ label }}</li>
+      }
+    </ol>
+    <button
+      type="button"
+      class="button button-ghost draw-copy"
+      (click)="copyResult($event, result)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Copy result
+    </button>
+  </div>
+  }
+  <p
+    class="command-bar-status draw-copy-status"
+    [class.is-error]="copy()?.error"
+    role="status"
+    aria-live="polite"
+  >
+    {{ copy()?.text }}
+  </p>
+  @if (copy()?.byHand; as text) {
+  <label class="command-bar-field">
+    <span class="command-bar-label">Result of this draw</span>
+    <textarea #field class="draw-text" readonly rows="6" [value]="text"></textarea>
+  </label>
+  }
+</section>

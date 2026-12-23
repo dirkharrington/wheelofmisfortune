@@ -828,6 +828,42 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- Draws ---- */
+
+.draw-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wom-space-2);
+}
+
+.draw-setting .command-bar-label {
+  flex-basis: 100%;
+}
+
+.draw-output {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wom-space-3);
+  overflow-wrap: anywhere;
+}
+
+.draw-order {
+  margin: 0;
+  padding-left: var(--wom-space-6);
+}
+
+.draw-text {
+  width: 100%;
+  padding: var(--wom-space-2) var(--wom-space-3);
+  border: 1px solid var(--wom-border);
+  border-radius: var(--wom-radius-sm);
+  background: var(--wom-surface);
+  color: var(--wom-text);
+  font: inherit;
+  resize: vertical;
+}
+
 /* ---- Saved wheels ---- */
 
 .saved-item {

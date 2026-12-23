@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { type FillRandom, randomFraction, randomIndex, drawWeighted, shuffled } from './random';
+import {
+  type FillRandom,
+  randomFraction,
+  randomIndex,
+  drawWeighted,
+  drawMany,
+  shuffled,
+} from './random';
 
 /** A FillRandom that returns the given values in turn. */
 function sequence(...values: number[]): FillRandom {
@@ -65,6 +72,56 @@ describe('drawWeighted', () => {
       wins[winner] = (wins[winner] ?? 0) + 1;
     }
     expect(wins).toEqual(weights);
+  });
+});
+
+describe('drawMany', () => {
+  /** Hands out these draws, and fails on one too many. */
+  function draws(...values: number[]): FillRandom {
+    return (array) => {
+      array[0] = values.shift() ?? Number.NaN;
+      return array;
+    };
+  }
+
+  it.each([[[1, 1, 1]], [[2, 1, 1]], [[1, 3, 2]], [[5, 1, 2, 1]]])(
+    'gives the first two places of %j their exact odds, with no repeats',
+    (weights) => {
+      const total = weights.reduce((sum, weight) => sum + weight, 0);
+      const pairs = new Map<string, number>();
+      for (let first = 0; first < total; first += 1) {
+        const [winner = -1] = drawMany(weights, 1, draws(first));
+        const rest = total - (weights[winner] ?? 0);
+        for (let second = 0; second < rest; second += 1) {
+          const order = drawMany(weights, 2, draws(first, second));
+          expect(new Set(order).size).toBe(2);
+          // Each first draw stands for as many cases, whatever is left for the second.
+          const key = order.join('-');
+          pairs.set(key, (pairs.get(key) ?? 0) + 1);
+        }
+      }
+      // A pair comes up (first draws that give i) times (second draws that give j): exactly weight by weight.
+      weights.forEach((first, i) => {
+        weights.forEach((second, j) => {
+          expect(pairs.get(`${String(i)}-${String(j)}`) ?? 0).toBe(i === j ? 0 : first * second);
+        });
+      });
+    },
+  );
+
+  it('puts everyone in order, each once, from 2 to 24', () => {
+    for (let n = 2; n <= 24; n += 1) {
+      const weights = Array.from({ length: n }, (_, i) => (i % 10) + 1);
+      const order = drawMany(weights, n, sequence(...Array.from({ length: n }, (_, i) => i * 7)));
+      expect([...order].sort((a, b) => a - b)).toEqual(weights.map((_, i) => i));
+    }
+  });
+
+  it('draws no more than there are, and nothing for no count', () => {
+    expect(drawMany([1, 1], 5, sequence(0, 0))).toHaveLength(2);
+    expect(drawMany([1, 1], 0, sequence())).toEqual([]);
+    expect(drawMany([1, 1], -1, sequence())).toEqual([]);
+    expect(drawMany([], 3, sequence())).toEqual([]);
   });
 });
 

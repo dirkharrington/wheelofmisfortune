@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { CommandBar } from '../command-bar/command-bar';
 import { MAX_OPTIONS } from '../domain/options';
+import { Draws } from '../draws/draws';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { OptionList } from '../options/option-list';
 import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from '../repeat-click';
@@ -40,7 +41,7 @@ function isInteractive(target: EventTarget | null): boolean {
 /** The whole app, when it isn't in another site's frame: the wheel and its panels. */
 @Component({
   selector: 'wom-board',
-  imports: [Wheel, CommandBar, OptionList, SavedWheels, SaveWarning, LinkOffer, ShareLink],
+  imports: [Wheel, CommandBar, OptionList, SavedWheels, SaveWarning, LinkOffer, ShareLink, Draws],
   templateUrl: './board.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {

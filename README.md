@@ -11,6 +11,8 @@ offline, remembers your wheel, and needs no account.
   what will be added, or why not (duplicate, too long, wheel full).
 - **Weights.** End an option with `x2` to `x10` (`dishes x2`) to make it that many times as likely. To keep such an
   ending as part of the name, add `x1`: `Model x2 x1` is an option called `Model x2`.
+- **Draw several.** Draw as many options as you like, one after another with none twice, or put them all in order, and
+  copy the result. Weights count, paused options are left out, and nothing is removed or saved.
 - **Fair spins.** The winner is drawn with `crypto.getRandomValues` and rejection sampling, so every option's chance is
   exactly its weight out of the total. The animation only shows the result; it doesn't decide it.
 - **Spin length and skip.** Choose None, Short, Normal or Long under the wheel. While it turns, Skip ends the spin at

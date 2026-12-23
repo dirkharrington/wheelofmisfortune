@@ -41,3 +41,19 @@ export function shuffled(n: number, fill: FillRandom): number[] {
   for (let i = 0; i < n; i += 1) order.splice(randomIndex(i + 1, fill), 0, i);
   return order;
 }
+
+/**
+ * Indexes in the order drawn, none twice: each draw is drawWeighted over those still left. Stops when nothing is left.
+ */
+export function drawMany(weights: readonly number[], count: number, fill: FillRandom): number[] {
+  const left = weights.map((weight, index) => ({ weight, index }));
+  const drawn: number[] = [];
+  while (drawn.length < count && left.length > 0) {
+    const pick = drawWeighted(
+      left.map((entry) => entry.weight),
+      fill,
+    );
+    drawn.push(...left.splice(pick, 1).map((entry) => entry.index));
+  }
+  return drawn;
+}
