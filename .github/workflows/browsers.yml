@@ -69,6 +69,18 @@ jobs:
           BROWSER: ${{ matrix.browser }}
         run: npx --no-install playwright install --with-deps "$BROWSER"
 
+      # Firefox never starts an audio context on a machine with no sound device, and the runner has none. This one goes
+      # nowhere, but it runs, so the sound tests hear what the app plays.
+      - name: Give Firefox a sound device
+        if: ${{ matrix.browser == 'firefox' }}
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=silent
+          pactl set-default-sink silent
+          pactl list short sinks
+
       - name: E2E
         env:
           WOM_E2E_PREBUILT: '1'

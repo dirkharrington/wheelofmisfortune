@@ -564,6 +564,12 @@ kbd {
   opacity: 0.55;
 }
 
+/* Firefox tells the page nothing about a press on a disabled button, and lets it take the focus away. So the second press
+   of a double-click on Spin goes to what is behind it, where the board can keep the focus in place. */
+.spin-button:disabled {
+  pointer-events: none;
+}
+
 .button-primary {
   background: var(--wom-accent);
   color: var(--wom-on-accent);

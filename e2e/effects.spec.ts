@@ -169,13 +169,14 @@ test.describe('confetti', () => {
       await expect(page.locator('wom-confetti')).toHaveAttribute('aria-hidden', 'true');
       // Over the stage, but never in the way of the pointer.
       await expect(page.locator('.confetti')).toHaveCSS('pointer-events', 'none');
-      await expectNoViolations(page);
       const falling = await size(page);
       // The pieces take the slices' colours, and they really move.
       const first = pieces(page).first();
       await expect(first).toHaveCSS('position', 'absolute');
       await expect(first).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       expect(await first.evaluate((element) => element.getAnimations().length)).toBe(1);
+      // Last, as it can take longer than the pieces do to fall.
+      await expectNoViolations(page);
       await expect(pieces(page)).toHaveCount(0, { timeout: 6000 });
       // The page is no bigger with pieces on it than without.
       expect(await size(page)).toEqual(falling);
