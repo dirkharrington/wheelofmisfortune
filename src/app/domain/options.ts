@@ -98,21 +98,21 @@ export function hasVisibleCharacter(text: string): boolean {
  * blank braille pattern. The few format characters that are drawn (Arabic number signs and their like) are not hidden.
  */
 const HIDDEN_CHARACTER =
-  /(?![\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u{110BD}\u{110CD}])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
+  /(?![\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u{110BD}\u{110CD}])[\u{16FE4}\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\u{13441}\u{13442}\u{1D159}]/u;
 /**
- * A keycap, one of the three flags Unicode recommends writing with tag characters (England, Scotland, Wales: the black
- * flag, then 'gbeng', 'gbsct' or 'gbwls' in tags, then the end tag), or pictures joined into one.
+ * An emoji that Unicode lists as such, with exactly the selectors, joiners and tags it is listed with. A stray one would
+ * make two texts that look the same differ.
  */
-const EMOJI =
-  /[#*0-9]\uFE0F?\u20E3|\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}|\u{E0073}\u{E0063}\u{E0074}|\u{E0077}\u{E006C}\u{E0073})\u{E007F}|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*/gu;
+const EMOJI = new RegExp(String.raw`\p{RGI_Emoji}`, 'gv');
+/** A letter of a script whose spelling uses joiners. In others one would only be hidden. */
+const JOINING_LETTER = String.raw`(?=[\p{sc=Arabic}\p{sc=Syriac}\p{sc=Nko}\p{sc=Mandaic}\p{sc=Devanagari}\p{sc=Bengali}\p{sc=Gurmukhi}\p{sc=Gujarati}\p{sc=Oriya}\p{sc=Tamil}\p{sc=Telugu}\p{sc=Kannada}\p{sc=Malayalam}\p{sc=Sinhala}])\p{L}`;
 /**
- * A letter of a script that uses joiners. Latin, Greek and Cyrillic don't, and there one would make two labels that look
- * the same differ. Nor do the letters that belong to no script, such as the mathematical alphabets.
+ * What such spelling needs. A non-joiner before a letter of those scripts, after any letter or digit (Persian adds
+ * endings to Latin words too). A joiner after such a letter, before another or a mark (Bengali, Sinhala), or at the end
+ * of a word after a Malayalam virama (an older spelling) or an Arabic heh (Hijri dates).
  */
-const JOINING_LETTER = String.raw`(?![\p{sc=Latin}\p{sc=Greek}\p{sc=Cyrillic}\p{sc=Common}])\p{L}`;
-/** A joiner or non-joiner between two such letters, as Persian and Sinhala need; the first may carry marks. */
-const LETTER_JOINER = new RegExp(
-  String.raw`(?<=${JOINING_LETTER}\p{M}*)[\u200C\u200D](?=${JOINING_LETTER})`,
+const SPELLING_JOINER = new RegExp(
+  String.raw`(?<=[\p{L}\p{Nd}]\p{M}*)\u200C(?=${JOINING_LETTER})|(?<=${JOINING_LETTER}\p{M}*)\u200D(?=${JOINING_LETTER}|\p{M})|(?<=[\u0D4D\u0647])\u200D(?![\p{L}\p{M}\u200C\u200D])`,
   'gu',
 );
 
@@ -122,7 +122,7 @@ const LETTER_JOINER = new RegExp(
  */
 export function hidesNothing(text: string): boolean {
   // An emoji is put aside as a symbol, so that a joiner next to it doesn't count as being between letters.
-  return !HIDDEN_CHARACTER.test(text.replace(EMOJI, '\u25A1').replace(LETTER_JOINER, ''));
+  return !HIDDEN_CHARACTER.test(text.replace(EMOJI, '\u25A1').replace(SPELLING_JOINER, ''));
 }
 
 /**

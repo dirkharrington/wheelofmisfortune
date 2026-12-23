@@ -167,6 +167,7 @@ test.describe('wheel links', () => {
     await expect(page.locator('.history-item')).toHaveCount(0);
     await expectFits(page, ['Use this wheel', 'Keep mine']);
 
+    await expect(button(page, 'Use this wheel')).toBeEnabled();
     await page.keyboard.press('Tab');
     await expect(button(page, 'Use this wheel')).toBeFocused();
     await page.keyboard.press('Enter');

@@ -761,10 +761,12 @@ describe('App', () => {
       return result.fragment;
     }
 
-    async function open(fragment: string) {
+    /** By default the first second has passed, so the buttons are on. */
+    async function open(fragment: string, waited = true) {
       platform.fragment = fragment;
       const view = await setup();
       const { fixture, host, store } = view;
+      if (waited) await view.settle();
       const offer = () => host.querySelector('.link-offer');
       const button = (name: string) =>
         required(
@@ -909,6 +911,17 @@ describe('App', () => {
       expect(button('Use this wheel').disabled).toBe(false);
     });
 
+    it('turns both buttons off for the first second, as a page can load one offer over another', async () => {
+      const { button, host, settle, press, current } = await open(linkFor('pizza'), false);
+      expect(button('Use this wheel').disabled).toBe(true);
+      expect(button('Keep mine').disabled).toBe(true);
+      expect(document.activeElement).toBe(host.querySelector('.link-offer h2'));
+      expect(platform.timers.map((t) => t.delayMs)).toEqual([1000]);
+      await settle();
+      await press('Use this wheel');
+      expect(current()).toEqual(['pizza']);
+    });
+
     it('turns both buttons off for a second when another link takes its place', async () => {
       const { button, follow, host, settle, current, press } = await open(linkFor('pizza'));
       button('Keep mine').focus();
@@ -947,11 +960,12 @@ describe('App', () => {
     });
 
     it('leaves another `#` part alone, on start, later and after an answer', async () => {
-      const { offer, refusal, follow, press } = await open('#top');
+      const { offer, refusal, follow, press, settle } = await open('#top');
       expect(offer()).toBeNull();
       expect(refusal()).toBe('');
       expect(platform.fragment).toBe('#top');
       await follow(linkFor('pizza'));
+      await settle();
       await follow('#help');
       expect(offer()).not.toBeNull();
       await press('Keep mine');

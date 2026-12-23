@@ -51,7 +51,8 @@ strip the weights from every saved wheel on its next save or delete.
 | `wheelofmisfortune:wheels:v2` | Saved wheels | `wheelofmisfortune:wheels:v1` |
 | `wheelofmisfortune:settings:v1` | Theme and every setting from groups 5 and 6 | The theme in `wheelofmisfortune:v1`, defaults for the rest |
 
-11. A new key is written with the first change to what it holds, not on start. Only an absent key falls back to `:v1`; a
+11. Until pull request 4.6, a new key is written with the first change to what it holds. From 4.6 on, the first start writes it
+    from the old data (point 17). Only an absent key falls back to `:v1`; a
     damaged one follows the rules of ADR 0004 and 0005, so an old list can't come back by surprise.
 12. The rules for a damaged value stay: a bad option resets the current list, or skips that one saved wheel.
 13. Pull request 3.2a reads and writes the whole option shape, `paused` included, before the interface offers it. No
@@ -116,7 +117,10 @@ Decided after group 3's review, built as pull request 4.3b. It replaces ADR 0004
       one. It stays on the device and no screen shows it.
     - What can still be lost: the same failure when the person then removed every sample option, and a damaged saved wheel,
       which the next save drops from `:wheels:v2`. If all of `:wheels:v2` is damaged, that save starts a new list, and
-      the next start then deletes the old wheels too. The app no longer shows them by then, as point 11 says. A device can run group 3's version once more after 4.3b is released, so
+      the next start then deletes the old wheels too. The app no longer shows them by then, as point 11 says. The
+      rule looks at labels only: if the old list was exactly the samples and a failed read or a damaged `:v2` made the app
+      start over, the old recent results and misfortune mode go with the old key, and so do old results when only those in
+      `:v2` are damaged. A device can run group 3's version once more after 4.3b is released, so
       the first can still happen then.
     - What can stay for good: a usable old list kept for the samples, and an old key, damaged or not, whose new keys never
       become usable. A damaged old key goes as soon as they are. Clearing the site's data removes everything.
@@ -129,7 +133,7 @@ after a release still runs the old version, and after that only a tab that was n
 
 | Situation | Current wheel | Saved wheels |
 |---|---|---|
-| Before the new version's first change | Both use `:v1`. The last tab to write wins, as today | Both use `:v1`, and each save reads first, as today |
+| Before the new version's first change (from 4.6 on: its first start) | Both use `:v1`. The last tab to write wins, as today | Both use `:v1`, and each save reads first, as today |
 | After it | The old tab keeps working on `:v1`. Neither tab can damage the other's data, until the old keys are removed | The same |
 | **What is lost** | **Changes made in the old tab from then on don't reach the new version** | **A wheel saved, replaced or deleted in the old tab from then on is not saved, replaced or deleted in the new version** |
 | **The old keys are removed while an old tab is still open** | **Its next change stores its list under `:v1` again, and the next start of the new version deletes that** | **It finds no saved wheels. A wheel saved there is stored alone, and the next start of the new version deletes it** |

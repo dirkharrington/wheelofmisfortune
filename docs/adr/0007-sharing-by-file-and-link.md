@@ -35,7 +35,11 @@ bring in text written by someone else, and both let text leave the device for th
 5. The rules are those of typed options: normalised labels of 1 to 40 code points without commas, weights 1 to 10, no
    duplicates by label, at most 24 options. Names follow ADR 0005, and no two are equal without case. Labels also need a
    visible character, and hide none: zero-width spaces, word joiners and stray marks are refused. Those that ordinary text
-   needs are fine: joiners between letters of a script that uses them (Persian, Sinhala; never Latin, Greek or Cyrillic) and the marks inside an emoji, as in a red heart, a keycap or a flag. Names in a file hide nothing either, or one could pass for a wheel the person already has. A link with a paused option breaks
+   needs are fine: an emoji exactly as Unicode lists it (a red heart, a keycap, a flag, a family), and joiners where spelling
+   uses them, in Arabic, Syriac, N'Ko, Mandaic and the scripts of India and Sri Lanka. `options.ts` has the exact rule. Known limits: text
+   with Mongolian or Han variant selectors, a text-style selector on a symbol, Khmer zero-width spaces and emoji newer than the
+   browser can be typed and saved but not shared. After an Arabic letter that never joins, a non-joiner can't be seen, and is
+   accepted. Names in a file hide nothing either, or one could pass for a wheel the person already has. A link with a paused option breaks
    the rules too: the offer promises to show the real odds. Stored labels don't get the two visibility checks, because they
    would reset an existing list. So export and Copy link check first: if a label or a name would be refused on the way back in, they
    refuse, name the wheel, and ask for it to be edited. Copy link also needs an option that isn't
@@ -61,8 +65,8 @@ bring in text written by someone else, and both let text leave the device for th
 12. The `#` part is removed after either choice, and at once when the link is refused. A reload before choosing asks again.
     Other `#` parts are ignored and left alone, whatever their length: the prefix is checked first, then the length, and
     only then is anything decoded. In a frame, links aren't read at all (ADR 0008).
-    If a second link replaces the one on offer, both buttons are off for a second and focus goes back to the heading: a page
-    that opened the app can change its `#` part just before a click.
+    Both buttons are off for an offer's first second, and focus goes to the heading: a page that opened the app can change its
+    `#` part, or load it again with another one, just before a click. After a load the app can't tell that it was a swap.
 13. Copying a link writes to the clipboard only on a click. If the browser refuses, the link appears in a read-only field to
     copy by hand. The app never reads the clipboard: pasting a list is the person's own paste event.
 
@@ -102,7 +106,7 @@ clipboard (write only), and `localStorage` (ADR 0005). ASVS 4.0.3 Level 1.
 | Wrong shape, extra fields, `__proto__` | One validator that copies known fields by name | frontend | 5.1.3, 5.1.4, 5.5.3 |
 | Misleading text: direction marks, invisible labels, look-alikes | Labels and names must already be normalised, have a visible character and hide no others. Look-alike letters can't be ruled out; the preview shows every label | frontend | 5.1.3 |
 | A stacked wheel: weights that favour one option | The preview shows every weight, and so do the wheel and the list | frontend | - |
-| A page that opened the app swaps the link just before the click | The buttons pause when the offer changes; Undo afterwards | frontend | 5.1.3 |
+| A page that opened the app swaps the link just before the click | The buttons are off for the first second of every offer; Undo afterwards | frontend | 5.1.3 |
 | A link that changes the wheel on its own | Nothing changes without a click; Undo afterwards | frontend | - |
 | A link that makes our site show offensive text | Accepted: text only, no links or images, shown under a heading that says someone else made it | architect | - |
 | Private words sent by mistake | Paused options and the wheel's name stay out of links; the panel says who can read it | frontend | 8.3.1 |

@@ -19,7 +19,7 @@ import { PLATFORM } from '../platform/platform';
 import { isRepeatClick } from '../repeat-click';
 import { WheelStore } from '../wheel/wheel.store';
 
-/** How long the buttons stay off after one offer takes another's place (ADR 0007). */
+/** How long the buttons stay off after an offer appears (ADR 0007). */
 export const SWAP_PAUSE_MS = 1000;
 
 /**
@@ -114,14 +114,16 @@ export class LinkOffer implements OnInit, OnDestroy {
       this.clear();
       return;
     }
-    const replacing = this.open();
     this.refusal.set('');
     this.offered.set(result.options);
-    if (replacing) this.pause();
+    this.pause();
     afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  /** The offer changed under the pointer, perhaps on purpose, so no click counts for a moment. */
+  /**
+   * A page that opened this one can put another offer under the pointer just before a click, by changing the `#` part or
+   * by loading the page again. After a load nothing tells the two apart, so no offer takes a click for a moment.
+   */
   private pause(): void {
     this.cancelPause?.();
     this.paused.set(true);
