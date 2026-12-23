@@ -42,8 +42,8 @@ strip the weights from every saved wheel on its next save or delete.
 
 ### Storage
 
-10. Three new keys. The `:v1` keys are never written again. They are read until pull request 4.0, which removes them
-    (point 16).
+10. Three new keys. The `:v1` keys are never written again. They are read as long as they exist; from pull request 4.6 they
+    are removed (point 17).
 
 | Key | Holds | Read when it is absent |
 |---|---|---|
@@ -74,16 +74,23 @@ strip the weights from every saved wheel on its next save or delete.
 | `volume` (5.5) | 10 to 100 in steps of 10 | 50 |
 | `confetti` (5.5) | on, off | off |
 
+Reduced motion always means no animation and no confetti, whatever is stored.
+
 ### Removing the old copy
 
-16. Until 4.0, whatever was under `:v1` at the move stays on the device: options, results and saved wheels that the person
-    has since cleared or deleted in the app are still in that old copy. Only clearing the site's data removes it. That is
-    the price of an update that can be taken back, and it is limited in time.
-17. On start, 4.0 writes any new key that is still missing from its `:v1` data, reads all three back, and only then deletes
-    both `:v1` keys. If a write or a read fails it deletes nothing and tries again on the next start. From then on the
-    app no longer reads `:v1`.
-
-Reduced motion always means no animation and no confetti, whatever is stored.
+16. Until pull request 4.6, whatever was under `:v1` at the move stays on the device: options, results and saved wheels that
+    the person has since cleared or deleted in the app are still in that old copy. Only clearing the site's data removes
+    it. That is the price of an update that can be taken back, and it is limited in time.
+17. From 4.6 on, every start looks at the two `:v1` keys, before the stores read anything:
+    - It works on the stored text itself. `readState` won't do: it answers a failed read with the default list, which would
+      then be stored as if it were the person's. If any read throws, nothing is written or deleted.
+    - An old key that doesn't exist is skipped. One that does is replaced by the new keys it feeds: `wheelofmisfortune:v1`
+      by `:v2` and the settings, `wheelofmisfortune:wheels:v1` by `:wheels:v2`.
+    - A new key that is missing is written from the old data and compared with what is read back. **A start that had to
+      write one deletes nothing.**
+    - An old key is deleted only by a start that found all of its new keys already stored.
+    - If a write fails, the old key stays, and the app keeps reading it as before.
+18. This step stays in every later release. Someone may come back after years with only `:v1` data.
 
 ## An older version open beside the new one
 
@@ -93,19 +100,21 @@ after a release still runs the old version, and after that only a tab that was n
 | Situation | Current wheel | Saved wheels |
 |---|---|---|
 | Before the new version's first change | Both use `:v1`. The last tab to write wins, as today | Both use `:v1`, and each save reads first, as today |
-| After it | The old tab keeps working on `:v1`. Neither tab can damage the other's data | The same |
+| After it | The old tab keeps working on `:v1`. Neither tab can damage the other's data, until the old keys are removed | The same |
 | **What is lost** | **Changes made in the old tab from then on don't reach the new version** | **A wheel saved, replaced or deleted in the old tab from then on is not saved, replaced or deleted in the new version** |
+| **The old keys are removed while an old tab is still open** | **Its next change stores its list under `:v1` again, and the next start of the new version deletes that** | **It finds no saved wheels. A wheel saved there is stored alone, and the next start of the new version deletes it** |
 | The old tab reloads | It becomes the new version and shows `:v2` | The same |
 | The release is rolled back | The old version shows the list as it was before the upgrade. `:v2` is kept for the next release | The same |
 | **The release comes back after a rollback** | **`:v2` wins again, so changes made during the rollback disappear from view** | **The same** |
 
 The app shows no message in the "lost" row. The old code is already shipped. The new version could notice, because the
 browser sends a `storage` event to other tabs when `:v1` changes, but that needs a new `Platform` method and a message for
-a case that ends with one reload. Nothing is erased; the old tab's data stays under `:v1`, but no screen shows it. The
+a case that ends with one reload. Until 4.6 nothing is erased; the old tab's data stays under `:v1`, but no screen shows it. From 4.6 on,
+what an old tab stores late is erased. What the new version had already taken over is never touched. The
 release note must say "close or reload other tabs".
 
-So a release that contains 3.2a isn't rolled back: fix it with another release. If a rollback can't be avoided, the
-release that brings the new format back must use new keys and read the newest data first. After 4.0 a rollback to before
+So a release that contains 3.2a isn't rolled back: fix it with another release. No key says when it was
+written, so a later release couldn't tell which copy is newer. After 4.6 a rollback to before
 3.2a would show an empty app.
 
 Two tabs that both run the new version behave as today: the last to write wins for the current wheel, and saved wheels
@@ -121,13 +130,13 @@ read before each write.
 | Draw | One number below the total | Repeat an option in the list: the same odds, but N slices. Floating-point weights: not exact |
 | Current wheel | New key | Same key, objects: an old tab resets the list to the defaults, then saves that. Same key, weights in a second field: an old tab drops the field on its next spin |
 | Saved wheels | New key | Same key (ADR 0005's first idea): one save in an old tab strips every wheel's weights without a word |
-| Old data | Leave it until 4.0 | Delete `:v1` at once: a rollback would show an empty app. Never delete it: cleared words would stay for good. Merge it later: deleted wheels would come back |
+| Old data | Leave it until 4.6 | Delete `:v1` at once: a rollback would show an empty app. Never delete it: cleared words would stay for good. Merge it later: deleted wheels would come back |
 | Settings | Own key, unknown fields kept | With the wheel: every spin in another tab would put old settings back |
 
 ## Consequences
 
 - The module contract goes to 2.0.0, because options change type in most signatures.
-- ADR 0005 counts on "each wheel can be deleted in the app" (ASVS 8.3.2). Between 3.2a and 4.0 that isn't fully true, as
+- ADR 0005 counts on "each wheel can be deleted in the app" (ASVS 8.3.2). Between 3.2a and 4.6 that isn't fully true, as
   point 16 says.
 - A label with nothing visible in it is refused when typed, from 3.2b. Stored ones stay valid, because refusing them would
   reset the list; ADR 0007 says what happens when one is shared.
