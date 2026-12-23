@@ -77,6 +77,33 @@ test.describe('wheel', () => {
     await expect(result(page)).toHaveText('Add at least two options to spin.');
   });
 
+  for (const [name, index] of [
+    ['first', 0],
+    ['last', DEFAULTS.length - 1],
+  ] as const) {
+    test(`removes one option on a double-click on the ${name} one`, async ({ page }) => {
+      await openApp(page);
+      const button = optionItems(page).nth(index).getByRole('button');
+      await button.scrollIntoViewIfNeeded();
+      const box = await button.boundingBox();
+      expect(box).not.toBeNull();
+      if (box === null) return;
+      // By position, as a real mouse does: something else is under the pointer by the second click.
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 30 });
+      await expect(optionItems(page)).toHaveCount(DEFAULTS.length - 1);
+      await page.keyboard.press('Space');
+      await expect(result(page)).toContainText('Fate has chosen:');
+      await expect(optionItems(page)).toHaveCount(DEFAULTS.length - 1);
+    });
+  }
+
+  test('adds once on a double-click on Add', async ({ page }) => {
+    await openApp(page);
+    await page.getByLabel('Add options').fill('pizza');
+    await page.getByRole('button', { name: 'Add', exact: true }).dblclick();
+    await expect(page.locator('#wom-option-status')).toHaveText('Added pizza.');
+  });
+
   test('remembers options, mode and theme after a reload', async ({ page }) => {
     await openApp(page);
     await page.getByLabel('Add options').fill('pizza');

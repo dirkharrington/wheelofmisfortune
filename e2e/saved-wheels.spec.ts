@@ -270,6 +270,25 @@ test.describe('saved wheels', () => {
     );
   });
 
+  test('saves once on a double-click, and never replaces a wheel from another tab', async ({
+    page,
+  }) => {
+    await openApp(page);
+    const field = page.getByLabel('Save this wheel as');
+    const status = page.locator('#wom-wheel-name-status');
+    await field.fill('Lunch');
+    await page.locator('.saved-submit').dblclick();
+    await expect(status).toHaveText('Saved "Lunch".');
+
+    await storeWheels(page, [['Dinner', ['x', 'y']]]);
+    await field.fill('dinner');
+    await page.locator('.saved-submit').dblclick();
+    await expect(status).toHaveText(
+      'A wheel with that name is already saved. Nothing was changed.',
+    );
+    await expect(savedNames(page)).toHaveText(['Dinner']);
+  });
+
   test('deletes one wheel on a double-click', async ({ page }) => {
     await openApp(page);
     await storeWheels(page, [

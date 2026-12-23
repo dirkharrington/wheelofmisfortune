@@ -170,6 +170,28 @@ describe('App', () => {
       expect(host.querySelectorAll('.button-ghost')).toHaveLength(0);
     });
 
+    it('ignores the second click of a double-click, wherever it lands', async () => {
+      const { fixture, host, store, settle } = await setup();
+      store.spin();
+      await settle();
+      const options = store.options();
+      const targets = [
+        required(host.querySelector<HTMLButtonElement>('.option .icon-button')),
+        ...host.querySelectorAll<HTMLButtonElement>('.button-ghost'),
+      ];
+      expect(targets).toHaveLength(3);
+      for (const target of targets) {
+        // As a browser sends it: the press moves focus, and the click has detail 2.
+        target.focus();
+        target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+        await fixture.whenStable();
+        // Focus left on a button would make the next Space press it instead of spinning.
+        expect(document.activeElement).toBe(document.body);
+      }
+      expect(store.options()).toEqual(options);
+      expect(store.history()).toHaveLength(1);
+    });
+
     it('clears the history', async () => {
       const { fixture, host, store, settle } = await setup();
       store.spin();

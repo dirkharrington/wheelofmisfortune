@@ -73,6 +73,20 @@ describe('CommandBar', () => {
     expect(textOf(status)).toBe('Added pizza.');
   });
 
+  it('ignores the second click of a double-click on Add', async () => {
+    const { fixture, status, type, store } = await setup();
+    const add = required(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[type="submit"]'),
+    );
+    await type('pizza');
+    for (const detail of [1, 2]) {
+      add.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+      await fixture.whenStable();
+    }
+    expect(store.options()).toEqual(['pizza']);
+    expect(textOf(status)).toBe('Added pizza.');
+  });
+
   it('adds several options and counts them', async () => {
     const { status, type, submit, store } = await setup();
     await type('a, b, c');

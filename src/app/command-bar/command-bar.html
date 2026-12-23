@@ -19,7 +19,9 @@
         (keydown.escape)="onEscape()"
       />
     </label>
-    <button class="button button-secondary" type="submit">Add</button>
+    <button class="button button-secondary" type="submit" (click)="ignoreRepeatClick($event)">
+      Add
+    </button>
   </div>
   <p id="wom-option-hint" class="command-bar-hint">
     Separate several with commas. <kbd>/</kbd> jumps here from anywhere.

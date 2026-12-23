@@ -15,6 +15,7 @@ import { MAX_OPTIONS } from './domain/options';
 import { buildSlices } from './domain/wheel-geometry';
 import { ignoreKeyRepeat } from './ignore-key-repeat';
 import { PLATFORM } from './platform/platform';
+import { isRepeatClick } from './repeat-click';
 import { SavedWheels } from './saved-wheels/saved-wheels';
 import { type HistoryEntry, isTheme } from './storage/persisted-state';
 import { Wheel } from './wheel/wheel';
@@ -76,6 +77,18 @@ export class App {
     this.store.spin();
   }
 
+  protected remove(label: string, event: MouseEvent): void {
+    if (!this.dropRepeatClick(event)) this.store.remove(label);
+  }
+
+  protected clear(event: MouseEvent): void {
+    if (!this.dropRepeatClick(event)) this.store.clear();
+  }
+
+  protected clearHistory(event: MouseEvent): void {
+    if (!this.dropRepeatClick(event)) this.store.clearHistory();
+  }
+
   /** After a load, so that the next Space spins the new wheel. Focus stays put when Spin is disabled. */
   protected focusSpin(): void {
     afterNextRender(
@@ -102,6 +115,13 @@ export class App {
 
   protected isoOf(entry: HistoryEntry): string {
     return new Date(entry.atMs).toISOString();
+  }
+
+  /** There is no undo here. Focus must not stay on the button either: the next Space would press it, not spin. */
+  private dropRepeatClick(event: MouseEvent): boolean {
+    if (!isRepeatClick(event)) return false;
+    (event.currentTarget as HTMLElement).blur();
+    return true;
   }
 
   /** Space spins and "/" focuses the option bar, unless a field or button has focus or a modifier is held. */
