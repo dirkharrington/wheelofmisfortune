@@ -54,7 +54,8 @@ jobs:
     name: Live site serves the checked build
     needs: [ci, deploy]
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    # The check itself waits up to 11 minutes for an old copy to leave the cache.
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
