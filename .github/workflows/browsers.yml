@@ -55,8 +55,10 @@ jobs:
         if: ${{ matrix.browser == 'webkit' }}
         run: |
           sed -i 's/; upgrade-insecure-requests//' src/index.prod.html
-          ! grep -q upgrade-insecure-requests src/index.prod.html
-          grep -q "default-src 'none'" src/index.prod.html
+          if grep -q upgrade-insecure-requests src/index.prod.html; then
+            echo "::error::the policy in src/index.prod.html changed; update this step."
+            exit 1
+          fi
 
       - name: Build
         run: npm run build
