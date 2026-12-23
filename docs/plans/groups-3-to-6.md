@@ -2,7 +2,7 @@
 
 - Status: **Approved** by the user on 2026-12-22, with the decisions at the end
 - Decisions: ADR 0006 (options, storage, settings), 0007 (files, links, privacy), 0008 (framing), 0009 (browser features)
-- Contract: `contracts/modules.md` 2.0.0 (breaking) and the schemas it lists
+- Contract: `contracts/modules.md` 3.0.0 and the schemas it lists
 - Builder: at most one ux-frontend for each group. No backend, no new dependencies, no change to the security policy
 
 ## Goal
@@ -80,12 +80,15 @@ inside a group runs in parallel: the rows share files.
 | 4.1 | Paste a list, one option per line | `options.spec.ts`: lines, commas and both. `command-bar.spec.ts`: a paste over the limit is refused whole, not cut | `src/app/domain/options.ts`, `src/app/command-bar/*`, `e2e/wheel.spec.ts` |
 | 4.2 | Rename and move saved wheels | `saved-wheels.store.spec.ts`: with another tab's change in storage first, both changes survive; `exists`, `missing` | `src/app/saved-wheels/*`, `src/styles.css`, `e2e/saved-wheels.spec.ts` |
 | 4.3 | Starter wheels | `starters.spec.ts`: every one passes the option rules. `app.spec.ts`: one click, then Undo | `src/app/domain/starters.ts`, `src/app/options/*` or `src/app/saved-wheels/*` |
+| 4.3b (new) | Nothing is saved over a list that couldn't be read, and the page says when changes aren't kept (ADR 0006) | `persisted-state.spec.ts`: null on a throwing read of either key, the defaults without storage; `atMs` at and above the maximum. `wheel.store.spec.ts`: after a failed read no change is written, even once reads work again; `saving` follows each write. `app.spec.ts`: both messages, and the message goes after a write that works | `src/app/storage/persisted-state.ts`, `src/app/wheel/wheel.store.ts`, `src/app/app.ts`, `app.html` or `src/app/options/*`, `src/styles.css` |
 | 4.4 | Export and import a file; the new privacy wording | `portable.spec.ts`: the round trip of ten full wheels with the longest labels fits the limit and loses nothing; each rule broken once; a stored invisible label makes export refuse and name the wheel; unknown field, higher version, `__proto__`. `platform.spec.ts`: a file over the limit is never read. `saved-wheels.store.spec.ts`: a refused import writes nothing. `e2e/sharing.spec.ts`: save and open a file under the real policy, in all three browsers | `src/app/domain/portable.ts`, `saved-wheel.ts`, `options.ts`, `src/app/platform/platform.ts`, `src/app/testing/fake-platform.ts`, `src/app/saved-wheels/*`, `src/app/app.html` (footer), `README.md`, `e2e/sharing.spec.ts` |
 | 4.5 | Share by link | `portable.spec.ts`: the length is checked before decoding; the largest wheel fits; paused options are left out, and a link that has one is refused; a long `#` part that isn't ours is left alone. `app.spec.ts`: nothing changes before the click, the `#` part goes after either answer and at once when refused, other `#` parts stay. `e2e/sharing.spec.ts`: a full link, a cut link, a hostile label, a changed `#` in an open tab, the clipboard refused; axe on the offer | `src/app/domain/portable.ts`, `src/app/platform/platform.ts`, `src/app/testing/fake-platform.ts`, a new `src/app/sharing/`, `src/app/app.ts`, `app.html`, `src/styles.css`, `e2e/sharing.spec.ts` |
-| 4.6 (new) | The `:v1` keys are removed (ADR 0006, points 16 to 18) | `old-keys.spec.ts`: a start that wrote a new key deletes nothing; the next one does; a read that throws, a full storage and a write that doesn't read back all leave everything; a missing old key writes nothing; the old theme survives. `e2e/upgrade.spec.ts`: two starts from `:v1` data, and one with an old tab writing in between | `src/app/storage/old-keys.ts`, the stores' start, `e2e/upgrade.spec.ts` |
+| 4.6 (new) | The `:v1` keys are removed (ADR 0006, points 16 to 18) | `old-keys.spec.ts`: a start that wrote a new key deletes nothing; the next one does; a read that throws, a full storage and a write that doesn't read back all leave everything; a missing old key writes nothing; a damaged new key keeps the old one, and for `:v2` also after the next change; a sample option that the old list lacks keeps the old wheel; each old key on its own; a settings value over 4,096 characters, a repeated wheel name and an eleventh wheel aren't usable; the theme moves even when the old list is damaged; a damaged old key never stores the defaults; the old theme survives. `e2e/upgrade.spec.ts`: two starts from `:v1` data, and one with an old tab writing in between | `src/app/storage/old-keys.ts`, the stores' start, `e2e/upgrade.spec.ts` |
 
 - The option bar is an `<input>`, which joins pasted lines, and its `maxlength` cuts a long paste without a word. 4.1 handles
   the paste event itself, turns line breaks into commas, and drops `maxlength` in favour of the message.
+- 4.1 also fixes two small leftovers: the bar can keep its text when an option is typed and submitted within one frame, and an
+  open edit keeps saying "no longer on the wheel" after Undo has brought the option back.
 - The file field needs its value reset after each choice, or choosing the same file again does nothing.
 
 ### Group 5: Draws and show
@@ -121,7 +124,7 @@ None.
 ## Review and release
 
 - One devsecops review at the top of each stack. Group 3: ADR 0006. Group 4: the threat model in ADR 0007, ADR 0008, and points 16 to 18 of
-  ADR 0006.
+  ADR 0006 with its section on failing storage.
   Groups 5 and 6: ADR 0009.
 - Before group 4's review, the main session changes `docs/security/accepted-risks.md` to the wording in ADR 0008.
 - A release that contains 3.2a is fixed forward, not rolled back (ADR 0006).
@@ -134,6 +137,7 @@ None.
 - 3.2 (L) becomes 3.2a (M: model and storage) and 3.2b (M: weights). Only 3.2a can affect stored data, so it deserves a
   review of its own size.
 - 3.4 drops to S, because 3.2a brings the model. 4.4 grows to L, because it builds the format that 4.5 (then M) reuses.
+- 4.3b is new (S), from group 3's review. It has to ship before or with 4.6.
 - 4.0 is new (S), at the bottom of group 4. 4.6 is new (S), at the top: it is the only step that deletes data, so it can be
   dropped alone.
 
