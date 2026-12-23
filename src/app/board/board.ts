@@ -43,6 +43,7 @@ function isInteractive(target: EventTarget | null): boolean {
     class: 'board',
     '(document:keydown)': 'onKeydown($event)',
     '(document:mousedown)': 'onMousedown($event)',
+    '(document:click)': 'onClick($event)',
   },
 })
 export class Board {
@@ -104,6 +105,18 @@ export class Board {
       isRepeatClick(event) &&
       focused !== event.target &&
       focused?.matches('button, .option-edit input')
+    ) {
+      event.preventDefault();
+    }
+  }
+
+  /** A label hands focus to its field on the click, not the press, so a second click on one is stopped here. */
+  protected onClick(event: MouseEvent): void {
+    const target = event.target as Element;
+    if (
+      isRepeatClick(event) &&
+      target.closest('label') &&
+      target.ownerDocument.activeElement?.matches('button')
     ) {
       event.preventDefault();
     }

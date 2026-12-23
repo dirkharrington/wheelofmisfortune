@@ -71,7 +71,7 @@
         />
         <span>Misfortune mode: remove the winner after each spin</span>
       </label>
-      <wom-option-list (needsFocus)="focusBar()" />
+      <wom-option-list (needsFocus)="focusBar()" (loaded)="focusSpin()" />
     </section>
 
     <wom-saved-wheels (loaded)="focusSpin()" />

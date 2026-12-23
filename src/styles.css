@@ -688,6 +688,18 @@ kbd {
   flex-wrap: nowrap;
 }
 
+.starters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wom-space-2);
+}
+
+.starters-title {
+  flex-basis: 100%;
+  font-weight: var(--wom-weight-bold);
+}
+
 .option-weight {
   flex: none;
   color: var(--wom-text-muted);

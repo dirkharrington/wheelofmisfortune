@@ -170,3 +170,19 @@
   </button>
 </div>
 }
+<div class="starters" role="group" aria-labelledby="wom-starters-title">
+  <span id="wom-starters-title" class="starters-title">Starter wheels</span>
+  @for (starter of starters; track starter.name) {
+  <button
+    #starterButton
+    type="button"
+    class="button button-ghost"
+    [disabled]="store.spinning()"
+    [attr.aria-label]="starter.name + ' starter wheel'"
+    (click)="loadStarter(starter, $event)"
+    (keydown)="ignoreKeyRepeat($event)"
+  >
+    {{ starter.name }}
+  </button>
+  }
+</div>

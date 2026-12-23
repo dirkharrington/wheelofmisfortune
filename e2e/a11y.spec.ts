@@ -34,6 +34,14 @@ test.describe('accessibility (axe)', () => {
       await expectNoViolations(page);
     });
 
+    test(`a starter wheel loaded with Undo showing, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await page.getByRole('button', { name: 'Dinner starter wheel' }).click();
+      await expect(page.getByText('Loaded the "Dinner" starter wheel.')).toBeVisible();
+      await expectNoViolations(page);
+    });
+
     test(`a pasted list, then a paste that is too long, ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       await openApp(page);

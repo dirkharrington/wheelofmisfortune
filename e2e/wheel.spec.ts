@@ -284,9 +284,9 @@ test.describe('wheel', () => {
   test('never switches misfortune mode on by a double-click on an option', async ({ page }) => {
     await openApp(page);
     const box = page.getByLabel('Misfortune mode: remove the winner after each spin');
-    // On a phone, the end of the page leaves the first row above the screen. A taller one keeps it in reach.
+    // The end of the page can leave the first row above the screen. A taller screen keeps it in reach.
     const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-    if (width < 1024) await page.setViewportSize({ width, height: height + 240 });
+    await page.setViewportSize({ width, height: height + (width < 1024 ? 240 : 120) });
     // Removing a row shortens the page. At its end everything then moves down, and the box can land under the pointer.
     for (let up = 0; up <= 40; up += 8) {
       await page.evaluate(() => {
@@ -401,4 +401,14 @@ test('plain pasted text behaves as usual, undo included, and too much is refused
   await page.keyboard.press('ControlOrMeta+v');
   await expect(bar).toHaveValue('pizza ');
   await expect(page.getByText('Nothing was pasted.')).toBeVisible();
+});
+
+test('a starter wheel loads with one click, and Undo brings the list back', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Yes or no starter wheel' }).click();
+  await expect(page.getByRole('button', { name: 'Spin' })).toBeFocused();
+  await expect(optionItems(page)).toHaveCount(2);
+  await optionsPanel(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'Yes or no starter wheel' })).toBeFocused();
+  await expect(optionItems(page)).toHaveText(DEFAULTS.map((label) => new RegExp(label)));
 });

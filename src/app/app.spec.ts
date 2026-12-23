@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { PLATFORM } from './platform/platform';
@@ -239,7 +239,7 @@ describe('App', () => {
       await fixture.whenStable();
       expect(store.options()).toEqual([]);
       expect(textOf(required(host.querySelector('.option-empty')))).toBe('No options yet.');
-      expect(host.querySelectorAll('.button-ghost')).toHaveLength(0);
+      expect(host.querySelector('.option-actions')).toBeNull();
     });
 
     it('ignores the second click of a double-click, wherever it lands', async () => {
@@ -574,6 +574,129 @@ describe('App', () => {
         expect(event.defaultPrevented).toBe(false);
       }
       expect(store.spinning()).toBe(false);
+    });
+  });
+
+  it('stops a second click on a label from taking focus from a button', async () => {
+    const { host, spinButton } = await setup();
+    document.body.append(host);
+    const label = required(host.querySelector('.command-bar-label'));
+    const click = (detail: number) => {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, detail });
+      label.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    spinButton.focus();
+    expect(click(1)).toBe(false);
+    spinButton.focus();
+    expect(click(2)).toBe(true);
+    spinButton.blur();
+    expect(click(2)).toBe(false);
+    host.remove();
+  });
+
+  describe('starter wheels', () => {
+    async function withStarters() {
+      const view = await setup();
+      document.body.append(view.host);
+      const click = async (element: HTMLElement, detail = 1) => {
+        element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+        await view.fixture.whenStable();
+      };
+      const starter = (name: string) =>
+        required(
+          view.host.querySelector<HTMLButtonElement>(`[aria-label="${name} starter wheel"]`),
+        );
+      const undo = () =>
+        required(view.host.querySelector<HTMLButtonElement>('wom-option-list .undo-status button'));
+      const status = () => textOf(required(view.host.querySelector('.options-status')));
+      const labels = () => labelsOf(view.store.options());
+      return { ...view, click, starter, undo, status, labels };
+    }
+
+    afterEach(() => {
+      document.querySelector('body > wom-root, body > div')?.remove();
+    });
+
+    const before = labelsOf(defaultState().options);
+
+    it('loads with one click, moves to Spin, and Undo brings the list back', async () => {
+      const { click, starter, undo, status, labels, spinButton } = await withStarters();
+      await click(starter('Yes or no'));
+      expect(labels()).toEqual(['Yes', 'No']);
+      expect(status()).toBe('Loaded the "Yes or no" starter wheel. You can undo this.');
+      expect(document.activeElement).toBe(spinButton);
+
+      await click(undo());
+      expect(labels()).toEqual(before);
+      expect(status()).toBe('Your earlier options are back.');
+      expect(document.activeElement).toBe(starter('Yes or no'));
+    });
+
+    it('keeps the way back to the first list after a second and a third starter', async () => {
+      const { click, starter, undo, labels } = await withStarters();
+      await click(starter('Dinner'));
+      await click(starter('Chores'));
+      await click(starter('Yes or no'));
+      await click(undo());
+      expect(labels()).toEqual(before);
+    });
+
+    it('undoes to the starter once it has been changed', async () => {
+      const { click, starter, undo, labels, store, fixture } = await withStarters();
+      await click(starter('Yes or no'));
+      store.add('Maybe');
+      await fixture.whenStable();
+      await click(starter('Dinner'));
+      await click(undo());
+      expect(labels()).toEqual(['Yes', 'No', 'Maybe']);
+    });
+
+    it('changes nothing, and keeps the Undo, when the starter is already loaded', async () => {
+      const { click, starter, undo, status, labels, spinButton } = await withStarters();
+      await click(starter('Dinner'));
+      await click(starter('Dinner'));
+      expect(status()).toBe('The "Dinner" starter wheel is already loaded.');
+      expect(document.activeElement).toBe(spinButton);
+      await click(undo());
+      expect(labels()).toEqual(before);
+    });
+
+    it('brings back an empty list too, with focus on the starter', async () => {
+      const { click, starter, undo, labels, store, fixture } = await withStarters();
+      store.clear();
+      await fixture.whenStable();
+      await click(starter('Dinner'));
+      await click(undo());
+      expect(labels()).toEqual([]);
+      expect(document.activeElement).toBe(starter('Dinner'));
+    });
+
+    it('takes a second click as nothing but the move to Spin after a load', async () => {
+      const { click, starter, labels, spinButton } = await withStarters();
+      starter('Dinner').focus();
+      await click(starter('Dinner'), 2);
+      expect(labels()).toEqual(before);
+      expect(document.activeElement).toBe(starter('Dinner'));
+      await click(starter('Dinner'));
+      starter('Chores').focus();
+      await click(starter('Chores'), 2);
+      expect(labels()[0]).toBe('Pizza');
+      expect(document.activeElement).toBe(spinButton);
+    });
+
+    it('does nothing while the wheel spins, and ignores a held Enter', async () => {
+      const { click, starter, labels, store, key, fixture } = await withStarters();
+      expect((await key(starter('Dinner'), { key: 'Enter', repeat: true })).defaultPrevented).toBe(
+        true,
+      );
+      const button = starter('Dinner');
+      store.spin();
+      await click(button);
+      expect(labels()).toEqual(before);
+      await fixture.whenStable();
+      expect(button.disabled).toBe(true);
     });
   });
 
