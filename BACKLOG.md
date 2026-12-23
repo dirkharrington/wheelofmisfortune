@@ -28,12 +28,13 @@ After group 3, because the portable format carries weights. Files: `src/app/save
 
 | PR | Feature | Size | Done when |
 |---|---|---|---|
-| 4.0 | Don't run inside another site's frame; read real globals only in `platform.ts`; remove the old storage keys | M | A page that frames the app gets no wheel and no button; a policy test fails on `window` elsewhere |
+| 4.0 | Don't run inside another site's frame; read real globals only in `platform.ts` | S | A page that frames the app gets no wheel and no button; ESLint refuses `window` elsewhere |
 | 4.1 | Paste a list with one option per line | S | Lines and commas both work, all or nothing |
 | 4.2 | Rename and reorder saved wheels | M | Safe with two tabs open |
 | 4.3 | Starter wheels: dinner, chores, yes or no | S | One click to load, with Undo |
 | 4.4 | Export and import saved wheels as a file | L | A round trip loses nothing; a file over the size limit is refused before it is parsed; a bad file changes nothing |
 | 4.5 | Share a wheel by link | M | The wheel sits after `#`, so it isn't sent to the server; a link over the size limit is refused before it is parsed; labels follow the usual rules; the visitor confirms before it replaces theirs, and the `#` part is cleared either way |
+| 4.6 | Remove the old copy of people's data from before 3.2a | S | Deleted only by a start that found the new copy already stored; a failed read or a full storage deletes nothing |
 
 ## Group 5: Draws and show
 
