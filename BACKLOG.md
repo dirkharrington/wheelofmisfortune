@@ -1,23 +1,11 @@
 # Backlog
 
 Features not built yet, grouped so that each group is one stack of pull requests, one security review and one deploy.
-Work on one group at a time: 5, then 6. Groups 1 (safety net), 2 (design), 3 (better options) and 4 (lists and
-sharing) are done: `docs/plans/groups-3-to-6.md` has the design, files and checks for every row below.
+Groups 1 (safety net), 2 (design), 3 (better options), 4 (lists and sharing) and 5 (draws and show) are done. Group 6
+is next: `docs/plans/groups-3-to-6.md` has the design, files and checks for every row below.
 
 **Size:** S = a few files. M = one area with new tests. L = several areas. Each row is one pull request, stacked in the
 order shown. The riskiest is last where possible, so it can be dropped without touching the rest.
-
-## Group 5: Draws and show
-
-Files: `src/app/wheel/`, `src/app/board/`, `src/styles.css`, `src/app/platform/platform.ts`.
-
-| PR | Feature | Size | Done when |
-|---|---|---|---|
-| 5.1 | Skip the animation, and choose the spin length | S | The winner is still the one already drawn (ADR 0003) |
-| 5.2 | Draw several winners, or put every option in order | M | No repeats; the result can be copied |
-| 5.3 | Split the options into teams | M | Team sizes differ by at most one |
-| 5.4 | Full-screen presenter view | M | The wheel and winner are readable across a room; Esc leaves |
-| 5.5 | Sound and confetti: a synthesised tick while spinning and a sting on the result (Web Audio, no audio files) | L | Off until turned on; volume and mute; no confetti with reduced motion |
 
 ## Group 6: Look and access
 
@@ -50,8 +38,6 @@ build, and most reviews logged between 0.09 M and 0.73 M.
 - Review once per stack, at its top commit, over the full diff against `main`.
 - Deploy once and update the wiki once per stack.
 - Every pull request passes `npm run check` on its own, so it is a safe place to stop. Resume from `.team/progress.md`.
-
-Groups 5 and 6 both change `src/app/board/` and `styles.css`, so don't run them at the same time.
 
 ## Stacking rules
 
