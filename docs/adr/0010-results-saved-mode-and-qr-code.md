@@ -4,6 +4,7 @@
 - Date: 2026-12-23
 - Changes: ADR 0004 and 0006 (results), ADR 0005 points 2 and 10 (what a saved wheel holds), ADR 0007 (its last consequence)
 - Plan: `docs/plans/group-7.md`
+- ADR 0011 moves the messages quoted here into a catalogue. Their English wording stays
 
 ## Context
 

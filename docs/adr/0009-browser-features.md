@@ -2,6 +2,7 @@
 
 - Status: **Accepted** (2026-12-22, by the user)
 - Date: 2026-12-22
+- ADR 0011 adds `languages` and `setPageLanguage` to `Platform`
 
 ## Context
 
