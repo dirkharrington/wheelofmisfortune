@@ -69,6 +69,10 @@ test.describe('upgrade from the earlier storage', () => {
   test('keeps the new data when an old tab writes in between', async ({ page }) => {
     await openUpgraded(page);
     await page.getByRole('button', { name: 'Remove laundry' }).click();
+    // Focus moves to Undo a moment later, and would take the Enter meant for the name field.
+    await expect(
+      page.locator('wom-option-list').getByRole('button', { name: 'Undo' }),
+    ).toBeFocused();
     await saveWheel(page, 'Today');
     await page.getByLabel('Theme').selectOption('light');
 

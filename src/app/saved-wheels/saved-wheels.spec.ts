@@ -1024,6 +1024,19 @@ describe('SavedWheels', () => {
       expect(textOf(status)).toBe('Your earlier options are back. Misfortune mode is off again.');
     });
 
+    it('is no longer named once it is changed by hand, while the options can still be undone', async () => {
+      const { store, status, click, button, undoButton, stable } = await attached({
+        ...wheel('A', 'x'),
+        eliminate: true,
+      });
+      await click(button('Load A'));
+      store.setEliminate(false);
+      await stable();
+      expect(textOf(status)).toBe('Loaded "A". You can undo this.');
+      await click(undoButton());
+      expect(textOf(status)).toBe('Your earlier options are back.');
+    });
+
     it('is all that is said when only the mode was loaded and undone', async () => {
       const { store, status, click, button, undoButton } = await attached(same('Off', false));
       store.setEliminate(true);

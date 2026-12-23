@@ -43,6 +43,8 @@ interface Status {
   offersUndo?: boolean;
   /** The last action loaded a wheel. */
   load?: boolean;
+  /** The misfortune mode that `text` names, and what to say once it is no longer that. */
+  mode?: { is: boolean; otherwise: string };
 }
 
 /** A file's wheels, and what importing them would do, waiting for a yes. */
@@ -125,7 +127,12 @@ export class SavedWheels {
   /** The outcome of the last action, or what Enter would do with the current text. */
   protected readonly status = computed<Status>(() => {
     const outcome = this.outcome();
-    if (outcome !== null && (!outcome.offersUndo || this.store.canUndo())) return outcome;
+    if (outcome !== null && (!outcome.offersUndo || this.store.canUndo())) {
+      const { mode } = outcome;
+      return mode === undefined || mode.is === this.wheelStore.eliminate()
+        ? outcome
+        : { ...outcome, text: mode.otherwise };
+    }
     const value = this.value();
     if (value.trim() === '') return { text: '', error: false };
     const check = checkSave(value, this.wheelStore.options(), this.store.wheels());
@@ -185,12 +192,15 @@ export class SavedWheels {
     const undoable = this.store.canUndo();
     this.undoesImport = false;
     const offer = undoable ? ' You can undo this.' : '';
-    const mode =
-      result.eliminate === undefined
-        ? ''
-        : ` Misfortune mode is now ${result.eliminate ? 'on' : 'off'}.`;
+    const loaded = `Loaded "${result.name}".`;
+    const { eliminate } = result;
     this.outcome.set({
-      text: `Loaded "${result.name}".${mode}${offer}`,
+      ...(eliminate === undefined
+        ? { text: loaded + offer }
+        : {
+            text: `${loaded} Misfortune mode is now ${eliminate ? 'on' : 'off'}.${offer}`,
+            mode: { is: eliminate, otherwise: loaded + offer },
+          }),
       error: false,
       offersUndo: undoable,
       load: true,
