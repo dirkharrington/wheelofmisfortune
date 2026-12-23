@@ -13,6 +13,10 @@ name: ci
 on:
   pull_request:
   workflow_call:
+    outputs:
+      digests:
+        description: SHA-256 of every file in the checked build, as JSON; pages.yml compares the live site with it
+        value: ${{ jobs.static.outputs.digests }}
 
 permissions:
   contents: read
@@ -26,6 +30,8 @@ jobs:
     name: Audits, lint, typecheck, build and build-output gate
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      digests: ${{ steps.digests.outputs.digests }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,6 +65,10 @@ jobs:
 
       - name: Build-output gate (CSP and referrer meta, base, no inline code or styles, no source maps)
         run: node scripts/check-dist.mjs dist
+
+      - name: Fingerprint the build
+        id: digests
+        run: node scripts/check-live.mjs digest dist >>"$GITHUB_OUTPUT"
 
       # pages.yml deploys exactly this checked build. Pull requests never upload it.
       - name: Upload Pages artifact
