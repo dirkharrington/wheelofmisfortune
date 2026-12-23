@@ -12,17 +12,24 @@ import {
 } from '@angular/core';
 import { CommandBar } from './command-bar/command-bar';
 import { MAX_OPTIONS } from './domain/options';
-import { buildSlices } from './domain/wheel-geometry';
 import { ignoreKeyRepeat } from './ignore-key-repeat';
+import { OptionList } from './options/option-list';
 import { PLATFORM } from './platform/platform';
-import { ignoreRepeatClick, isRepeatClick } from './repeat-click';
+import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from './repeat-click';
 import { SavedWheels } from './saved-wheels/saved-wheels';
-import { type HistoryEntry, isTheme } from './storage/persisted-state';
+import { SettingsStore } from './settings/settings.store';
+import type { HistoryEntry } from './storage/persisted-state';
 import { Wheel } from './wheel/wheel';
 import { WheelStore } from './wheel/wheel.store';
 
 /** Elements that handle Space and "/" themselves; the global shortcuts leave them alone. */
 const INTERACTIVE = 'input, textarea, select, button, a[href], [contenteditable]';
+
+/** What a panel last did, shown while the list it describes is still the current one. */
+interface Status {
+  text: string;
+  of: readonly HistoryEntry[];
+}
 
 function isInteractive(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(INTERACTIVE) !== null;
@@ -30,21 +37,28 @@ function isInteractive(target: EventTarget | null): boolean {
 
 @Component({
   selector: 'wom-root',
-  imports: [Wheel, CommandBar, SavedWheels],
+  imports: [Wheel, CommandBar, OptionList, SavedWheels],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'app',
     '[attr.data-theme]': 'resolvedTheme()',
     '(document:keydown)': 'onKeydown($event)',
+    '(document:mousedown)': 'onMousedown($event)',
   },
 })
 export class App {
   protected readonly store = inject(WheelStore);
+  protected readonly settingsStore = inject(SettingsStore);
   private readonly platform = inject(PLATFORM);
   private readonly injector = inject(Injector);
   private readonly commandBar = viewChild.required(CommandBar);
   private readonly spinButton = viewChild.required<ElementRef<HTMLButtonElement>>('spinButton');
+  private readonly historyUndoButton =
+    viewChild<ElementRef<HTMLButtonElement>>('historyUndoButton');
+  private readonly clearHistoryButton =
+    viewChild<ElementRef<HTMLButtonElement>>('clearHistoryButton');
+  private readonly historyOutcome = signal<Status | null>(null);
   private readonly systemDark = signal(this.platform.prefersDark());
   private readonly timeFormat = new Intl.DateTimeFormat(undefined, {
     hour: 'numeric',
@@ -59,10 +73,13 @@ export class App {
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ] as const;
-  protected readonly slices = computed(() => buildSlices(this.store.options()));
+  protected readonly historyStatus = computed(() => {
+    const outcome = this.historyOutcome();
+    return outcome?.of === this.store.history() ? outcome.text : '';
+  });
   /** The theme in effect: the saved preference, or the system's when that is "system". */
   protected readonly resolvedTheme = computed(() => {
-    const theme = this.store.theme();
+    const { theme } = this.settingsStore.settings();
     if (theme !== 'system') return theme;
     return this.systemDark() ? 'dark' : 'light';
   });
@@ -79,16 +96,35 @@ export class App {
     if (!isRepeatClick(event)) this.store.spin();
   }
 
-  protected remove(label: string, event: MouseEvent): void {
-    if (!this.dropRepeatClick(event)) this.store.remove(label);
-  }
-
-  protected clear(event: MouseEvent): void {
-    if (!this.dropRepeatClick(event)) this.store.clear();
-  }
-
   protected clearHistory(event: MouseEvent): void {
-    if (!this.dropRepeatClick(event)) this.store.clearHistory();
+    if (dropRepeatClick(event, this.historyUndoButton())) return;
+    this.store.clearHistory();
+    this.historyOutcome.set({
+      text: 'Cleared recent results. You can undo this.',
+      of: this.store.history(),
+    });
+    this.focusAfterRender(() => this.historyUndoButton());
+  }
+
+  protected undoHistory(event: MouseEvent): void {
+    if (isRepeatClick(event) || !this.store.undoHistory()) return;
+    this.historyOutcome.set({ text: 'Your recent results are back.', of: this.store.history() });
+    this.focusAfterRender(() => this.clearHistoryButton());
+  }
+
+  /**
+   * The second press of a double-click can land where nothing takes focus, which would leave it on the page, where
+   * Space spins. So a button or an edit field that has focus keeps it. Inside the field itself the press selects a word.
+   */
+  protected onMousedown(event: MouseEvent): void {
+    const focused = document.activeElement;
+    if (
+      isRepeatClick(event) &&
+      focused !== event.target &&
+      focused?.matches('button, .option-edit input')
+    ) {
+      event.preventDefault();
+    }
   }
 
   /** After a load, so that the next Space spins the new wheel. Focus stays put when Spin is disabled. */
@@ -102,9 +138,14 @@ export class App {
     );
   }
 
+  protected focusBar(): void {
+    this.commandBar().focus();
+  }
+
   protected onThemeChange(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
-    if (isTheme(value)) this.store.setTheme(value);
+    const theme = this.themes.find((choice) => choice.value === value)?.value;
+    if (theme) this.settingsStore.set({ theme });
   }
 
   protected onEliminateChange(event: Event): void {
@@ -119,11 +160,13 @@ export class App {
     return new Date(entry.atMs).toISOString();
   }
 
-  /** There is no undo here. Focus must not stay on the button either: the next Space would press it, not spin. */
-  private dropRepeatClick(event: MouseEvent): boolean {
-    if (!isRepeatClick(event)) return false;
-    (event.currentTarget as HTMLElement).blur();
-    return true;
+  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
+    afterNextRender(
+      () => {
+        target()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Space spins and "/" focuses the option bar, unless a field or button has focus or a modifier is held. */

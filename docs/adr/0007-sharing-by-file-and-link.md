@@ -34,7 +34,8 @@ bring in text written by someone else, and both let text leave the device for th
    nobody is there to ask; here the person can be told.
 5. The rules are those of typed options: normalised labels of 1 to 40 code points without commas, weights 1 to 10, no
    duplicates by label, at most 24 options. Names follow ADR 0005, and no two are equal without case. Labels also need a
-   visible character, and no invisible character inside except those that join an emoji. A link with a paused option breaks
+   visible character, and hide none: zero-width spaces, word joiners and stray marks are refused. Those that ordinary text
+   needs are fine: joiners between letters (Persian, Sinhala) and the marks inside an emoji, as in a red heart, a keycap or a flag. A link with a paused option breaks
    the rules too: the offer promises to show the real odds. Stored labels don't get the two visibility checks, because they
    would reset an existing list. So export and Copy link check first: if a label would be refused on the way back in, they
    refuse, name the wheel, and ask for the option to be edited or removed. Copy link also needs an option that isn't

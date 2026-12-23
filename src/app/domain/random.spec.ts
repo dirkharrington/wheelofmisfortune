@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type FillRandom, randomFraction, randomIndex } from './random';
+import { type FillRandom, randomFraction, randomIndex, drawWeighted, shuffled } from './random';
 
 /** A FillRandom that returns the given values in turn. */
 function sequence(...values: number[]): FillRandom {
@@ -42,5 +42,55 @@ describe('randomFraction', () => {
   it('returns thousandths in [0, 1)', () => {
     expect(randomFraction(sequence(0))).toBe(0);
     expect(randomFraction(sequence(1999))).toBe(0.999);
+  });
+});
+
+describe('drawWeighted', () => {
+  it.each([
+    [[1, 1, 1]],
+    [[2, 1]],
+    [[1, 10, 3, 1, 7]],
+    [Array.from({ length: 24 }, (_, i) => (i % 10) + 1)],
+  ])('lets each of %j win exactly its weight over every draw below the total', (weights) => {
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    const wins = weights.map(() => 0);
+    for (let draw = 0; draw < total; draw += 1) {
+      let calls = 0;
+      const winner = drawWeighted(weights, (array) => {
+        calls += 1;
+        array[0] = draw;
+        return array;
+      });
+      expect(calls).toBe(1);
+      wins[winner] = (wins[winner] ?? 0) + 1;
+    }
+    expect(wins).toEqual(weights);
+  });
+});
+
+describe('shuffled', () => {
+  it('gives each order of three once over every possible draw', () => {
+    const orders: string[] = [];
+    // The first item takes no draw; the second has two places and the third three.
+    for (let second = 0; second < 2; second += 1) {
+      for (let third = 0; third < 3; third += 1) {
+        const draws = [second, third];
+        const order = shuffled(3, (array) => {
+          array[0] = draws.shift() ?? Number.NaN;
+          return array;
+        });
+        expect(draws).toEqual([]);
+        orders.push(order.join(''));
+      }
+    }
+    expect([...orders].sort()).toEqual(['012', '021', '102', '120', '201', '210']);
+  });
+
+  it('keeps every item, and needs no draw for fewer than two', () => {
+    const unused = () => {
+      throw new Error('drawn');
+    };
+    expect(shuffled(0, unused)).toEqual([]);
+    expect(shuffled(1, unused)).toEqual([0]);
   });
 });

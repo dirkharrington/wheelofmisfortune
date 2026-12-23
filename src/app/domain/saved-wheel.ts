@@ -2,8 +2,10 @@ import {
   MAX_INPUT_CODE_UNITS,
   MAX_LABEL_CODE_UNITS,
   MAX_LABEL_LENGTH,
+  type WheelOption,
   codePointLength,
   foldKey,
+  hasVisibleCharacter,
   normalizeLabel,
 } from './options';
 
@@ -14,7 +16,7 @@ export const MAX_NAME_LENGTH = MAX_LABEL_LENGTH;
 
 export interface SavedWheel {
   readonly name: string;
-  readonly options: readonly string[];
+  readonly options: readonly WheelOption[];
 }
 
 export type SaveRuleError = 'empty-name' | 'name-too-long' | 'no-options' | 'full';
@@ -34,13 +36,11 @@ export const WHEELS_ERROR_MESSAGES: Readonly<Record<WheelsError, string>> = {
 export type SaveCheck =
   { ok: true; name: string; replaces: SavedWheel | null } | { ok: false; error: SaveRuleError };
 
-const VISIBLE_CHARACTER = /[^\p{White_Space}\p{Cc}\p{Default_Ignorable_Code_Point}]/u;
-
 /** True for an already-normalised name of 1 to MAX_NAME_LENGTH code points that shows something. */
 export function isValidName(name: string): boolean {
   return (
     name.length <= MAX_LABEL_CODE_UNITS &&
-    VISIBLE_CHARACTER.test(name) &&
+    hasVisibleCharacter(name) &&
     name === normalizeLabel(name) &&
     codePointLength(name) <= MAX_NAME_LENGTH
   );
@@ -49,12 +49,12 @@ export function isValidName(name: string): boolean {
 /** What saving the options under this name would do, or the first rule it breaks. */
 export function checkSave(
   input: string,
-  options: readonly string[],
+  options: readonly WheelOption[],
   wheels: readonly SavedWheel[],
 ): SaveCheck {
   if (input.length > MAX_INPUT_CODE_UNITS) return { ok: false, error: 'name-too-long' };
   const name = normalizeLabel(input);
-  if (!VISIBLE_CHARACTER.test(name)) return { ok: false, error: 'empty-name' };
+  if (!hasVisibleCharacter(name)) return { ok: false, error: 'empty-name' };
   if (codePointLength(name) > MAX_NAME_LENGTH) return { ok: false, error: 'name-too-long' };
   if (options.length === 0) return { ok: false, error: 'no-options' };
   const key = foldKey(name);

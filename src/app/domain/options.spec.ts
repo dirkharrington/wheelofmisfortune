@@ -3,13 +3,21 @@ import {
   ADD_ERROR_MESSAGES,
   MAX_INPUT_CODE_UNITS,
   MAX_LABEL_LENGTH,
+  MAX_WEIGHT,
   MAX_OPTIONS,
   codePointLength,
   foldKey,
   isValidLabel,
   normalizeLabel,
+  activeOptions,
+  formatOption,
+  parseEdit,
   parseOptions,
+  readOptions,
+  sameOptions,
+  writeOption,
 } from './options';
+import { opts } from '../testing/options';
 
 describe('normalizeLabel', () => {
   it('trims and collapses whitespace', () => {
@@ -27,7 +35,7 @@ describe('normalizeLabel', () => {
 
   it('composes a letter and accent that a dropped character had kept apart', () => {
     const accepted = parseOptions('Cafe\u200E\u0301', []);
-    expect(accepted).toEqual({ ok: true, labels: ['Caf\u00e9'] });
+    expect(accepted).toEqual({ ok: true, options: opts('Caf\u00e9') });
     expect(isValidLabel(normalizeLabel('Cafe\u200E\u0301'))).toBe(true);
   });
 
@@ -79,13 +87,13 @@ describe('isValidLabel', () => {
 
 describe('parseOptions', () => {
   it('parses one option', () => {
-    expect(parseOptions(' pizza ', [])).toEqual({ ok: true, labels: ['pizza'] });
+    expect(parseOptions(' pizza ', [])).toEqual({ ok: true, options: opts('pizza') });
   });
 
   it('parses several, skipping blank parts', () => {
     expect(parseOptions('pizza, , tacos,sushi,', [])).toEqual({
       ok: true,
-      labels: ['pizza', 'tacos', 'sushi'],
+      options: opts('pizza', 'tacos', 'sushi'),
     });
   });
 
@@ -109,11 +117,11 @@ describe('parseOptions', () => {
 
   it('accepts a label of exactly the limit in code points', () => {
     const label = '\u{1F355}'.repeat(MAX_LABEL_LENGTH);
-    expect(parseOptions(label, [])).toEqual({ ok: true, labels: [label] });
+    expect(parseOptions(label, [])).toEqual({ ok: true, options: opts(label) });
   });
 
   it('rejects duplicates of existing options, ignoring case', () => {
-    expect(parseOptions('PIZZA', ['pizza'])).toEqual({ ok: false, error: 'duplicate' });
+    expect(parseOptions('PIZZA', opts('pizza'))).toEqual({ ok: false, error: 'duplicate' });
   });
 
   it('rejects duplicates within the input', () => {
@@ -121,14 +129,180 @@ describe('parseOptions', () => {
   });
 
   it('rejects input that would overflow the wheel', () => {
-    const existing = Array.from({ length: MAX_OPTIONS - 1 }, (_, i) => `option ${String(i)}`);
-    expect(parseOptions('one', existing)).toEqual({ ok: true, labels: ['one'] });
+    const existing = opts(
+      ...Array.from({ length: MAX_OPTIONS - 1 }, (_, i) => `option ${String(i)}`),
+    );
+    expect(parseOptions('one', existing)).toEqual({ ok: true, options: opts('one') });
     expect(parseOptions('one, two', existing)).toEqual({ ok: false, error: 'too-many' });
   });
 
   it('has a message for every error', () => {
     for (const message of Object.values(ADD_ERROR_MESSAGES)) {
       expect(message.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('activeOptions', () => {
+  it('leaves out the paused ones, in order', () => {
+    const options = [...opts('a'), { label: 'b', weight: 1, paused: true }, ...opts('c')];
+    expect(activeOptions(options)).toEqual(opts('a', 'c'));
+  });
+});
+
+describe('sameOptions', () => {
+  const list = opts('a', 'b');
+
+  it('compares every field, in order', () => {
+    expect(sameOptions(list, opts('a', 'b'))).toBe(true);
+    for (const other of [
+      opts('a'),
+      opts('a', 'b', 'c'),
+      opts('b', 'a'),
+      opts('a', 'B'),
+      [...opts('a'), { label: 'b', weight: 2, paused: false }],
+      [...opts('a'), { label: 'b', weight: 1, paused: true }],
+    ]) {
+      expect(sameOptions(list, other)).toBe(false);
+    }
+  });
+});
+
+describe('readOptions and writeOption', () => {
+  it('leaves out weight 1 and paused false, and reads them back', () => {
+    const options = [
+      { label: 'a', weight: 1, paused: false },
+      { label: 'b', weight: 7, paused: true },
+    ];
+    const stored = options.map(writeOption);
+    expect(stored).toEqual([{ label: 'a' }, { label: 'b', weight: 7, paused: true }]);
+    expect(readOptions(stored)).toEqual(options);
+  });
+});
+
+describe('typed weights', () => {
+  const typed = (input: string) => parseOptions(input, []);
+  const one = (label: string, weight: number) => ({
+    ok: true,
+    options: [{ label, weight, paused: false }],
+  });
+
+  it.each([
+    ['dishes x2', 'dishes', 2],
+    ['dishes \u00d710', 'dishes', 10],
+    ['  dishes   x3  ', 'dishes', 3],
+    ['dishes x1', 'dishes', 1],
+    ['Model x2 x1', 'Model x2', 1],
+    ['x2 x3', 'x2', 3],
+    ['X2', 'X2', 1],
+    ['dishes X2', 'dishes X2', 1],
+    ['boxx2', 'boxx2', 1],
+    ['iPhone X10', 'iPhone X10', 1],
+    ['x2', 'x2', 1],
+    ['x 2', 'x 2', 1],
+  ])('reads %j as %j with weight %i', (input, label, weight) => {
+    expect(typed(input)).toEqual(one(label, weight));
+  });
+
+  it.each(['dishes x0', 'dishes x11', 'ok, dishes x99999999999999999999'])(
+    'refuses %j',
+    (input) => {
+      expect(typed(input)).toEqual({ ok: false, error: 'weight-range' });
+    },
+  );
+
+  it('compares labels without their weights', () => {
+    expect(typed('dishes, Dishes x2')).toEqual({ ok: false, error: 'duplicate' });
+    expect(parseOptions('dishes x2', opts('dishes'))).toEqual({ ok: false, error: 'duplicate' });
+  });
+
+  it('measures the label without its weight', () => {
+    const longest = 'x'.repeat(MAX_LABEL_LENGTH);
+    expect(typed(`${longest} x10`)).toEqual(one(longest, 10));
+  });
+
+  it.each(['\u200B', 'ok, \u3164', '\u200B x2'])(
+    'refuses %j, which has nothing to see',
+    (input) => {
+      expect(typed(input)).toEqual({ ok: false, error: 'empty' });
+    },
+  );
+
+  it('still loads a stored label with nothing visible', () => {
+    expect(readOptions([{ label: '\u200B' }])).toEqual(opts('\u200B'));
+  });
+});
+
+describe('formatOption', () => {
+  it.each([
+    ['pizza', 1, 'pizza'],
+    ['dishes', 2, 'dishes x2'],
+    ['Model x2', 1, 'Model x2 x1'],
+    ['Model x2', 3, 'Model x2 x3'],
+    ['cube \u00d73', 1, 'cube \u00d73 x1'],
+    ['dishes x99', 1, 'dishes x99 x1'],
+    ['boxx2', 1, 'boxx2'],
+  ])('writes %j with weight %i as %j, which reads back the same', (label, weight, text) => {
+    const option = { label, weight, paused: false };
+    expect(formatOption(option)).toBe(text);
+    expect(parseOptions(text, [])).toEqual({ ok: true, options: [option] });
+  });
+});
+
+describe('parseEdit', () => {
+  const current = { label: 'Dishes', weight: 3, paused: true };
+  const existing = [...opts('trash'), current];
+  const edit = (input: string) => parseEdit(input, current, existing);
+
+  it('keeps paused, and means weight 1 when none is typed', () => {
+    expect(edit('  laundry ')).toEqual({
+      ok: true,
+      option: { label: 'laundry', weight: 1, paused: true },
+    });
+  });
+
+  it('takes its own name in another case', () => {
+    expect(edit('DISHES x2')).toEqual({
+      ok: true,
+      option: { label: 'DISHES', weight: 2, paused: true },
+    });
+  });
+
+  it.each([
+    ['', 'empty'],
+    [' , ', 'empty'],
+    ['\u200B', 'empty'],
+    ['Trash', 'duplicate'],
+    ['a x11', 'weight-range'],
+    ['x'.repeat(MAX_LABEL_LENGTH + 1), 'label-too-long'],
+    ['x'.repeat(MAX_INPUT_CODE_UNITS + 1), 'input-too-long'],
+    ['a, b', 'several'],
+  ])('refuses %j as %s', (input, error) => {
+    expect(edit(input)).toEqual({ ok: false, error });
+  });
+
+  it('reports an option that has gone', () => {
+    expect(parseEdit('a', current, opts('trash'))).toEqual({ ok: false, error: 'missing' });
+    const otherCase = opts(current.label.toUpperCase());
+    expect(parseEdit('a', current, otherCase)).toEqual({ ok: false, error: 'missing' });
+  });
+
+  it.each([
+    'pizza',
+    'Model x2',
+    'cube \u00d73',
+    'dishes x99',
+    'x2',
+    'boxx2',
+    '\u200B',
+    'x'.repeat(MAX_LABEL_LENGTH),
+    `${'x'.repeat(MAX_LABEL_LENGTH - 3)} x2`,
+  ])('gives %j back from its own formatOption, at every weight', (label) => {
+    for (let weight = 1; weight <= MAX_WEIGHT; weight += 1) {
+      for (const paused of [false, true]) {
+        const option = { label, weight, paused };
+        expect(parseEdit(formatOption(option), option, [option])).toEqual({ ok: true, option });
+      }
     }
   });
 });

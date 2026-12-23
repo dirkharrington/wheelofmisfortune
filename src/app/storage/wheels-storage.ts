@@ -1,18 +1,16 @@
-import { foldKey } from '../domain/options';
+import { foldKey, isRecord, readOptions, writeOption } from '../domain/options';
 import { MAX_WHEELS, type SavedWheel, isValidName } from '../domain/saved-wheel';
-import { isRecord, readOptions } from './persisted-state';
 
-export const WHEELS_KEY = 'wheelofmisfortune:wheels:v1';
+export const WHEELS_KEY = 'wheelofmisfortune:wheels:v2';
+/** What earlier releases wrote. Read only while WHEELS_KEY is absent, and never written (ADR 0006). */
+export const OLD_WHEELS_KEY = 'wheelofmisfortune:wheels:v1';
 
 /** One stored wheel, or null when it breaks a rule. Only known properties are copied. */
 function readWheel(value: unknown): SavedWheel | null {
   if (!isRecord(value)) return null;
   const name = value['name'];
-  const items = value['options'];
-  if (typeof name !== 'string' || !isValidName(name) || !Array.isArray(items)) return null;
-  const options = readOptions(
-    items.map((item: unknown) => (isRecord(item) ? item['label'] : null)),
-  );
+  if (typeof name !== 'string' || !isValidName(name)) return null;
+  const options = readOptions(value['options']);
   return options === null || options.length === 0 ? null : { name, options };
 }
 
@@ -39,7 +37,7 @@ export function parseWheels(raw: string | null): SavedWheel[] {
 export function readWheels(storage: Storage | null): SavedWheel[] | null {
   if (storage === null) return null;
   try {
-    return parseWheels(storage.getItem(WHEELS_KEY));
+    return parseWheels(storage.getItem(WHEELS_KEY) ?? storage.getItem(OLD_WHEELS_KEY));
   } catch {
     return null;
   }
@@ -50,7 +48,7 @@ export function writeWheels(storage: Storage | null, wheels: readonly SavedWheel
   if (storage === null) return false;
   const stored = wheels.map(({ name, options }) => ({
     name,
-    options: options.map((label) => ({ label })),
+    options: options.map(writeOption),
   }));
   try {
     storage.setItem(WHEELS_KEY, JSON.stringify({ wheels: stored }));

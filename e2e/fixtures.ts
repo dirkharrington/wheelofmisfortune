@@ -42,7 +42,7 @@ export function result(page: Page) {
   return page.locator('.result');
 }
 
-export const WHEELS_KEY = 'wheelofmisfortune:wheels:v1';
+export const WHEELS_KEY = 'wheelofmisfortune:wheels:v2';
 
 /** Writes the saved wheels straight to storage, as another tab would. */
 export async function storeWheels(page: Page, wheels: [string, string[]][]): Promise<void> {
@@ -68,4 +68,10 @@ export async function saveWheel(page: Page, name: string): Promise<void> {
 
 export function savedNames(page: Page) {
   return page.locator('.saved-name');
+}
+
+/** Clears the options and waits for focus to reach Undo, so what is typed next doesn't race it. */
+export async function clearAll(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Clear all' }).click();
+  await expect(page.locator('wom-option-list').getByRole('button', { name: 'Undo' })).toBeFocused();
 }

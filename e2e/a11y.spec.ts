@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, openApp, result, saveWheel, test } from './fixtures';
+import { clearAll, expect, openApp, result, saveWheel, test } from './fixtures';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -51,9 +51,66 @@ test.describe('accessibility (axe)', () => {
     });
   }
 
-  test('empty wheel', async ({ page }) => {
+  test('weighted options', async ({ page }) => {
     await openApp(page);
-    await page.getByRole('button', { name: 'Clear all' }).click();
+    await page.getByLabel('Add options').fill('pizza x10');
+    await page.getByLabel('Add options').press('Enter');
+    await expect(page.locator('.option-weight')).toBeVisible();
     await expectNoViolations(page);
   });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`an option being edited, then refused, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await page.getByRole('button', { name: 'Edit Walk the dog' }).click();
+      await expect(page.getByRole('textbox', { name: 'Edit Walk the dog' })).toBeFocused();
+      await expectNoViolations(page);
+      await page.keyboard.type('a, b');
+      await expect(page.locator('#wom-edit-status')).toContainText('one option at a time');
+      await expectNoViolations(page);
+    });
+  }
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`a paused option, at rest and open, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      const edit = page.getByRole('button', { name: 'Edit Walk the dog' });
+      await edit.click();
+      await page.getByRole('button', { name: 'Pause Walk the dog' }).click();
+      await expect(page.getByRole('button', { name: 'Resume Walk the dog' })).toBeFocused();
+      await expectNoViolations(page);
+      await page.getByRole('button', { name: 'Cancel' }).click();
+      await expect(edit).toBeFocused();
+      await expect(edit).toHaveAccessibleDescription('Paused');
+      await expectNoViolations(page);
+    });
+  }
+
+  test('after sorting, with a row open for moving', async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: 'Sort A to Z' }).click();
+    await page.getByRole('button', { name: 'Edit Walk the dog' }).click();
+    await expect(page.getByRole('button', { name: 'Move up Walk the dog' })).toBeVisible();
+    await expectNoViolations(page);
+  });
+
+  test('empty wheel', async ({ page }) => {
+    await openApp(page);
+    await clearAll(page);
+    await expectNoViolations(page);
+  });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`cleared options and results with Undo showing, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await page.getByRole('button', { name: 'Spin' }).click();
+      await page.getByRole('button', { name: 'Clear history' }).click();
+      await clearAll(page);
+      await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(2);
+      await expectNoViolations(page);
+    });
+  }
 });

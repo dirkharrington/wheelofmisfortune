@@ -9,10 +9,17 @@ offline, remembers your wheel, and needs no account.
 
 - **Quick entry.** One bar takes one option or several at once: `pizza, tacos, sushi`. A live line under the bar says
   what will be added, or why not (duplicate, too long, wheel full).
-- **Fair spins.** The winner is drawn with `crypto.getRandomValues` and rejection sampling, so every slice has exactly
-  the same chance. The animation only shows the result; it doesn't decide it.
+- **Weights.** End an option with `x2` to `x10` (`dishes x2`) to make it that many times as likely. To keep such an
+  ending as part of the name, add `x1`: `Model x2 x1` is an option called `Model x2`.
+- **Fair spins.** The winner is drawn with `crypto.getRandomValues` and rejection sampling, so every option's chance is
+  exactly its weight out of the total. The animation only shows the result; it doesn't decide it.
 - **Saved wheels.** Name the current wheel, keep up to 10, and load one with a click. The last load, replace or delete
   can be undone until you reload the page; undoing a load also ends when you change the options.
+- **Edit in place.** Rename an option or change its weight where it is in the list.
+- **Pause.** Leave an option off the wheel for now, without removing it (open it with Edit).
+- **Order.** Move an option up or down (in Edit), or sort the list A to Z or shuffle it.
+- **Undo.** Removing an option, clearing all of them, sorting, shuffling or clearing the recent results can be
+  undone. It lasts until the next change to the options (or the next result), or a reload.
 - **Misfortune mode.** Optionally remove the winner after each spin, until nobody is left to blame.
 - **Recent results.** The last 10 winners, newest first.
 - **Light, Dark or System theme.**
@@ -28,6 +35,8 @@ offline, remembers your wheel, and needs no account.
 | <kbd>/</kbd>                              | Focus the option bar |
 | <kbd>Enter</kbd> (in the bar)             | Add the option(s)    |
 | <kbd>Esc</kbd> (in the bar)               | Clear the bar        |
+| <kbd>Enter</kbd> (editing an option)      | Save the change      |
+| <kbd>Esc</kbd> (editing an option)        | Cancel the change    |
 | <kbd>Enter</kbd> (in the name field)      | Save or replace      |
 | <kbd>Esc</kbd> (in the name field)        | Clear the name       |
 | <kbd>Space</kbd> (outside fields/buttons) | Spin                 |

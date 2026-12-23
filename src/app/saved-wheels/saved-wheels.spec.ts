@@ -8,8 +8,12 @@ import { required, textOf } from '../testing/dom';
 import { FakePlatform, MemoryStorage } from '../testing/fake-platform';
 import { WheelStore } from '../wheel/wheel.store';
 import { SavedWheels } from './saved-wheels';
+import { opts } from '../testing/options';
 
-const wheel = (name: string, ...options: string[]): SavedWheel => ({ name, options });
+const wheel = (name: string, ...labels: string[]): SavedWheel => ({
+  name,
+  options: opts(...labels),
+});
 const defaults = defaultState().options;
 
 describe('SavedWheels', () => {
@@ -231,7 +235,7 @@ describe('SavedWheels', () => {
       otherTab(wheel('Dinner', 'pizza', 'tacos'));
       const { store, status, click, button, undoButton, loads } = await setup();
       await click(button('Load Dinner'));
-      expect(store.options()).toEqual(['pizza', 'tacos']);
+      expect(store.options()).toEqual(opts('pizza', 'tacos'));
       expect(textOf(status)).toBe('Loaded "Dinner". You can undo this.');
       expect(status.contains(undoButton())).toBe(false);
       expect(loads()).toBe(1);
@@ -239,7 +243,7 @@ describe('SavedWheels', () => {
     });
 
     it('offers no Undo when nothing changed', async () => {
-      otherTab(wheel('Same', ...defaults));
+      otherTab({ name: 'Same', options: defaults });
       const { status, click, button, undoButton } = await setup();
       await click(button('Load Same'));
       expect(textOf(status)).toBe('Loaded "Same".');
@@ -254,7 +258,7 @@ describe('SavedWheels', () => {
       await stable();
       expect(textOf(status)).toBe('');
       expect(undoButton()).toBeNull();
-      expect(store.options()).toEqual(['pizza', 'soup']);
+      expect(store.options()).toEqual(opts('pizza', 'soup'));
     });
 
     it('does nothing for an Undo that lapses before the click lands', async () => {
@@ -265,7 +269,7 @@ describe('SavedWheels', () => {
       store.add('soup');
       await click(undo);
       expect(textOf(status)).toBe('');
-      expect(store.options()).toEqual(['pizza', 'soup']);
+      expect(store.options()).toEqual(opts('pizza', 'soup'));
     });
 
     it('focuses the name field when the wheel is gone', async () => {
@@ -286,7 +290,7 @@ describe('SavedWheels', () => {
       const { store, loads, click, secondClick, button } = await setup();
       await click(button('Load A'));
       await secondClick(button('Load B'));
-      expect(store.options()).toEqual(['x']);
+      expect(store.options()).toEqual(opts('x'));
       expect(loads()).toBe(2);
 
       otherTab();

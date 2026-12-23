@@ -10,3 +10,17 @@ export function isRepeatClick(event: MouseEvent): boolean {
 export function ignoreRepeatClick(event: MouseEvent): void {
   if (isRepeatClick(event)) event.preventDefault();
 }
+
+/**
+ * For a button that removes something: the second click must not act on what moved under the pointer. Focus goes to the
+ * panel's Undo, or leaves the button: kept there, the next Space would press it, not spin.
+ */
+export function dropRepeatClick(
+  event: MouseEvent,
+  undoButton: { nativeElement: HTMLButtonElement } | undefined,
+): boolean {
+  if (!isRepeatClick(event)) return false;
+  if (undoButton) undoButton.nativeElement.focus();
+  else (event.currentTarget as HTMLElement).blur();
+  return true;
+}

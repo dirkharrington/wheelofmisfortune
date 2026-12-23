@@ -5,6 +5,7 @@ import { FakePlatform } from '../testing/fake-platform';
 import { required, textOf } from '../testing/dom';
 import { WheelStore } from '../wheel/wheel.store';
 import { CommandBar } from './command-bar';
+import { opts } from '../testing/options';
 
 describe('CommandBar', () => {
   let platform: FakePlatform;
@@ -68,7 +69,7 @@ describe('CommandBar', () => {
     await type('pizza');
     const event = await submit();
     expect(event.defaultPrevented).toBe(true);
-    expect(store.options()).toEqual(['pizza']);
+    expect(store.options()).toEqual(opts('pizza'));
     expect(input.value).toBe('');
     expect(textOf(status)).toBe('Added pizza.');
   });
@@ -83,15 +84,30 @@ describe('CommandBar', () => {
       add.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
       await fixture.whenStable();
     }
-    expect(store.options()).toEqual(['pizza']);
+    expect(store.options()).toEqual(opts('pizza'));
     expect(textOf(status)).toBe('Added pizza.');
+  });
+
+  it('says the weight before and after adding', async () => {
+    const { status, type, submit } = await setup();
+    await type('dishes x2');
+    expect(textOf(status)).toBe('Press Enter to add dishes (weight 2).');
+    await type('pizza, dishes x2');
+    expect(textOf(status)).toBe('Press Enter to add pizza, dishes (weight 2).');
+    await type('dishes x2');
+    await submit();
+    expect(textOf(status)).toBe('Added dishes (weight 2).');
+    await type('trash x11');
+    expect(textOf(status)).toBe(
+      'A weight goes from 1 to 10. To keep the number in the name, add x1 after it.',
+    );
   });
 
   it('adds several options and counts them', async () => {
     const { status, type, submit, store } = await setup();
     await type('a, b, c');
     await submit();
-    expect(store.options()).toEqual(['a', 'b', 'c']);
+    expect(store.options()).toEqual(opts('a', 'b', 'c'));
     expect(textOf(status)).toBe('Added 3 options.');
   });
 

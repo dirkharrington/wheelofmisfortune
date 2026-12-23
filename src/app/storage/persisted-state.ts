@@ -1,9 +1,15 @@
-import { MAX_OPTIONS, foldKey, isValidLabel } from '../domain/options';
+import {
+  type WheelOption,
+  isRecord,
+  isValidLabel,
+  readOptions,
+  writeOption,
+} from '../domain/options';
 
-export const STORAGE_KEY = 'wheelofmisfortune:v1';
+export const STORAGE_KEY = 'wheelofmisfortune:v2';
+/** What earlier releases wrote. Read only while STORAGE_KEY is absent, and never written (ADR 0006). */
+export const OLD_STORAGE_KEY = 'wheelofmisfortune:v1';
 export const MAX_HISTORY = 10;
-
-export type ThemePreference = 'system' | 'light' | 'dark';
 
 export interface HistoryEntry {
   label: string;
@@ -11,13 +17,12 @@ export interface HistoryEntry {
 }
 
 export interface PersistedState {
-  options: string[];
+  options: WheelOption[];
   eliminate: boolean;
   history: HistoryEntry[];
-  theme: ThemePreference;
 }
 
-const DEFAULT_OPTIONS: readonly string[] = [
+const DEFAULT_LABELS: readonly string[] = [
   'Do the dishes',
   'Take out the trash',
   'Fold the laundry',
@@ -27,28 +32,11 @@ const DEFAULT_OPTIONS: readonly string[] = [
 ];
 
 export function defaultState(): PersistedState {
-  return { options: [...DEFAULT_OPTIONS], eliminate: false, history: [], theme: 'system' };
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-export function isTheme(value: unknown): value is ThemePreference {
-  return value === 'system' || value === 'light' || value === 'dark';
-}
-
-/** Valid options, or null when the list breaks any rule (it is then replaced as a whole). */
-export function readOptions(value: unknown): string[] | null {
-  if (!Array.isArray(value) || value.length > MAX_OPTIONS) return null;
-  const seen = new Set<string>();
-  const options: string[] = [];
-  for (const item of value) {
-    if (typeof item !== 'string' || !isValidLabel(item) || seen.has(foldKey(item))) return null;
-    seen.add(foldKey(item));
-    options.push(item);
-  }
-  return options;
+  return {
+    options: DEFAULT_LABELS.map((label) => ({ label, weight: 1, paused: false })),
+    eliminate: false,
+    history: [],
+  };
 }
 
 function isHistoryEntry(value: unknown): value is HistoryEntry {
@@ -68,8 +56,11 @@ function readHistory(value: unknown): HistoryEntry[] | null {
   return value.map((entry) => ({ label: entry.label, atMs: entry.atMs }));
 }
 
-/** Parses a stored value field by field (ADR 0004); anything missing or invalid falls back to its default. */
-export function parseState(raw: string | null): PersistedState {
+/** Field by field (ADR 0004); anything missing or invalid falls back to its default. */
+function parse(
+  raw: string | null,
+  options: (value: unknown) => WheelOption[] | null,
+): PersistedState {
   const fallback = defaultState();
   if (raw === null) return fallback;
   let value: unknown;
@@ -80,20 +71,31 @@ export function parseState(raw: string | null): PersistedState {
   }
   if (!isRecord(value)) return fallback;
   const eliminate = value['eliminate'];
-  const theme = value['theme'];
   return {
-    options: readOptions(value['options']) ?? fallback.options,
+    options: options(value['options']) ?? fallback.options,
     eliminate: typeof eliminate === 'boolean' ? eliminate : fallback.eliminate,
     history: readHistory(value['history']) ?? fallback.history,
-    theme: isTheme(theme) ? theme : fallback.theme,
   };
+}
+
+export function parseState(raw: string | null): PersistedState {
+  return parse(raw, readOptions);
+}
+
+/** The old shape held labels. Each becomes an option of weight 1 that isn't paused. */
+export function parseOldState(raw: string | null): PersistedState {
+  return parse(raw, (value) =>
+    Array.isArray(value) ? readOptions(value.map((label: unknown) => ({ label }))) : null,
+  );
 }
 
 /** Never throws: blocked storage (SecurityError) reads as defaults. */
 export function readState(storage: Storage | null): PersistedState {
   if (storage === null) return defaultState();
   try {
-    return parseState(storage.getItem(STORAGE_KEY));
+    const raw = storage.getItem(STORAGE_KEY);
+    // Only an absent key falls back: a damaged one must not bring an old list back.
+    return raw === null ? parseOldState(storage.getItem(OLD_STORAGE_KEY)) : parseState(raw);
   } catch {
     return defaultState();
   }
@@ -102,8 +104,12 @@ export function readState(storage: Storage | null): PersistedState {
 /** Never throws. Returns false when nothing could be stored (no storage, quota, blocked). */
 export function writeState(storage: Storage | null, state: PersistedState): boolean {
   if (storage === null) return false;
+  const { options, eliminate, history } = state;
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(state));
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ options: options.map(writeOption), eliminate, history }),
+    );
     return true;
   } catch {
     return false;

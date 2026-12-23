@@ -1,3 +1,5 @@
+import type { WheelOption } from './options';
+
 /** Radius of the wheel in SVG user units; the viewBox is -100..100 on both axes. */
 export const WHEEL_RADIUS = 96;
 /** Number of slice colour tokens (--wom-slice-0 .. --wom-slice-7). */
@@ -20,6 +22,8 @@ export interface Slice {
   /** Degrees, clockwise, about (labelX, labelY). */
   labelRotation: number;
   colorIndex: number;
+  /** The slice's angle, in degrees. */
+  sweepDeg: number;
 }
 
 /** Remainder that is never negative: mod(-90, 360) is 270. */
@@ -42,9 +46,19 @@ export function shortLabel(label: string, max = SHORT_LABEL_LENGTH): string {
   return codePoints.length > max ? `${codePoints.slice(0, max - 1).join('')}\u2026` : label;
 }
 
-/** Largest label size in SVG units: larger when there are few slices. Long labels shrink further (wheel/label-fit.ts). */
-export function labelFontSize(count: number): number {
-  return round(Math.max(5, Math.min(11, 4 + 56 / Math.max(count, 1))));
+/** Below this angle a slice has no label; below the next one it has a smaller one. */
+const NO_LABEL_UNDER_DEG = 10;
+const SMALL_LABEL_UNDER_DEG = 15;
+
+/** Largest label size in SVG units: larger on wider slices. Long labels shrink further (wheel/label-fit.ts). */
+export function labelFontSize(sweepDeg: number): number {
+  if (sweepDeg < NO_LABEL_UNDER_DEG) return 0;
+  const size = (deg: number) => Math.min(11, 4 + (56 * deg) / 360);
+  return round(
+    sweepDeg < SMALL_LABEL_UNDER_DEG
+      ? (size(SMALL_LABEL_UNDER_DEG) * sweepDeg) / SMALL_LABEL_UNDER_DEG
+      : size(sweepDeg),
+  );
 }
 
 function colorFor(index: number, count: number): number {
@@ -54,23 +68,41 @@ function colorFor(index: number, count: number): number {
   return clashesWithFirst ? 1 : color;
 }
 
+interface Sector<T> {
+  item: T;
+  /** Degrees, clockwise from 12 o'clock. */
+  start: number;
+  sweep: number;
+}
+
+/** Each item's slice: its share of the circle, where the running sum of the weights puts it. */
+function sectors<T>(items: readonly T[], weightOf: (item: T) => number): Sector<T>[] {
+  const total = items.reduce((sum, item) => sum + weightOf(item), 0);
+  let before = 0;
+  return items.map((item) => {
+    const start = (360 * before) / total;
+    before += weightOf(item);
+    return { item, start, sweep: (360 * weightOf(item)) / total };
+  });
+}
+
 /**
  * One slice per option, clockwise from 12 o'clock. A single option is a full circle. Labels sit on the radius through
  * the slice centre and are turned so they never read upside down; a lone label is level, below the hub.
  */
-export function buildSlices(options: readonly string[]): Slice[] {
+export function buildSlices(options: readonly WheelOption[]): Slice[] {
   const count = options.length;
-  const sweep = 360 / count;
-  return options.map((label, index) => {
-    const start = index * sweep;
+  return sectors(options, (option) => option.weight).map(({ item, start, sweep }, index) => {
+    const { label } = item;
     const centre = start + sweep / 2;
     const from = point(start, WHEEL_RADIUS);
     const to = point(start + sweep, WHEEL_RADIUS);
     const r = String(WHEEL_RADIUS);
+    const large = sweep > 180 ? '1' : '0';
     const path =
       count === 1
         ? `M 0 -${r} A ${r} ${r} 0 1 1 0 ${r} A ${r} ${r} 0 1 1 0 -${r} Z`
-        : `M 0 0 L ${String(from.x)} ${String(from.y)} A ${r} ${r} 0 0 1 ${String(to.x)} ${String(to.y)} Z`;
+        : `M 0 0 L ${String(from.x)} ${String(from.y)} A ${r} ${r} 0 ${large} 1 ${String(to.x)} ${String(to.y)} Z`;
     const labelPoint = count === 1 ? { x: 0, y: LONE_LABEL_Y } : point(centre, LABEL_RADIUS);
     const rotation = count === 1 ? 0 : centre > 180 ? centre + 90 : centre - 90;
     return {
@@ -82,6 +114,7 @@ export function buildSlices(options: readonly string[]): Slice[] {
       labelY: labelPoint.y,
       labelRotation: round(rotation),
       colorIndex: colorFor(index, count),
+      sweepDeg: sweep,
     };
   });
 }
@@ -94,19 +127,20 @@ export function buildSlices(options: readonly string[]): Slice[] {
 export function targetRotation(
   currentDeg: number,
   winner: number,
-  count: number,
+  weights: readonly number[],
   jitter: number,
   turns: number,
 ): number {
-  const sweep = 360 / count;
-  const landing = (winner + 0.5 + jitter) * sweep;
+  const landing = sectors(weights, (weight) => weight)
+    .slice(winner, winner + 1)
+    .reduce((sum, { start, sweep }) => sum + start + (0.5 + jitter) * sweep, 0);
   const base = currentDeg + turns * 360;
   const wanted = mod(-landing, 360);
   return round(base + mod(wanted - mod(base, 360), 360));
 }
 
 /** The slice under the pointer at 12 o'clock after the wheel has turned `rotationDeg` clockwise. */
-export function indexAtPointer(rotationDeg: number, count: number): number {
-  const sweep = 360 / count;
-  return Math.min(count - 1, Math.floor(mod(-rotationDeg, 360) / sweep));
+export function indexAtPointer(rotationDeg: number, weights: readonly number[]): number {
+  const angle = mod(-rotationDeg, 360);
+  return sectors(weights, (weight) => weight).findLastIndex((sector) => sector.start <= angle);
 }

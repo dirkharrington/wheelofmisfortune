@@ -22,3 +22,22 @@ export function randomIndex(n: number, fill: FillRandom): number {
 export function randomFraction(fill: FillRandom): number {
   return randomIndex(1000, fill) / 1000;
 }
+
+/** An index with a chance of exactly its weight out of the total: one draw, then a walk along the running sum. */
+export function drawWeighted(weights: readonly number[], fill: FillRandom): number {
+  let left = randomIndex(
+    weights.reduce((sum, weight) => sum + weight, 0),
+    fill,
+  );
+  return weights.findIndex((weight) => {
+    left -= weight;
+    return left < 0;
+  });
+}
+
+/** 0 to n - 1 in an order where every order is equally likely: each goes into any gap among those before it. */
+export function shuffled(n: number, fill: FillRandom): number[] {
+  const order: number[] = [];
+  for (let i = 0; i < n; i += 1) order.splice(randomIndex(i + 1, fill), 0, i);
+  return order;
+}

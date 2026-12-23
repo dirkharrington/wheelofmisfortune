@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LABEL_INNER_RADIUS, LABEL_OUTER_RADIUS, fitFontSize, labelWidth } from './label-fit';
 import { buildSlices, labelFontSize, type Slice } from '../domain/wheel-geometry';
+import { opts } from '../testing/options';
 
 describe('labelWidth', () => {
   it('gives wide characters more room than narrow ones', () => {
@@ -41,7 +42,7 @@ describe('labelWidth', () => {
 
 /** The first slice of a wheel where every option has the same label. */
 function sliceOf(label: string, count: number): Slice {
-  const [slice] = buildSlices(Array.from({ length: count }, () => label));
+  const [slice] = buildSlices(opts(...Array.from({ length: count }, () => label)));
   if (slice === undefined) throw new Error('no slice');
   return slice;
 }
@@ -65,9 +66,9 @@ describe('fitFontSize', () => {
   it('keeps every label between the hub and the rim, for every wheel size', () => {
     for (const label of ['Take out the trash', 'W'.repeat(40), '\u{1F355}'.repeat(40)]) {
       for (let count = 2; count <= 24; count += 1) {
-        for (const slice of buildSlices(Array.from({ length: count }, () => label))) {
+        for (const slice of buildSlices(opts(...Array.from({ length: count }, () => label)))) {
           const { shortLabel, labelX, labelY } = slice;
-          const size = fitFontSize(slice, labelFontSize(count));
+          const size = fitFontSize(slice, labelFontSize(360 / count));
           const radius = Math.hypot(labelX, labelY);
           const half = (labelWidth(shortLabel) * size) / 2;
           expect(radius + half).toBeLessThanOrEqual(LABEL_OUTER_RADIUS + 0.001);

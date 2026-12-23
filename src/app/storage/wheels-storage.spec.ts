@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { checkSave } from '../domain/saved-wheel';
 import { parseOptions } from '../domain/options';
 import { MemoryStorage } from '../testing/fake-platform';
-import { WHEELS_KEY, parseWheels, readWheels, writeWheels } from './wheels-storage';
+import { OLD_WHEELS_KEY, WHEELS_KEY, parseWheels, readWheels, writeWheels } from './wheels-storage';
+import { opts } from '../testing/options';
 
 const stored = (name: unknown, ...labels: unknown[]) => ({
   name,
@@ -17,8 +18,8 @@ describe('parseWheels', () => {
   it('reads names and options in order', () => {
     expect(parse(stored('Dinner', 'pizza', 'tacos'), stored('Chores, weekdays', 'dishes'))).toEqual(
       [
-        { name: 'Dinner', options: ['pizza', 'tacos'] },
-        { name: 'Chores, weekdays', options: ['dishes'] },
+        { name: 'Dinner', options: opts('pizza', 'tacos') },
+        { name: 'Chores, weekdays', options: opts('dishes') },
       ],
     );
   });
@@ -43,6 +44,8 @@ describe('parseWheels', () => {
     ['has a duplicate label', stored('Bad', 'a', 'A')],
     ['has no options', stored('Bad')],
     ['has 25 options', stored('Bad', ...Array.from({ length: 25 }, (_, i) => `o${String(i)}`))],
+    ['has a weight out of range', { name: 'Bad', options: [{ label: 'a', weight: 11 }] }],
+    ['has a paused of the wrong type', { name: 'Bad', options: [{ label: 'a', paused: 1 }] }],
   ])('skips only the wheel that %s', (_, damaged) => {
     const wheels = parse(...ten.slice(0, 4), damaged, ...ten.slice(5));
     expect(wheels.map((wheel) => wheel.name)).toEqual(namesWithout(4));
@@ -50,7 +53,7 @@ describe('parseWheels', () => {
 
   it('skips repeated names, ignoring case', () => {
     expect(parse(stored('Dinner', 'a'), stored('DINNER', 'b'))).toEqual([
-      { name: 'Dinner', options: ['a'] },
+      { name: 'Dinner', options: opts('a') },
     ]);
   });
 
@@ -60,35 +63,80 @@ describe('parseWheels', () => {
   });
 
   it('ignores properties it does not know', () => {
-    const wheel = { name: 'Dinner', colour: 'red', options: [{ label: 'pizza', weight: 3 }] };
+    const wheel = { name: 'Dinner', colour: 'red', options: [{ label: 'pizza', emoji: 'x' }] };
     expect(parseWheels(JSON.stringify({ wheels: [wheel], version: 2 }))).toEqual([
-      { name: 'Dinner', options: ['pizza'] },
+      { name: 'Dinner', options: opts('pizza') },
     ]);
+  });
+});
+
+describe('the key from earlier releases', () => {
+  const old = JSON.stringify({ wheels: [stored('Old', 'dishes x2', 'trash')] });
+  const oldWheels = [{ name: 'Old', options: opts('dishes x2', 'trash') }];
+
+  function withOld(): MemoryStorage {
+    const storage = new MemoryStorage();
+    storage.setItem(OLD_WHEELS_KEY, old);
+    return storage;
+  }
+
+  it('is read while the new key is absent, and labels are not parsed for a weight', () => {
+    expect([WHEELS_KEY, OLD_WHEELS_KEY]).toEqual([
+      'wheelofmisfortune:wheels:v2',
+      'wheelofmisfortune:wheels:v1',
+    ]);
+    expect(readWheels(withOld())).toEqual(oldWheels);
+  });
+
+  it('is never written or removed', () => {
+    const storage = withOld();
+    writeWheels(storage, [...oldWheels, { name: 'New', options: opts('a') }]);
+    writeWheels(storage, []);
+    expect(storage.getItem(OLD_WHEELS_KEY)).toBe(old);
+    // An empty list is a value: the old wheels don't come back.
+    expect(readWheels(storage)).toEqual([]);
+  });
+
+  it.each(['', '{no', '[]', '{}'])('is not used when the new key holds %j', (damaged) => {
+    const storage = withOld();
+    storage.setItem(WHEELS_KEY, damaged);
+    expect(readWheels(storage)).toEqual([]);
   });
 });
 
 describe('readWheels and writeWheels', () => {
   it('writes the documented shape and reads it back', () => {
     const storage = new MemoryStorage();
-    const wheels = [{ name: 'Dinner', options: ['pizza', 'tacos'] }];
+    const wheels = [
+      {
+        name: 'Dinner',
+        options: [
+          { label: 'pizza', weight: 2, paused: false },
+          { label: 'tacos', weight: 1, paused: false },
+          { label: 'soup', weight: 3, paused: true },
+          { label: 'dishes x2', weight: 1, paused: false },
+        ],
+      },
+    ];
     expect(writeWheels(storage, wheels)).toBe(true);
     expect(storage.getItem(WHEELS_KEY)).toBe(
-      '{"wheels":[{"name":"Dinner","options":[{"label":"pizza"},{"label":"tacos"}]}]}',
+      '{"wheels":[{"name":"Dinner","options":[{"label":"pizza","weight":2},{"label":"tacos"},' +
+        '{"label":"soup","weight":3,"paused":true},{"label":"dishes x2"}]}]}',
     );
     expect(readWheels(storage)).toEqual(wheels);
   });
 
   it('reads back whatever is accepted, with bidi characters between a letter and its accent', () => {
     const storage = new MemoryStorage();
-    const check = checkSave('Cafe\u200E\u0301 \u2067menu\u2069', ['x'], []);
+    const check = checkSave('Cafe\u200E\u0301 \u2067menu\u2069', opts('x'), []);
     const added = parseOptions('cre\u2066\u0300me, a\u202E\u030Ab', []);
     const wheel = {
       name: check.ok ? check.name : '',
-      options: added.ok ? added.labels : [],
+      options: added.ok ? added.options : [],
     };
     writeWheels(storage, [wheel]);
     expect(readWheels(storage)).toEqual([
-      { name: 'Caf\u00e9 menu', options: ['cr\u00e8me', '\u00e5b'] },
+      { name: 'Caf\u00e9 menu', options: opts('cr\u00e8me', '\u00e5b') },
     ]);
   });
 

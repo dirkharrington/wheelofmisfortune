@@ -4,10 +4,13 @@ import { App } from './app';
 import { appConfig } from './app.config';
 import { PLATFORM } from './platform/platform';
 import { writeState, defaultState } from './storage/persisted-state';
+import { readSettings, writeSetting } from './storage/settings-storage';
+import { SettingsStore } from './settings/settings.store';
 import { writeWheels } from './storage/wheels-storage';
 import { FakePlatform } from './testing/fake-platform';
 import { required, textOf } from './testing/dom';
 import { WheelStore } from './wheel/wheel.store';
+import { labelsOf, opts } from './testing/options';
 
 describe('App', () => {
   let platform: FakePlatform;
@@ -72,19 +75,20 @@ describe('App', () => {
     });
 
     it('uses and saves the chosen theme', async () => {
-      const { fixture, host, store } = await setup();
+      const { fixture, host } = await setup();
       const select = required(host.querySelector('select'));
       select.value = 'light';
       select.dispatchEvent(new Event('change'));
       await fixture.whenStable();
-      expect(store.theme()).toBe('light');
+      expect(TestBed.inject(SettingsStore).settings().theme).toBe('light');
+      expect(readSettings(platform.storage).theme).toBe('light');
       platform.setDark(true);
       await fixture.whenStable();
       expect(host.getAttribute('data-theme')).toBe('light');
     });
 
     it('ignores a value that is not a theme', async () => {
-      const { fixture, host, store } = await setup();
+      const { fixture, host } = await setup();
       const select = required(host.querySelector('select'));
       const option = document.createElement('option');
       option.value = 'neon';
@@ -92,11 +96,11 @@ describe('App', () => {
       select.value = 'neon';
       select.dispatchEvent(new Event('change'));
       await fixture.whenStable();
-      expect(store.theme()).toBe('system');
+      expect(TestBed.inject(SettingsStore).settings().theme).toBe('system');
     });
 
     it('marks the saved theme as selected', async () => {
-      writeState(platform.storage, { ...defaultState(), theme: 'dark' });
+      writeSetting(platform.storage, { theme: 'dark' });
       const { host } = await setup();
       expect(required(host.querySelector('select')).value).toBe('dark');
     });
@@ -176,13 +180,57 @@ describe('App', () => {
   });
 
   describe('options', () => {
+    it('shows a weight beside the label, and nothing for weight 1', async () => {
+      const { fixture, host, store } = await setup();
+      store.clear();
+      store.add('dishes x2, trash');
+      await fixture.whenStable();
+      const rows = [...host.querySelectorAll('.option-list .option')];
+      expect(rows.map((row) => row.querySelector('.option-weight') !== null)).toEqual([
+        true,
+        false,
+      ]);
+      expect(textOf(required(rows[0]?.querySelector('[aria-hidden]:not(.swatch)') ?? null))).toBe(
+        '\u00d72',
+      );
+      expect(textOf(required(rows[0]?.querySelector('.visually-hidden') ?? null))).toBe('weight 2');
+    });
+
+    it('says what to do when too many options are paused', async () => {
+      const { fixture, store, spinButton, result } = await setup();
+      store.clear();
+      store.add('a, b');
+      store.setPaused('b', true);
+      await fixture.whenStable();
+      expect(spinButton.disabled).toBe(true);
+      expect(textOf(result)).toBe(
+        "Spinning needs two options that aren't paused. Resume or add some.",
+      );
+    });
+
+    it('lists a paused option, without a slice', async () => {
+      writeState(platform.storage, {
+        ...defaultState(),
+        options: [...opts('a'), { label: 'b', weight: 1, paused: true }],
+      });
+      const { host, spinButton, result } = await setup();
+      const swatches = [...host.querySelectorAll('.option-list .swatch')];
+      expect(swatches.map((swatch) => swatch.getAttribute('data-color'))).toEqual(['0', null]);
+      expect(host.querySelectorAll('wom-wheel path.slice')).toHaveLength(1);
+      expect(textOf(required(host.querySelector('.panel-count')))).toBe('2 / 24');
+      expect(spinButton.disabled).toBe(true);
+      expect(textOf(result)).toBe(
+        "Spinning needs two options that aren't paused. Resume or add some.",
+      );
+    });
+
     it('removes one option and clears all', async () => {
       const { fixture, host, store } = await setup();
       required(
         host.querySelector<HTMLButtonElement>('[aria-label="Remove Do the dishes"]'),
       ).click();
       await fixture.whenStable();
-      expect(store.options()).not.toContain('Do the dishes');
+      expect(labelsOf(store.options())).not.toContain('Do the dishes');
 
       const clearAll = [...host.querySelectorAll<HTMLButtonElement>('.button-ghost')].find(
         (button) => textOf(button) === 'Clear all',
@@ -201,7 +249,9 @@ describe('App', () => {
       const options = store.options();
       const targets = [
         required(host.querySelector<HTMLButtonElement>('.option .icon-button')),
-        ...host.querySelectorAll<HTMLButtonElement>('.button-ghost'),
+        ...[...host.querySelectorAll<HTMLButtonElement>('.button-ghost')].filter((button) =>
+          textOf(button).startsWith('Clear'),
+        ),
       ];
       expect(targets).toHaveLength(3);
       for (const target of targets) {
@@ -229,9 +279,186 @@ describe('App', () => {
     });
   });
 
+  describe('undo', () => {
+    async function app() {
+      const helpers = await setup();
+      const { fixture, host } = helpers;
+      const button = (selector: string, text?: string) =>
+        [...host.querySelectorAll<HTMLButtonElement>(selector)].find(
+          (element) => text === undefined || textOf(element) === text,
+        ) ?? null;
+      async function click(element: HTMLButtonElement | null, detail = 1) {
+        required(element).dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+        await fixture.whenStable();
+      }
+      const status = (selector: string) => textOf(required(host.querySelector(selector)));
+      return {
+        ...helpers,
+        click,
+        status,
+        remove: (label: string) => button(`[aria-label="Remove ${label}"]`),
+        clearAll: () => button('.button-ghost', 'Clear all'),
+        clearHistory: () => button('.button-ghost', 'Clear history'),
+        optionsUndo: () => button('[aria-labelledby="wom-options-title"] .undo-status button'),
+        historyUndo: () => button('[aria-labelledby="wom-history-title"] .undo-status button'),
+      };
+    }
+
+    it('focuses Undo after ×, and the restored row after that', async () => {
+      const { store, click, remove, optionsUndo, status } = await app();
+      const before = store.options();
+      await click(remove('Fold the laundry'));
+      expect(document.activeElement).toBe(required(optionsUndo()));
+      expect(status('.options-status')).toBe('Removed "Fold the laundry". You can undo this.');
+
+      await click(optionsUndo());
+      expect(store.options()).toEqual(before);
+      expect(document.activeElement).toBe(required(remove('Fold the laundry')));
+      expect(status('.options-status')).toBe('Your earlier options are back.');
+      expect(optionsUndo()).toBeNull();
+    });
+
+    it('focuses Undo after Clear all, and Clear all after that', async () => {
+      const { store, click, clearAll, optionsUndo, status } = await app();
+      await click(clearAll());
+      expect(document.activeElement).toBe(required(optionsUndo()));
+      expect(status('.options-status')).toBe('Cleared all options. You can undo this.');
+
+      await click(optionsUndo());
+      expect(store.options()).toEqual(defaultState().options);
+      expect(document.activeElement).toBe(required(clearAll()));
+    });
+
+    it('focuses Undo after Clear history, and Clear history after that', async () => {
+      const { store, settle, click, clearHistory, historyUndo, status } = await app();
+      store.spin();
+      await settle();
+      await click(clearHistory());
+      expect(document.activeElement).toBe(required(historyUndo()));
+      expect(status('.history-status')).toBe('Cleared recent results. You can undo this.');
+
+      await click(historyUndo());
+      expect(store.history()).toHaveLength(1);
+      expect(document.activeElement).toBe(required(clearHistory()));
+      expect(status('.history-status')).toBe('Your recent results are back.');
+      expect(historyUndo()).toBeNull();
+    });
+
+    it('drops the message and the button when the list changes again', async () => {
+      const { fixture, store, click, remove, optionsUndo, status } = await app();
+      await click(remove('Walk the dog'));
+      store.add('pizza');
+      await fixture.whenStable();
+      expect(optionsUndo()).toBeNull();
+      expect(status('.options-status')).toBe('');
+    });
+
+    it('disables Undo and Clear history while the wheel spins', async () => {
+      const { fixture, store, settle, click, remove, clearHistory, optionsUndo, historyUndo } =
+        await app();
+      store.spin();
+      await settle();
+      await click(clearHistory());
+      await click(remove('Walk the dog'));
+      store.spin();
+      await fixture.whenStable();
+      expect(required(optionsUndo()).disabled).toBe(true);
+      expect(required(historyUndo()).disabled).toBe(true);
+      await settle();
+      await click(remove('Buy the snacks'));
+      store.spin();
+      await fixture.whenStable();
+      expect(required(clearHistory()).disabled).toBe(true);
+    });
+
+    it('does nothing when the undo is gone by the time of the click', async () => {
+      const { store, settle, click, remove, clearHistory, optionsUndo, historyUndo, status } =
+        await app();
+      store.spin();
+      await settle();
+      await click(clearHistory());
+      await click(remove('Walk the dog'));
+      const [options, history] = [required(optionsUndo()), required(historyUndo())];
+      vi.spyOn(store, 'undoOptions').mockReturnValue(false);
+      vi.spyOn(store, 'undoHistory').mockReturnValue(false);
+      await click(options);
+      await click(history);
+      expect(status('.options-status')).toBe('Removed "Walk the dog". You can undo this.');
+    });
+
+    it('ignores the second click of a double-click on Undo, and keeps focus there after ×', async () => {
+      const { store, settle, click, remove, clearHistory, optionsUndo, historyUndo } = await app();
+      store.spin();
+      await settle();
+      await click(clearHistory());
+      await click(remove('Walk the dog'));
+      await click(optionsUndo(), 2);
+      await click(historyUndo(), 2);
+      expect(labelsOf(store.options())).not.toContain('Walk the dog');
+      expect(store.history()).toEqual([]);
+
+      // The second click of the double-click lands on the next row.
+      await click(remove('Buy the snacks'), 2);
+      expect(document.activeElement).toBe(required(optionsUndo()));
+      expect(labelsOf(store.options())).toContain('Buy the snacks');
+    });
+
+    it('keeps focus on a button through the second press of a double-click', async () => {
+      const { spinButton } = await setup();
+      const press = (detail: number) => {
+        const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail });
+        document.body.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(press(2)).toBe(false);
+      spinButton.focus();
+      expect(press(1)).toBe(false);
+      expect(press(2)).toBe(true);
+    });
+
+    it('lets a double-click inside the edit field select a word', async () => {
+      const { fixture, host } = await setup();
+      required(host.querySelector<HTMLButtonElement>('[aria-label="Edit Walk the dog"]')).click();
+      await fixture.whenStable();
+      const field = required(host.querySelector<HTMLInputElement>('.option-edit input'));
+      const press = (target: EventTarget) => {
+        const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 2 });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(press(field)).toBe(false);
+      expect(press(document.body)).toBe(true);
+    });
+
+    it('ignores a held Enter on the buttons that remove and restore', async () => {
+      const {
+        store,
+        settle,
+        key,
+        click,
+        remove,
+        clearAll,
+        clearHistory,
+        optionsUndo,
+        historyUndo,
+      } = await app();
+      store.spin();
+      await settle();
+      const held = async (button: HTMLButtonElement | null) =>
+        (await key(required(button), { key: 'Enter', repeat: true })).defaultPrevented;
+      expect(await held(remove('Walk the dog'))).toBe(true);
+      expect(await held(clearAll())).toBe(true);
+      expect(await held(clearHistory())).toBe(true);
+      await click(clearHistory());
+      await click(remove('Walk the dog'));
+      expect(await held(optionsUndo())).toBe(true);
+      expect(await held(historyUndo())).toBe(true);
+    });
+  });
+
   describe('saved wheels', () => {
-    async function withSaved(...options: string[]) {
-      writeWheels(platform.storage, [{ name: 'Dinner', options }]);
+    async function withSaved(...labels: string[]) {
+      writeWheels(platform.storage, [{ name: 'Dinner', options: opts(...labels) }]);
       const app = await setup();
       const load = required(app.host.querySelector<HTMLButtonElement>('.saved-load'));
       return { ...app, load };
@@ -271,6 +498,36 @@ describe('App', () => {
       const { spinButton, key } = await setup();
       expect((await key(spinButton, { key: 'Enter' })).defaultPrevented).toBe(false);
       expect((await key(spinButton, { key: 'Enter', repeat: true })).defaultPrevented).toBe(true);
+    });
+  });
+
+  describe('editing an option', () => {
+    async function editing() {
+      const app = await setup();
+      required(
+        app.host.querySelector<HTMLButtonElement>('[aria-label="Edit Walk the dog"]'),
+      ).click();
+      await app.fixture.whenStable();
+      const field = required(app.host.querySelector<HTMLInputElement>('.option-edit input'));
+      return { ...app, field };
+    }
+
+    it('neither spins nor jumps to the bar on Space or "/" typed in the field', async () => {
+      const { store, field, key } = await editing();
+      for (const init of [{ key: ' ' }, { key: '/' }]) {
+        expect((await key(field, init)).defaultPrevented).toBe(false);
+      }
+      expect(store.spinning()).toBe(false);
+      expect(document.activeElement).toBe(field);
+    });
+
+    it('focuses the option bar when the edited row was the last thing in the list', async () => {
+      const { fixture, host, store } = await editing();
+      store.replaceOptions([]);
+      await fixture.whenStable();
+      required(host.querySelector<HTMLButtonElement>('.option-edit .button-ghost')).click();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(host.querySelector('#wom-option-input'));
     });
   });
 

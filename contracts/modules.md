@@ -1,6 +1,6 @@
 # Wheel of Misfortune module contract
 
-- Contract version: **2.0.0**
+- Contract version: **2.1.0**
 - Scope: the public TypeScript surface that components depend on. Anything not listed is private to its module.
   Changing a signature here is a contract change: bump the version and note it in the PR.
 - Shapes: one file per `localStorage` key, one for files and links, and one option shape that they share.
@@ -12,9 +12,11 @@
 | `contracts/saved-wheels-v2.schema.json` | `wheelofmisfortune:wheels:v2` |
 | `contracts/settings.schema.json` | `wheelofmisfortune:settings:v1` |
 | `contracts/portable-wheels.schema.json` | A file or a link |
-| `contracts/storage.schema.json`, `contracts/saved-wheels.schema.json` | The `:v1` keys, read only |
+| `contracts/storage.schema.json`, `contracts/saved-wheels.schema.json` | The `:v1` keys. Read only; deleted from 4.6 |
 
 Changes
+- 2.1.0: `retireOldKeys` (4.6) is new, and `isShareableLabel` (4.4) allows the invisible characters that ordinary text needs.
+  Nothing built so far changes.
 - 2.0.0: groups 3 to 6 (ADRs 0006 to 0009). **Breaking:** options are `WheelOption` objects in every signature that had
   strings; `buildSlices`, `labelFontSize`, `targetRotation` and `indexAtPointer` take weights or angles; the theme moves
   from `WheelStore` to `SettingsStore`; `SPIN_MS` becomes `SPIN_LENGTHS_MS`; `clearHistory` is ignored while spinning; and
@@ -54,8 +56,8 @@ export function codePointLength(text: string): number;
 export function foldKey(label: string): string;       // duplicate key (lower case)
 export function isValidLabel(label: string): boolean; // already normalised, 1..40 code points, no comma
 export function hasVisibleCharacter(text: string): boolean;                                   // (3.2b) moved from saved-wheel.ts
-export function isShareableLabel(label: string): boolean;                                     // (4.4) isValidLabel, a visible character, and none
-  // invisible inside but those that join an emoji. For files and links, never for stored labels
+export function isShareableLabel(label: string): boolean;                                     // (4.4) isValidLabel, a visible character, and no hidden
+  // one but U+200C and U+200D between letters, and joiners, U+FE0F and tag characters inside an emoji. For files and links, never for stored labels
 export function parseOptions(input: string, existing: readonly WheelOption[]): AddResult;
   // Comma-separated, and one per line from 4.1. New options aren't paused. A label with nothing visible is 'empty' (3.2b).
 export function parseEdit(input: string, current: WheelOption, existing: readonly WheelOption[]): EditResult; // (3.3)
@@ -162,6 +164,9 @@ export const OLD_WHEELS_KEY = 'wheelofmisfortune:wheels:v1';       // (3.2a) rea
 export function parseWheels(raw: string | null): SavedWheel[];              // first 10 valid wheels, skips the rest and repeated names; [] when raw isn't a list of wheels; never throws
 export function readWheels(storage: Storage | null): SavedWheel[] | null;   // null = storage can't be read; [] = none saved
 export function writeWheels(storage: Storage | null, wheels: readonly SavedWheel[]): boolean; // false = nothing stored
+
+// src/app/storage/old-keys.ts (4.6)
+export function retireOldKeys(storage: Storage | null): void;      // ADR 0006 point 17; on every start, before the stores read
 
 // src/app/storage/settings-storage.ts (3.2a)
 export const SETTINGS_KEY = 'wheelofmisfortune:settings:v1';

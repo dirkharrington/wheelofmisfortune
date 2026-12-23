@@ -17,7 +17,7 @@
     <span class="theme-picker-label">Theme</span>
     <select class="select" (change)="onThemeChange($event)">
       @for (theme of themes; track theme.value) {
-      <option [value]="theme.value" [selected]="store.theme() === theme.value">
+      <option [value]="theme.value" [selected]="settingsStore.settings().theme === theme.value">
         {{ theme.label }}
       </option>
       }
@@ -30,7 +30,7 @@
     <h2 id="wom-stage-title" class="visually-hidden">The wheel</h2>
     <wom-wheel
       class="stage-wheel"
-      [options]="store.options()"
+      [options]="store.active()"
       [rotation]="store.rotation()"
       [durationMs]="store.spinDurationMs()"
     />
@@ -48,7 +48,9 @@
     <p class="result" role="status" aria-live="polite">
       @if (store.result(); as result) { Fate has chosen:
       <strong class="result-label">{{ result }}</strong>
-      } @else if (store.options().length < 2) { Add at least two options to spin. }
+      } @else if (store.active().length < 2) { @if (store.active().length < store.options().length)
+      { Spinning needs two options that aren't paused. Resume or add some. } @else { Add at least
+      two options to spin. } }
     </p>
   </section>
 
@@ -69,41 +71,30 @@
         />
         <span>Misfortune mode: remove the winner after each spin</span>
       </label>
-      <ul class="option-list">
-        @for (slice of slices(); track slice.label) {
-        <li class="option">
-          <span class="swatch" [attr.data-color]="slice.colorIndex" aria-hidden="true"></span>
-          <span class="option-label">{{ slice.label }}</span>
-          <button
-            type="button"
-            class="icon-button"
-            [disabled]="store.spinning()"
-            [attr.aria-label]="'Remove ' + slice.label"
-            (click)="remove(slice.label, $event)"
-          >
-            <span aria-hidden="true">×</span>
-          </button>
-        </li>
-        } @empty {
-        <li class="option option-empty">No options yet.</li>
-        }
-      </ul>
-      @if (store.options().length > 0) {
-      <button
-        type="button"
-        class="button button-ghost"
-        [disabled]="store.spinning()"
-        (click)="clear($event)"
-      >
-        Clear all
-      </button>
-      }
+      <wom-option-list (needsFocus)="focusBar()" />
     </section>
 
     <wom-saved-wheels (loaded)="focusSpin()" />
 
     <section class="panel" aria-labelledby="wom-history-title">
       <h2 id="wom-history-title" class="panel-title">Recent results</h2>
+      <div class="undo-status">
+        <p class="command-bar-status history-status" role="status" aria-live="polite">
+          {{ historyStatus() }}
+        </p>
+        @if (store.canUndoHistory()) {
+        <button
+          #historyUndoButton
+          type="button"
+          class="button button-secondary"
+          [disabled]="store.spinning()"
+          (click)="undoHistory($event)"
+          (keydown)="ignoreKeyRepeat($event)"
+        >
+          Undo
+        </button>
+        }
+      </div>
       <ol class="history-list">
         @for (entry of store.history(); track $index) {
         <li class="history-item">
@@ -115,7 +106,14 @@
         }
       </ol>
       @if (store.history().length > 0) {
-      <button type="button" class="button button-ghost" (click)="clearHistory($event)">
+      <button
+        #clearHistoryButton
+        type="button"
+        class="button button-ghost"
+        [disabled]="store.spinning()"
+        (click)="clearHistory($event)"
+        (keydown)="ignoreKeyRepeat($event)"
+      >
         Clear history
       </button>
       }

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openApp, savedNames, storeWheels, test } from './fixtures';
+import { clearAll, expect, openApp, savedNames, storeWheels, test } from './fixtures';
 
 async function sidewaysOverflow(page: Page): Promise<number> {
   return page.evaluate(
@@ -67,6 +67,26 @@ test.describe('layout', () => {
     await expectTargets(page);
   });
 
+  test('fits the Undo rows, with targets of 44 px', async ({ page }) => {
+    await openApp(page);
+    const input = page.getByLabel('Add options');
+    await input.fill('W'.repeat(40));
+    await input.press('Enter');
+    await page.getByRole('button', { name: 'Spin' }).click();
+    // The added option wins about one spin in seven; put it in the result for certain.
+    await expect(page.locator('.result-label')).toBeVisible();
+    await page.locator('.result-label').evaluate((label) => {
+      label.textContent = 'W'.repeat(40);
+    });
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await page.getByRole('button', { name: 'Clear history' }).click();
+    await page.getByRole('button', { name: `Remove ${'W'.repeat(40)}` }).click();
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(2);
+
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+  });
+
   test('keeps every label between the hub and the rim', async ({ page }) => {
     await openApp(page);
     const measure = () =>
@@ -106,7 +126,7 @@ test.describe('layout', () => {
       '\u{1242b}',
       '\u0b95\u0bbe',
     ].map((char) => char.repeat(18));
-    await page.getByRole('button', { name: 'Clear all' }).click();
+    await clearAll(page);
     await input.fill(rare.join(','));
     await input.press('Enter');
     await expectFit(rare.length);
@@ -131,7 +151,7 @@ test.describe('layout', () => {
       expect(corner).toBeLessThanOrEqual((drawing.width / 200) * 96);
     };
 
-    await page.getByRole('button', { name: 'Clear all' }).click();
+    await clearAll(page);
     await input.fill('W'.repeat(18));
     await input.press('Enter');
     await expectClear();
@@ -142,5 +162,54 @@ test.describe('layout', () => {
     await page.locator('label.toggle').click();
     await page.getByRole('button', { name: 'Spin' }).click();
     await expectClear();
+  });
+
+  test('keeps labels on their slices with one x10 among 24', async ({ page }) => {
+    await openApp(page);
+    await clearAll(page);
+    // Short enough for all 24 to fit the bar at once.
+    const names = Array.from({ length: 23 }, (_, i) => `${String(i)} ${'W'.repeat(11)}`);
+    const input = page.getByLabel('Add options');
+    await input.fill(['Take out the trash x10', ...names].join(','));
+    await input.press('Enter');
+    await expect(page.locator('wom-wheel path.slice')).toHaveCount(24);
+    // The thin slices are 10.9 degrees: smaller labels, but still labels.
+    const labels = page.locator('wom-wheel text.slice-label');
+    await expect(labels).toHaveCount(24);
+    const radii = await labels.evaluateAll((elements) =>
+      elements.map((element) => {
+        const text = element as SVGTextElement;
+        const radius = Math.hypot(Number(text.getAttribute('x')), Number(text.getAttribute('y')));
+        const half = text.getBBox().width / 2;
+        return { inner: radius - half, outer: radius + half };
+      }),
+    );
+    for (const { inner, outer } of radii) {
+      expect(outer).toBeLessThanOrEqual(96);
+      expect(inner).toBeGreaterThanOrEqual(9);
+    }
+    await expect(page.locator('.option').first().locator('.option-weight')).toContainText(
+      '\u00d710',
+    );
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+  });
+
+  test('fits a 40-character weighted row, at rest and open for editing', async ({ page }) => {
+    await openApp(page);
+    const label = 'W'.repeat(40);
+    const input = page.getByLabel('Add options');
+    await input.fill(`${label} x10`);
+    await input.press('Enter');
+    const row = page.locator('.option').last();
+    await expect(row.getByRole('button')).toHaveCount(2);
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+
+    await page.getByRole('button', { name: `Edit ${label}` }).click();
+    await expect(page.getByRole('textbox', { name: `Edit ${label}` })).toBeFocused();
+    await expect(page.getByRole('button', { name: `Move up ${label}` })).toBeVisible();
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
   });
 });

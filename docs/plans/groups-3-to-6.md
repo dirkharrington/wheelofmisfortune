@@ -76,12 +76,13 @@ inside a group runs in parallel: the rows share files.
 
 | PR | Output | Check that proves it | Files |
 |---|---|---|---|
-| 4.0 (new) | The app doesn't run in a frame; real globals only in `platform.ts`; the `:v1` keys are removed (ADR 0006, points 16 and 17) | `e2e/framing.spec.ts`: a page that frames the app sees no wheel, no button, and Space does nothing. ESLint's `no-restricted-globals` refuses `window`, `document`, `navigator`, `location`, `history`, `localStorage`, `sessionStorage`, `globalThis`, `self`, `top`, `parent`, `crypto`, `fetch` and `matchMedia` outside `platform.ts`. `e2e/upgrade.spec.ts`: the old keys go only after all new ones are stored, and stay when storage is full | `src/app/platform/platform.ts`, `src/app/app.config.ts`, `src/app/app.ts`, `app.html`, `src/app/testing/fake-platform.ts`, `src/app/storage/*`, `eslint.config.mjs`. In the main session: `CLAUDE.md` and `docs/security/csp.md` |
+| 4.0 (new) | The app doesn't run in a frame; real globals only in `platform.ts` | `e2e/framing.spec.ts`: a page that frames the app sees no wheel, no button, and Space does nothing. ESLint's `no-restricted-globals` refuses `window`, `document`, `navigator`, `location`, `history`, `localStorage`, `sessionStorage`, `globalThis`, `self`, `top`, `parent`, `crypto`, `fetch` and `matchMedia` outside `platform.ts`. | `src/app/platform/platform.ts`, `src/app/app.config.ts`, `src/app/app.ts`, `app.html`, `src/app/testing/fake-platform.ts`, `eslint.config.mjs`. In the main session: `CLAUDE.md` and `docs/security/csp.md` |
 | 4.1 | Paste a list, one option per line | `options.spec.ts`: lines, commas and both. `command-bar.spec.ts`: a paste over the limit is refused whole, not cut | `src/app/domain/options.ts`, `src/app/command-bar/*`, `e2e/wheel.spec.ts` |
 | 4.2 | Rename and move saved wheels | `saved-wheels.store.spec.ts`: with another tab's change in storage first, both changes survive; `exists`, `missing` | `src/app/saved-wheels/*`, `src/styles.css`, `e2e/saved-wheels.spec.ts` |
 | 4.3 | Starter wheels | `starters.spec.ts`: every one passes the option rules. `app.spec.ts`: one click, then Undo | `src/app/domain/starters.ts`, `src/app/options/*` or `src/app/saved-wheels/*` |
 | 4.4 | Export and import a file; the new privacy wording | `portable.spec.ts`: the round trip of ten full wheels with the longest labels fits the limit and loses nothing; each rule broken once; a stored invisible label makes export refuse and name the wheel; unknown field, higher version, `__proto__`. `platform.spec.ts`: a file over the limit is never read. `saved-wheels.store.spec.ts`: a refused import writes nothing. `e2e/sharing.spec.ts`: save and open a file under the real policy, in all three browsers | `src/app/domain/portable.ts`, `saved-wheel.ts`, `options.ts`, `src/app/platform/platform.ts`, `src/app/testing/fake-platform.ts`, `src/app/saved-wheels/*`, `src/app/app.html` (footer), `README.md`, `e2e/sharing.spec.ts` |
 | 4.5 | Share by link | `portable.spec.ts`: the length is checked before decoding; the largest wheel fits; paused options are left out, and a link that has one is refused; a long `#` part that isn't ours is left alone. `app.spec.ts`: nothing changes before the click, the `#` part goes after either answer and at once when refused, other `#` parts stay. `e2e/sharing.spec.ts`: a full link, a cut link, a hostile label, a changed `#` in an open tab, the clipboard refused; axe on the offer | `src/app/domain/portable.ts`, `src/app/platform/platform.ts`, `src/app/testing/fake-platform.ts`, a new `src/app/sharing/`, `src/app/app.ts`, `app.html`, `src/styles.css`, `e2e/sharing.spec.ts` |
+| 4.6 (new) | The `:v1` keys are removed (ADR 0006, points 16 to 18) | `old-keys.spec.ts`: a start that wrote a new key deletes nothing; the next one does; a read that throws, a full storage and a write that doesn't read back all leave everything; a missing old key writes nothing; the old theme survives. `e2e/upgrade.spec.ts`: two starts from `:v1` data, and one with an old tab writing in between | `src/app/storage/old-keys.ts`, the stores' start, `e2e/upgrade.spec.ts` |
 
 - The option bar is an `<input>`, which joins pasted lines, and its `maxlength` cuts a long paste without a word. 4.1 handles
   the paste event itself, turns line breaks into commas, and drops `maxlength` in favour of the message.
@@ -119,7 +120,8 @@ None.
 
 ## Review and release
 
-- One devsecops review at the top of each stack. Group 3: ADR 0006. Group 4: the threat model in ADR 0007, and ADR 0008.
+- One devsecops review at the top of each stack. Group 3: ADR 0006. Group 4: the threat model in ADR 0007, ADR 0008, and points 16 to 18 of
+  ADR 0006.
   Groups 5 and 6: ADR 0009.
 - Before group 4's review, the main session changes `docs/security/accepted-risks.md` to the wording in ADR 0008.
 - A release that contains 3.2a is fixed forward, not rolled back (ADR 0006).
@@ -132,7 +134,8 @@ None.
 - 3.2 (L) becomes 3.2a (M: model and storage) and 3.2b (M: weights). Only 3.2a can affect stored data, so it deserves a
   review of its own size.
 - 3.4 drops to S, because 3.2a brings the model. 4.4 grows to L, because it builds the format that 4.5 (then M) reuses.
-- 4.0 is new (M), at the bottom of group 4.
+- 4.0 is new (S), at the bottom of group 4. 4.6 is new (S), at the top: it is the only step that deletes data, so it can be
+  dropped alone.
 
 ## Decided by the owner on 2026-12-22
 
@@ -142,3 +145,4 @@ None.
 4. Paused options stay out of links. Files keep them.
 5. The privacy wording in ADR 0007 and the footer.
 6. The two new colour themes are `ocean` and `forest`.
+7. Group 4 removes the old copy of people's data, once the new one is safely stored.

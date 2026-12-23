@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, openApp, optionItems, result, test } from './fixtures';
 
 const DEFAULTS = [
@@ -8,6 +9,10 @@ const DEFAULTS = [
   'Clean the bathroom',
   'Buy the snacks',
 ];
+
+function optionsPanel(page: Page) {
+  return page.getByRole('region', { name: /^Options/ });
+}
 
 test.describe('wheel', () => {
   test('shows the default wheel', async ({ page }) => {
@@ -83,7 +88,9 @@ test.describe('wheel', () => {
   ] as const) {
     test(`removes one option on a double-click on the ${name} one`, async ({ page }) => {
       await openApp(page);
-      const button = optionItems(page).nth(index).getByRole('button');
+      const button = optionItems(page)
+        .nth(index)
+        .getByRole('button', { name: /^Remove/ });
       await button.scrollIntoViewIfNeeded();
       const box = await button.boundingBox();
       expect(box).not.toBeNull();
@@ -91,28 +98,212 @@ test.describe('wheel', () => {
       // By position, as a real mouse does: something else is under the pointer by the second click.
       await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 30 });
       await expect(optionItems(page)).toHaveCount(DEFAULTS.length - 1);
+      // Focus is on Undo, not on the page: the next Space puts the option back and spins nothing.
+      await expect(optionsPanel(page).getByRole('button', { name: 'Undo' })).toBeFocused();
       await page.keyboard.press('Space');
-      await expect(result(page)).toContainText('Fate has chosen:');
-      await expect(optionItems(page)).toHaveCount(DEFAULTS.length - 1);
+      await expect(optionItems(page)).toHaveCount(DEFAULTS.length);
+      await expect(result(page)).toHaveText('');
+    });
+  }
+
+  test('pauses an option, over a reload, until it is resumed', async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: 'Edit Walk the dog' }).click();
+    await page.getByRole('button', { name: 'Pause Walk the dog' }).click();
+    await page.reload();
+    await expect(page.locator('wom-wheel path.slice')).toHaveCount(DEFAULTS.length - 1);
+    await expect(optionItems(page).nth(3).locator('.option-state')).toHaveText('Paused');
+    await expect(optionsPanel(page).locator('.panel-count')).toHaveText('6 / 24');
+    await page.getByRole('button', { name: 'Edit Walk the dog' }).click();
+    await page.getByRole('button', { name: 'Resume Walk the dog' }).click();
+    await expect(page.locator('wom-wheel path.slice')).toHaveCount(DEFAULTS.length);
+  });
+
+  test('moves an option by keyboard, and announces where it is', async ({ page }) => {
+    await openApp(page);
+    const labels = optionItems(page).locator('.option-label, input');
+    await page.getByRole('button', { name: 'Edit Fold the laundry' }).press('Enter');
+    const up = page.getByRole('button', { name: 'Move up Fold the laundry' });
+    const down = page.getByRole('button', { name: 'Move down Fold the laundry' });
+    const status = optionsPanel(page).locator('.options-status');
+    await up.press('Enter');
+    await expect(up).toBeFocused();
+    await expect(status).toHaveText('Moved "Fold the laundry" to position 2 of 6.');
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('Moved "Fold the laundry" to position 1 of 6.');
+    await expect(down).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(down).toBeFocused();
+    await expect(status).toHaveText('Moved "Fold the laundry" to position 2 of 6.');
+    await page.reload();
+    await expect(labels.nth(1)).toHaveText('Fold the laundry');
+  });
+
+  for (const direction of ['up', 'down'] as const) {
+    test(`moves one place ${direction} for a double-click, and nothing else happens`, async ({
+      page,
+    }) => {
+      await openApp(page);
+      await page.getByRole('button', { name: 'Edit Fold the laundry' }).click();
+      const move = page.getByRole('button', { name: `Move ${direction} Fold the laundry` });
+      await move.scrollIntoViewIfNeeded();
+      const box = await move.boundingBox();
+      expect(box).not.toBeNull();
+      if (box === null) return;
+      // By position: the row has gone from under the pointer by the second click.
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 60 });
+      const place = direction === 'up' ? 2 : 4;
+      await expect(optionsPanel(page).locator('.options-status')).toHaveText(
+        `Moved "Fold the laundry" to position ${String(place)} of 6.`,
+      );
+      await expect(move).toBeFocused();
+      await expect(page.getByRole('button', { name: /^Pause/ })).toBeVisible();
+      await expect(optionItems(page)).toHaveCount(DEFAULTS.length);
+    });
+  }
+
+  test('sorts and shuffles, with a way back', async ({ page }) => {
+    await openApp(page);
+    const labels = optionItems(page).locator('.option-label');
+    const undo = optionsPanel(page).getByRole('button', { name: 'Undo' });
+    await page.getByRole('button', { name: 'Sort A to Z' }).click();
+    await expect(labels).toHaveText([...DEFAULTS].sort((a, b) => a.localeCompare(b)));
+    await undo.click();
+    await expect(labels).toHaveText(DEFAULTS);
+    await expect(page.getByRole('button', { name: 'Sort A to Z' })).toBeFocused();
+    // One order in 720 is the one it started in.
+    await page.getByRole('button', { name: 'Shuffle' }).click();
+    await expect(optionsPanel(page).locator('.options-status')).toContainText('huffle');
+    await expect(labels).toHaveCount(DEFAULTS.length);
+  });
+
+  test('edits an option in place from the keyboard', async ({ page }) => {
+    await openApp(page);
+    const edit = page.getByRole('button', { name: 'Edit Walk the dog' });
+    await edit.press('Enter');
+    const field = page.getByRole('textbox', { name: 'Edit Walk the dog' });
+    await expect(field).toBeFocused();
+    // Space and "/" are text here, not shortcuts, and the selected old name is replaced.
+    await page.keyboard.type('Walk / feed x2');
+    await expect(field).toBeFocused();
+    await expect(result(page)).toHaveText('');
+    await page.keyboard.press('Enter');
+    const saved = page.getByRole('button', { name: 'Edit Walk / feed' });
+    await expect(saved).toBeFocused();
+    await expect(optionItems(page).nth(3)).toContainText('Walk / feed');
+
+    await saved.press('Enter');
+    await expect(page.getByRole('textbox', { name: 'Edit Walk / feed' })).toBeFocused();
+    await page.keyboard.type('nothing');
+    await page.keyboard.press('Escape');
+    await expect(saved).toBeFocused();
+    await page.reload();
+    await expect(optionItems(page).nth(3).locator('.option-weight')).toContainText('\u00d72');
+  });
+
+  test('keeps focus off the page after a double-click on Edit, Save and Cancel', async ({
+    page,
+  }) => {
+    await openApp(page);
+    const focused = () => page.evaluate(() => document.activeElement?.tagName);
+    for (const [open, then] of [
+      ['Edit Walk the dog', 'Cancel'],
+      ['Edit Walk the dog', 'Save'],
+    ] as const) {
+      for (const name of [open, then]) {
+        const scope = name.startsWith('Edit') ? page : page.locator('.option-edit');
+        const button = scope.getByRole('button', { name, exact: true });
+        await button.scrollIntoViewIfNeeded();
+        const box = await button.boundingBox();
+        expect(box).not.toBeNull();
+        if (box === null) return;
+        await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 60 });
+        expect(['BUTTON', 'INPUT']).toContain(await focused());
+      }
+    }
+    await expect(optionItems(page)).toHaveCount(DEFAULTS.length);
+  });
+
+  test('undoes a removal and Clear all from the keyboard', async ({ page }) => {
+    await openApp(page);
+    const panel = optionsPanel(page);
+    const undo = panel.getByRole('button', { name: 'Undo' });
+    await page.getByRole('button', { name: 'Remove Fold the laundry' }).press('Enter');
+    await expect(undo).toBeFocused();
+    await expect(panel.locator('.options-status')).toHaveText(
+      'Removed "Fold the laundry". You can undo this.',
+    );
+    await page.keyboard.press('Enter');
+    await expect(optionItems(page).locator('.option-label')).toHaveText(DEFAULTS);
+    await expect(page.getByRole('button', { name: 'Remove Fold the laundry' })).toBeFocused();
+
+    await page.getByRole('button', { name: 'Clear all' }).press('Enter');
+    await expect(undo).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(optionItems(page).locator('.option-label')).toHaveText(DEFAULTS);
+    await expect(page.getByRole('button', { name: 'Clear all' })).toBeFocused();
+    await page.reload();
+    await expect(optionItems(page).locator('.option-label')).toHaveText(DEFAULTS);
+  });
+
+  test('undoes Clear history, until the next result', async ({ page }) => {
+    await openApp(page);
+    const panel = page.getByRole('region', { name: 'Recent results' });
+    const undo = panel.getByRole('button', { name: 'Undo' });
+    const clearHistory = page.getByRole('button', { name: 'Clear history' });
+    await page.getByRole('button', { name: 'Spin' }).click();
+    await clearHistory.click();
+    await expect(undo).toBeFocused();
+    await expect(panel.locator('.history-item')).toHaveCount(0);
+    await undo.click();
+    await expect(panel.locator('.history-item')).toHaveCount(1);
+    await expect(clearHistory).toBeFocused();
+
+    await clearHistory.click();
+    await page.getByRole('button', { name: 'Spin' }).click();
+    await expect(panel.locator('.history-item')).toHaveCount(1);
+    await expect(undo).toHaveCount(0);
+  });
+
+  for (const name of ['Clear all', 'Clear history', 'Undo'] as const) {
+    test(`keeps focus off the page after a double-click on ${name}`, async ({ page }) => {
+      await openApp(page);
+      await page.getByRole('button', { name: 'Spin' }).click();
+      if (name === 'Undo') await page.getByRole('button', { name: 'Clear all' }).click();
+      const button = page.getByRole('button', { name });
+      await button.scrollIntoViewIfNeeded();
+      const box = await button.boundingBox();
+      expect(box).not.toBeNull();
+      if (box === null) return;
+      // The button is gone by the second click, which lands on whatever is there now.
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 60 });
+      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BUTTON');
     });
   }
 
   test('never switches misfortune mode on by a double-click on an option', async ({ page }) => {
     await openApp(page);
     const box = page.getByLabel('Misfortune mode: remove the winner after each spin');
+    // On a phone, the end of the page leaves the first row above the screen. A taller one keeps it in reach.
+    const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+    if (width < 1024) await page.setViewportSize({ width, height: height + 240 });
     // Removing a row shortens the page. At its end everything then moves down, and the box can land under the pointer.
     for (let up = 0; up <= 40; up += 8) {
       await page.evaluate(() => {
-        const state = { options: ['a', 'b'], eliminate: false, history: [], theme: 'system' };
-        localStorage.setItem('wheelofmisfortune:v1', JSON.stringify(state));
+        const state = { options: [{ label: 'a' }, { label: 'b' }], eliminate: false, history: [] };
+        localStorage.setItem('wheelofmisfortune:v2', JSON.stringify(state));
       });
       await page.reload();
       await page.evaluate((y) => {
         window.scrollTo(0, document.documentElement.scrollHeight - window.innerHeight - y);
       }, up);
-      const button = await optionItems(page).first().getByRole('button').boundingBox();
+      const button = await optionItems(page)
+        .first()
+        .getByRole('button', { name: /^Remove/ })
+        .boundingBox();
       expect(button).not.toBeNull();
       if (button === null) return;
+      expect(button.y).toBeGreaterThanOrEqual(0);
       // The pause lets the page move between the clicks, as it does for a person.
       await page.mouse.dblclick(button.x + button.width / 2, button.y + button.height / 2, {
         delay: 60,
