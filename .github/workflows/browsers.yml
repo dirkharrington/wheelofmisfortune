@@ -49,6 +49,15 @@ jobs:
         # Only checks what npm ci installed, so the .npmrc release-age rule must not hide young locked versions.
         run: npm audit signatures --min-release-age=0
 
+      # WebKit applies upgrade-insecure-requests to http://localhost too, so the app's own scripts would be asked for over
+      # HTTPS, which the test server doesn't speak. Only this test build leaves the rule out; the live site is HTTPS.
+      - name: Leave out the HTTPS upgrade, for WebKit on localhost
+        if: ${{ matrix.browser == 'webkit' }}
+        run: |
+          sed -i 's/; upgrade-insecure-requests//' src/index.prod.html
+          ! grep -q upgrade-insecure-requests src/index.prod.html
+          grep -q "default-src 'none'" src/index.prod.html
+
       - name: Build
         run: npm run build
 
