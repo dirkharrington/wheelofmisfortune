@@ -19,6 +19,24 @@ async function expectNoViolations(page: Page): Promise<void> {
 
 test.describe('accessibility (axe)', () => {
   for (const theme of ['light', 'dark'] as const) {
+    test(`a pasted list, then a paste that is too long, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      const bar = page.getByLabel('Add options');
+      const paste = (text: string) =>
+        bar.evaluate((field, value) => {
+          const clipboardData = new DataTransfer();
+          clipboardData.setData('text/plain', value);
+          field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
+        }, text);
+      await paste('ramen\nfalafel');
+      await expect(bar).toHaveValue('ramen, falafel');
+      await expectNoViolations(page);
+      await paste('x'.repeat(2401));
+      await expect(page.getByText('Nothing was pasted.')).toBeVisible();
+      await expectNoViolations(page);
+    });
+
     test(`default page, ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       await openApp(page);

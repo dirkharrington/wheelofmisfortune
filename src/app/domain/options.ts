@@ -2,8 +2,12 @@
 export const MAX_OPTIONS = 24;
 /** Longest label, in code points, after normalisation. */
 export const MAX_LABEL_LENGTH = 40;
-/** Longest input the option bar accepts, in UTF-16 code units. Checked first, in O(1). */
+/** Longest input for a name or the edit field, in UTF-16 code units. Checked first, in O(1). */
 export const MAX_INPUT_CODE_UNITS = 400;
+/** The same for the option bar, which takes a whole list: 24 of the longest options fit. */
+export const MAX_LIST_CODE_UNITS = 2400;
+/** What ends a line in pasted text. */
+export const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/;
 /** Largest weight an option can have (ADR 0006). */
 export const MAX_WEIGHT = 10;
 
@@ -33,7 +37,7 @@ export type EditResult = { ok: true; option: WheelOption } | { ok: false; error:
 
 export const ADD_ERROR_MESSAGES: Readonly<Record<AddError, string>> = {
   empty: 'Type an option first.',
-  'input-too-long': `That's too much text at once (${String(MAX_INPUT_CODE_UNITS)} characters at most).`,
+  'input-too-long': `That's too much text at once (${String(MAX_LIST_CODE_UNITS)} characters at most).`,
   'label-too-long': `Each option can be ${String(MAX_LABEL_LENGTH)} characters at most.`,
   duplicate: 'That option is already on the wheel.',
   'too-many': `The wheel holds ${String(MAX_OPTIONS)} options at most.`,
@@ -92,7 +96,8 @@ export function hasVisibleCharacter(text: string): boolean {
 /** The normalised parts of typed text, without the blank ones. */
 function typedParts(input: string): string[] {
   return input
-    .split(',')
+    .split(LINE_BREAK)
+    .flatMap((line) => line.split(','))
     .map(normalizeLabel)
     .filter((part) => part.length > 0);
 }
@@ -112,11 +117,11 @@ function typedOption(part: string, kept?: string): WheelOption | AddError {
 }
 
 /**
- * Parses the option bar's input: one option, or several separated by commas, each with an optional weight. Blank parts
+ * Parses the option bar's input: one option, or several separated by commas or line breaks, each with an optional weight. Blank parts
  * are skipped. Fails as a whole (adds nothing) if any part breaks a rule or the wheel would overflow.
  */
 export function parseOptions(input: string, existing: readonly WheelOption[]): AddResult {
-  if (input.length > MAX_INPUT_CODE_UNITS) return { ok: false, error: 'input-too-long' };
+  if (input.length > MAX_LIST_CODE_UNITS) return { ok: false, error: 'input-too-long' };
   const parts = typedParts(input);
   if (parts.length === 0) return { ok: false, error: 'empty' };
 

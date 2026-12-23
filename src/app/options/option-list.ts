@@ -66,8 +66,8 @@ export class OptionList {
   /** The label of the option being edited; '', which no option has, when none is. */
   protected readonly editing = signal('');
   protected readonly draft = signal('');
-  /** Why the last save was refused; cleared as soon as the user types. */
-  private readonly refusal = signal<string | null>(null);
+  /** Why the last save was refused; cleared as soon as the user types, or the list it was said about changes. */
+  private readonly refusal = signal<{ text: string; of: readonly WheelOption[] } | null>(null);
   /** What was last done, shown while the list it describes is still the current one. */
   private readonly outcome = signal<{ text: string; of: readonly WheelOption[] } | null>(null);
 
@@ -101,7 +101,7 @@ export class OptionList {
   /** What Enter would do with the text in the edit field, or why the last try was refused. */
   protected readonly editStatus = computed(() => {
     const refusal = this.refusal();
-    if (refusal !== null) return { text: refusal, error: true };
+    if (refusal?.of === this.store.options()) return { text: refusal.text, error: true };
     const current = this.option(this.editing());
     const result = parseEdit(this.draft(), current, this.store.options());
     if (!result.ok) return { text: ADD_ERROR_MESSAGES[result.error], error: true };
@@ -136,7 +136,7 @@ export class OptionList {
     const before = this.store.options();
     const result = this.store.edit(label, this.draft());
     if (!result.ok) {
-      this.refusal.set(ADD_ERROR_MESSAGES[result.error]);
+      this.refusal.set({ text: ADD_ERROR_MESSAGES[result.error], of: this.store.options() });
       return;
     }
     const options = this.store.options();

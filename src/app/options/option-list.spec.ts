@@ -135,6 +135,19 @@ describe('OptionList', () => {
     expect(labelsOf(store.options())).toEqual(['pizza', 'tacos', 'soup']);
   });
 
+  it('drops the refusal once Undo has brought the option back', async () => {
+    const { fixture, store, editButton, status, click, type, enter, text } = await setup();
+    await click(editButton('pizza'));
+    await type('pizza night');
+    store.remove('pizza');
+    await fixture.whenStable();
+    await enter();
+    expect(status()).toBe('That option is no longer on the wheel.');
+
+    await click(text('Undo'));
+    expect(status()).toBe('Press Enter to save pizza night.');
+  });
+
   it('keeps the text when Enter comes while the wheel spins', async () => {
     const { fixture, store, editButton, field, status, click, type, enter } = await setup();
     store.spin();

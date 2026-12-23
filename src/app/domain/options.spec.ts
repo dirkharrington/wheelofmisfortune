@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ADD_ERROR_MESSAGES,
   MAX_INPUT_CODE_UNITS,
+  MAX_LIST_CODE_UNITS,
   MAX_LABEL_LENGTH,
   MAX_WEIGHT,
   MAX_OPTIONS,
@@ -98,7 +99,7 @@ describe('parseOptions', () => {
   });
 
   it('rejects input that is too long before parsing', () => {
-    expect(parseOptions('a'.repeat(MAX_INPUT_CODE_UNITS + 1), [])).toEqual({
+    expect(parseOptions('a'.repeat(MAX_LIST_CODE_UNITS + 1), [])).toEqual({
       ok: false,
       error: 'input-too-long',
     });
@@ -304,5 +305,28 @@ describe('parseEdit', () => {
         expect(parseEdit(formatOption(option), option, [option])).toEqual({ ok: true, option });
       }
     }
+  });
+});
+
+describe('parseOptions with a list', () => {
+  const labels = (input: string) => {
+    const result = parseOptions(input, []);
+    return result.ok ? result.options.map((option) => option.label) : result.error;
+  };
+
+  it('takes one option per line, commas, or both, and skips blank lines', () => {
+    expect(labels('a\nb\r\nc\rd\u2028e\u2029f')).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+    expect(labels('a, b,c')).toEqual(['a', 'b', 'c']);
+    expect(labels('a, b\n\n  \nc,\n,d\n')).toEqual(['a', 'b', 'c', 'd']);
+    expect(labels('\n \n')).toBe('empty');
+  });
+
+  it('holds 24 of the longest options', () => {
+    const list = Array.from(
+      { length: 24 },
+      (_, i) => `${String.fromCodePoint(0x1f600 + i).repeat(40)} x10`,
+    ).join(', ');
+    expect(list.length).toBeLessThanOrEqual(MAX_LIST_CODE_UNITS);
+    expect(labels(list)).toHaveLength(24);
   });
 });

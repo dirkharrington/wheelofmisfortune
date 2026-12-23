@@ -11,11 +11,12 @@
         spellcheck="false"
         placeholder="pizza, tacos, sushi"
         enterkeyhint="done"
-        [attr.maxlength]="maxLength"
         [value]="value()"
         [attr.aria-invalid]="status().error"
         aria-describedby="wom-option-hint wom-option-status"
         (input)="onInput($event)"
+        (paste)="onPaste($event)"
+        
         (keydown.escape)="onEscape()"
       />
     </label>
@@ -24,8 +25,8 @@
     </button>
   </div>
   <p id="wom-option-hint" class="command-bar-hint">
-    Separate several with commas. End one with x2 to make it twice as likely. <kbd>/</kbd> jumps
-    here from anywhere.
+    Separate several with commas, or paste one per line. End one with x2 to make it twice as likely.
+    <kbd>/</kbd> jumps here from anywhere.
   </p>
   <p
     id="wom-option-status"
