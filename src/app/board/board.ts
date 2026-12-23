@@ -14,6 +14,7 @@ import { MAX_OPTIONS } from '../domain/options';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { OptionList } from '../options/option-list';
 import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from '../repeat-click';
+import { SaveWarning } from '../save-warning/save-warning';
 import { SavedWheels } from '../saved-wheels/saved-wheels';
 import { SettingsStore } from '../settings/settings.store';
 import type { HistoryEntry } from '../storage/persisted-state';
@@ -36,7 +37,7 @@ function isInteractive(target: EventTarget | null): boolean {
 /** The whole app, when it isn't in another site's frame: the wheel and its panels. */
 @Component({
   selector: 'wom-board',
-  imports: [Wheel, CommandBar, OptionList, SavedWheels],
+  imports: [Wheel, CommandBar, OptionList, SavedWheels, SaveWarning],
   templateUrl: './board.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {

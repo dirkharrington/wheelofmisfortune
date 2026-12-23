@@ -39,14 +39,18 @@ export function defaultState(): PersistedState {
   };
 }
 
+/** The last moment a Date can hold. A later one can't be shown (ADR 0006). */
+const MAX_AT_MS = 8_640_000_000_000_000;
+
 function isHistoryEntry(value: unknown): value is HistoryEntry {
   return (
     isRecord(value) &&
     typeof value['label'] === 'string' &&
     isValidLabel(value['label']) &&
     typeof value['atMs'] === 'number' &&
-    Number.isSafeInteger(value['atMs']) &&
-    value['atMs'] >= 0
+    Number.isInteger(value['atMs']) &&
+    value['atMs'] >= 0 &&
+    value['atMs'] <= MAX_AT_MS
   );
 }
 
@@ -89,15 +93,18 @@ export function parseOldState(raw: string | null): PersistedState {
   );
 }
 
-/** Never throws: blocked storage (SecurityError) reads as defaults. */
-export function readState(storage: Storage | null): PersistedState {
+/**
+ * Never throws. Null when a read did, which must never pass for the defaults: they would then be saved over a list that
+ * is still there (ADR 0006).
+ */
+export function readState(storage: Storage | null): PersistedState | null {
   if (storage === null) return defaultState();
   try {
     const raw = storage.getItem(STORAGE_KEY);
     // Only an absent key falls back: a damaged one must not bring an old list back.
     return raw === null ? parseOldState(storage.getItem(OLD_STORAGE_KEY)) : parseState(raw);
   } catch {
-    return defaultState();
+    return null;
   }
 }
 

@@ -103,9 +103,23 @@ describe('parseState', () => {
       [{ label: 'Dishes', atMs: '1' }],
       [{ label: 'Dishes', atMs: 1.5 }],
       [{ label: 'Dishes', atMs: -1 }],
+      [{ label: 'Dishes', atMs: 8_640_000_000_000_001 }],
+      [{ label: 'Dishes', atMs: Number.MAX_SAFE_INTEGER }],
     ]) {
       expect(parseState(JSON.stringify({ ...good, history })).history).toEqual([]);
     }
+  });
+
+  it('keeps the last moment a date can hold, and past it resets the results only', () => {
+    const last = [{ label: 'Dishes', atMs: 8_640_000_000_000_000 }];
+    expect(parseState(JSON.stringify({ ...good, history: last })).history).toEqual(last);
+    expect(() => new Date(8_640_000_000_000_000).toISOString()).not.toThrow();
+
+    const past = [{ label: 'Dishes', atMs: 8_640_000_000_000_001 }];
+    expect(parseState(JSON.stringify({ ...good, history: past }))).toEqual({
+      ...goodState,
+      history: [],
+    });
   });
 
   it('drops unknown keys in history entries', () => {
@@ -198,14 +212,24 @@ describe('readState and writeState', () => {
     const added = parseOptions('Cafe\u200E\u0301, tea', []);
     const options = added.ok ? [...added.options] : [];
     writeState(storage, { ...defaultState(), options });
-    expect(readState(storage).options).toEqual(opts('Caf\u00e9', 'tea'));
+    expect(readState(storage)?.options).toEqual(opts('Caf\u00e9', 'tea'));
   });
 
   it('never throws when storage does', () => {
     const storage = new MemoryStorage();
     storage.failReads = true;
     storage.failWrites = true;
-    expect(readState(storage)).toEqual(defaultState());
+    expect(readState(storage)).toBeNull();
     expect(writeState(storage, defaultState())).toBe(false);
+  });
+
+  it.each([STORAGE_KEY, OLD_STORAGE_KEY])('reads null when reading %s throws', (key) => {
+    const storage = withOld();
+    const read = storage.getItem.bind(storage);
+    storage.getItem = (asked) => {
+      if (asked === key) throw new DOMException('blocked', 'SecurityError');
+      return read(asked);
+    };
+    expect(readState(storage)).toBeNull();
   });
 });

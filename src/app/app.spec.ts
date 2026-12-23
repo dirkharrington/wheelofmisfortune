@@ -596,6 +596,56 @@ describe('App', () => {
     host.remove();
   });
 
+  describe('when changes are not kept', () => {
+    const warning = (host: HTMLElement) =>
+      required(host.querySelector<HTMLElement>('.save-warning'));
+    const UNREADABLE =
+      "Your saved options can't be read, so changes here aren't kept. Reload the page to try again.";
+    const FAILED = "Changes can't be saved: this browser's storage is blocked or full.";
+
+    it('says nothing while saving works, in a region of its own', async () => {
+      const { host } = await setup();
+      expect(textOf(warning(host))).toBe('');
+      expect(warning(host).getAttribute('role')).toBe('status');
+      expect(warning(host).getAttribute('aria-live')).toBe('polite');
+      expect(warning(host).classList.contains('is-empty')).toBe(true);
+    });
+
+    it('says the saved options cannot be read, and keeps saying so', async () => {
+      const storage = platform.storage as MemoryStorage;
+      storage.failReads = true;
+      const { host, store, fixture } = await setup();
+      expect(textOf(warning(host))).toBe(UNREADABLE);
+      storage.failReads = false;
+      store.add('soup');
+      await fixture.whenStable();
+      expect(textOf(warning(host))).toBe(UNREADABLE);
+      expect(textOf(required(host.querySelector('.options-status')))).toBe('');
+    });
+
+    it('says a change cannot be saved until one can, beside the panel status', async () => {
+      const storage = platform.storage as MemoryStorage;
+      const { host, fixture } = await setup();
+      storage.failWrites = true;
+      required(host.querySelector<HTMLButtonElement>('[aria-label="Remove Walk the dog"]')).click();
+      await fixture.whenStable();
+      expect(textOf(warning(host))).toBe(FAILED);
+      expect(warning(host).classList.contains('is-empty')).toBe(false);
+      expect(textOf(required(host.querySelector('.options-status')))).toContain('Removed');
+
+      storage.failWrites = false;
+      required(host.querySelector<HTMLButtonElement>('.undo-status button')).click();
+      await fixture.whenStable();
+      expect(textOf(warning(host))).toBe('');
+    });
+
+    it('says so from the start without storage', async () => {
+      platform.storage = null;
+      const { host } = await setup();
+      expect(textOf(warning(host))).toBe(FAILED);
+    });
+  });
+
   describe('starter wheels', () => {
     async function withStarters() {
       const view = await setup();

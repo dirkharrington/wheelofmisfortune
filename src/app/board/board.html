@@ -59,6 +59,7 @@
       <h2 id="wom-options-title" class="panel-title">
         Options <span class="panel-count">{{ store.options().length }} / {{ maxOptions }}</span>
       </h2>
+      <wom-save-warning />
       <wom-command-bar #commandBar />
       <!-- The handler only cancels a double-click's second click; the checkbox is the control, and it takes the keyboard. -->
       <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->

@@ -1,10 +1,17 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { indexAtPointer } from '../domain/wheel-geometry';
 import { PLATFORM } from '../platform/platform';
 import { SavedWheelsStore } from '../saved-wheels/saved-wheels.store';
-import { STORAGE_KEY, defaultState, readState, writeState } from '../storage/persisted-state';
-import { FakePlatform } from '../testing/fake-platform';
+import {
+  OLD_STORAGE_KEY,
+  STORAGE_KEY,
+  defaultState,
+  readState,
+  writeState,
+} from '../storage/persisted-state';
+import { required } from '../testing/dom';
+import { FakePlatform, MemoryStorage } from '../testing/fake-platform';
 import { EXTRA_TURNS, SPIN_MS, WheelStore } from './wheel.store';
 import { labelsOf, opts } from '../testing/options';
 
@@ -17,7 +24,7 @@ describe('WheelStore', () => {
   }
 
   function stored() {
-    return readState(platform.storage);
+    return required(readState(platform.storage));
   }
 
   beforeEach(() => {
@@ -555,6 +562,74 @@ describe('WheelStore', () => {
       store.undoOptions();
       expect(store.options()).toEqual(opts('x', 'y'));
       expect(saved.canUndo()).toBe(false);
+    });
+  });
+
+  describe('saving', () => {
+    const memory = () => platform.storage as MemoryStorage;
+    const current =
+      '{"options":[{"label":"mine","weight":3},{"label":"yours"}],"eliminate":true,"history":[]}';
+    const old = '{"options":["older"],"eliminate":false,"history":[]}';
+
+    /** Every change the store has, a spin and its end included. */
+    function changeEverything(store: WheelStore): void {
+      store.add('soup');
+      store.edit('soup', 'stew x2');
+      store.setPaused('stew', true);
+      store.setPaused('stew', false);
+      store.move('stew', -1);
+      store.sort();
+      store.shuffle();
+      store.remove('stew');
+      store.undoOptions();
+      store.replaceOptions(opts('a', 'b', 'c'), true);
+      store.setEliminate(true);
+      store.spin();
+      platform.flushTimers();
+      store.clearHistory();
+      store.undoHistory();
+      store.clear();
+    }
+
+    it.each([
+      ['both keys', current],
+      ['the old key only', null],
+    ])('writes nothing after a failed read at start, with %s in place', (_, now) => {
+      if (now !== null) memory().setItem(STORAGE_KEY, now);
+      memory().setItem(OLD_STORAGE_KEY, old);
+      memory().failReads = true;
+      const store = createStore();
+      expect(store.saving()).toBe('unreadable');
+      expect(store.options()).toEqual(defaultState().options);
+
+      memory().failReads = false;
+      const writes = vi.spyOn(memory(), 'setItem');
+      changeEverything(store);
+      expect(writes).not.toHaveBeenCalled();
+      expect(store.saving()).toBe('unreadable');
+      expect(memory().getItem(STORAGE_KEY)).toBe(now);
+      expect(memory().getItem(OLD_STORAGE_KEY)).toBe(old);
+    });
+
+    it('follows each write', () => {
+      const store = createStore();
+      expect(store.saving()).toBe('ok');
+      memory().failWrites = true;
+      store.add('soup');
+      expect(store.saving()).toBe('failed');
+      memory().failWrites = false;
+      store.add('stew');
+      expect(store.saving()).toBe('ok');
+      expect(labelsOf(stored().options)).toContain('soup');
+    });
+
+    it("is 'failed' from the start, and stays so, without storage", () => {
+      platform.storage = null;
+      const store = createStore();
+      expect(store.saving()).toBe('failed');
+      expect(store.options()).toEqual(defaultState().options);
+      store.add('soup');
+      expect(store.saving()).toBe('failed');
     });
   });
 });

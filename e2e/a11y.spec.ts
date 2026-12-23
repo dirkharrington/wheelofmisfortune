@@ -34,6 +34,26 @@ test.describe('accessibility (axe)', () => {
       await expectNoViolations(page);
     });
 
+    for (const [method, message] of [
+      ['getItem', "Your saved options can't be read, so changes here aren't kept."],
+      ['setItem', "Changes can't be saved: this browser's storage is blocked or full."],
+    ] as const) {
+      test(`storage that throws on ${method}, ${theme} theme`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.addInitScript((name) => {
+          Object.defineProperty(Storage.prototype, name, {
+            value() {
+              throw new DOMException('blocked', 'SecurityError');
+            },
+          });
+        }, method);
+        await openApp(page);
+        await page.getByRole('button', { name: 'Remove Walk the dog' }).click();
+        await expect(page.locator('.save-warning')).toContainText(message);
+        await expectNoViolations(page);
+      });
+    }
+
     test(`a starter wheel loaded with Undo showing, ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       await openApp(page);

@@ -11,7 +11,13 @@ import {
 import { drawWeighted, randomFraction, shuffled } from '../domain/random';
 import { targetRotation } from '../domain/wheel-geometry';
 import { PLATFORM } from '../platform/platform';
-import { type HistoryEntry, MAX_HISTORY, readState, writeState } from '../storage/persisted-state';
+import {
+  type HistoryEntry,
+  MAX_HISTORY,
+  defaultState,
+  readState,
+  writeState,
+} from '../storage/persisted-state';
 
 /** How long a spin animates (ms). Matches the CSS easing curve in styles.css. */
 export const SPIN_MS = 4200;
@@ -24,9 +30,13 @@ const MAX_JITTER = 0.4;
 @Injectable({ providedIn: 'root' })
 export class WheelStore {
   private readonly platform = inject(PLATFORM);
-  private readonly initial = readState(this.platform.storage);
+  private readonly read = readState(this.platform.storage);
+  private readonly initial = this.read ?? defaultState();
   private cancelSpin: (() => void) | null = null;
 
+  private readonly savingState = signal<'ok' | 'unreadable' | 'failed'>(
+    this.read === null ? 'unreadable' : this.platform.storage === null ? 'failed' : 'ok',
+  );
   private readonly optionsState = signal<readonly WheelOption[]>(this.initial.options);
   private readonly eliminateState = signal(this.initial.eliminate);
   private readonly historyState = signal<readonly HistoryEntry[]>(this.initial.history);
@@ -41,6 +51,11 @@ export class WheelStore {
   } | null>(null);
   private readonly historyUndo = signal<readonly HistoryEntry[] | null>(null);
 
+  /**
+   * Whether changes are being kept. 'unreadable' lasts until the page is reloaded, and nothing is written meanwhile;
+   * otherwise it says how the last write went (ADR 0006).
+   */
+  readonly saving = this.savingState.asReadonly();
   /** The whole list, paused options included. */
   readonly options = this.optionsState.asReadonly();
   /** What is on the wheel. */
@@ -239,10 +254,13 @@ export class WheelStore {
   }
 
   private persist(): void {
-    writeState(this.platform.storage, {
+    // After a failed read at start, a write would put the defaults over the list that couldn't be read.
+    if (this.read === null) return;
+    const written = writeState(this.platform.storage, {
       options: [...this.optionsState()],
       eliminate: this.eliminateState(),
       history: [...this.historyState()],
     });
+    this.savingState.set(written ? 'ok' : 'failed');
   }
 }

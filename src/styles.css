@@ -688,6 +688,16 @@ kbd {
   flex-wrap: nowrap;
 }
 
+.save-warning {
+  color: var(--wom-error);
+  font-weight: var(--wom-weight-bold);
+}
+
+/* Stays in the page, so that what is put into it later is announced, but takes no room or gap. */
+.save-warning.is-empty {
+  position: absolute;
+}
+
 .starters {
   display: flex;
   flex-wrap: wrap;
