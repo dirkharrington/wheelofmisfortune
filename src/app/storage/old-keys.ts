@@ -87,8 +87,9 @@ function retire(storage: Storage): void {
 
   const missing: [key: string, text: string][] = [];
   if (oldState !== null) {
+    // Its options are usable, so no samples are needed in their place.
     if (state === null && usableOldOptions(oldState) !== null) {
-      missing.push([STORAGE_KEY, serializeState(parseOldState(oldState))]);
+      missing.push([STORAGE_KEY, serializeState(parseOldState(oldState, []))]);
     }
     // The theme moves even when the old list is damaged.
     const theme = objectIn(oldState)?.['theme'];

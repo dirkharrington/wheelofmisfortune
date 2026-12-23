@@ -4,8 +4,9 @@ import { retireOldKeys } from './old-keys';
 import { OLD_STORAGE_KEY, STORAGE_KEY, defaultState, serializeState } from './persisted-state';
 import { SETTINGS_KEY } from './settings-storage';
 import { OLD_WHEELS_KEY, WHEELS_KEY } from './wheels-storage';
+import { EN } from '../i18n/en';
 
-const SAMPLES = defaultState().options.map((option) => option.label);
+const SAMPLES = defaultState(EN.samples).options.map((option) => option.label);
 const oldState = (options: unknown, theme: unknown = 'dark') =>
   JSON.stringify({ options, eliminate: true, history: [{ label: 'a', atMs: 5 }], theme });
 const newState = (...labels: string[]) =>
@@ -177,7 +178,7 @@ describe('retireOldKeys', () => {
       put({ [OLD_STORAGE_KEY]: oldState(['mine']), [STORAGE_KEY]: 'oops', [SETTINGS_KEY]: THEME });
       retireOldKeys(storage);
       // The app showed the samples, and the next change stored them.
-      put({ [STORAGE_KEY]: serializeState(defaultState()) });
+      put({ [STORAGE_KEY]: serializeState(defaultState(EN.samples)) });
       retireOldKeys(storage);
       expect(has(OLD_STORAGE_KEY)).toBe(true);
     });

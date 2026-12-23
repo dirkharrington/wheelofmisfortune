@@ -1,13 +1,13 @@
 <section class="panel" aria-labelledby="wom-wheels-title">
   <h2 id="wom-wheels-title" class="panel-title">
-    Saved wheels
+    {{ t().wheels.title }}
     <span class="panel-count">{{ store.wheels().length }} / {{ maxWheels }}</span>
   </h2>
 
   <form class="command-bar" (submit)="submit($event)" (keydown)="ignoreKeyRepeat($event)">
     <div class="command-bar-row">
       <label class="command-bar-field" for="wom-wheel-name-input">
-        <span class="command-bar-label">Save this wheel as</span>
+        <span class="command-bar-label">{{ t().wheels.name }}</span>
         <input
           #field
           id="wom-wheel-name-input"
@@ -18,7 +18,7 @@
           enterkeyhint="done"
           [attr.maxlength]="maxLength"
           [value]="value()"
-          [attr.aria-invalid]="status().invalid ?? false"
+          [attr.aria-invalid]="status().invalid"
           aria-describedby="wom-wheel-name-status"
           (input)="onInput($event)"
           (keydown.escape)="onEscape()"
@@ -29,7 +29,7 @@
         type="submit"
         (click)="ignoreRepeatClick($event)"
       >
-        @if (replacing()) { Replace } @else { Save }
+        {{ replacing() ? t().wheels.replace : t().save }}
       </button>
     </div>
     <div class="saved-status">
@@ -50,7 +50,7 @@
         [disabled]="spinning()"
         (click)="undo($event)"
       >
-        Undo
+        {{ t().undo }}
       </button>
       }
     </div>
@@ -67,7 +67,9 @@
         (keydown.escape)="cancel($event, wheel.name)"
       >
         @let check = renameStatus(wheel);
-        <label class="visually-hidden" for="wom-rename-input">New name for {{ wheel.name }}</label>
+        <label class="visually-hidden" for="wom-rename-input"
+          >{{ t().wheels.renameNamed(wheel.name) }}</label
+        >
         <input
           #renameField
           id="wom-rename-input"
@@ -93,10 +95,10 @@
         </p>
         <div class="option-edit-actions">
           <button class="button button-secondary" type="submit" (click)="ignoreRepeatClick($event)">
-            Save name
+            {{ t().wheels.saveName }}
           </button>
           <button type="button" class="button button-ghost" (click)="cancel($event, wheel.name)">
-            Cancel
+            {{ t().cancel }}
           </button>
         </div>
         <!-- Never wrapped: one above the other, a double-click could move the row and then move it back. -->
@@ -106,20 +108,20 @@
             type="button"
             class="button button-ghost"
             [disabled]="spinning() || $first"
-            [attr.aria-label]="'Move up saved wheel ' + wheel.name"
+            [attr.aria-label]="t().wheels.moveUpNamed(wheel.name)"
             (click)="move(wheel.name, -1)"
           >
-            Move up
+            {{ t().moveUp }}
           </button>
           <button
             #downButton
             type="button"
             class="button button-ghost"
             [disabled]="spinning() || $last"
-            [attr.aria-label]="'Move down saved wheel ' + wheel.name"
+            [attr.aria-label]="t().wheels.moveDownNamed(wheel.name)"
             (click)="move(wheel.name, 1)"
           >
-            Move down
+            {{ t().moveDown }}
           </button>
         </div>
       </form>
@@ -127,7 +129,7 @@
       <span class="saved-about">
         <span class="saved-name">{{ wheel.name }}</span>
         @if (wheel.eliminate) {
-        <span class="saved-mode" id="wom-wheel-mode-{{ $index }}">Misfortune mode on</span>
+        <span class="saved-mode" id="wom-wheel-mode-{{ $index }}">{{ t().wheels.modeOn }}</span>
         }
       </span>
       <span class="saved-actions">
@@ -136,28 +138,28 @@
           type="button"
           class="button button-secondary saved-load"
           [disabled]="spinning()"
-          [attr.aria-label]="'Load ' + wheel.name"
+          [attr.aria-label]="t().wheels.loadNamed(wheel.name)"
           [attr.aria-describedby]="wheel.eliminate ? 'wom-wheel-mode-' + $index : null"
           (click)="load(wheel.name, $event)"
           (keydown)="ignoreKeyRepeat($event)"
         >
-          Load
+          {{ t().wheels.load }}
         </button>
         <button
           #editButton
           type="button"
           class="button button-secondary option-button"
-          [attr.aria-label]="'Edit saved wheel ' + wheel.name"
+          [attr.aria-label]="t().wheels.editNamed(wheel.name)"
           (click)="edit(wheel, $event)"
           (keydown)="ignoreKeyRepeat($event)"
         >
-          Edit
+          {{ t().edit }}
         </button>
         <button
           type="button"
           class="icon-button"
           [disabled]="spinning()"
-          [attr.aria-label]="'Delete saved wheel ' + wheel.name"
+          [attr.aria-label]="t().wheels.deleteNamed(wheel.name)"
           (click)="remove(wheel.name, $event)"
           (keydown)="ignoreKeyRepeat($event)"
         >
@@ -167,22 +169,19 @@
       }
     </li>
     } @empty {
-    <li class="saved-empty">
-      @if (store.unreadable()) { Saved wheels can't be read: this browser's storage is blocked. }
-      @else { No saved wheels yet. }
-    </li>
+    <li class="saved-empty">{{ store.unreadable() ? t().wheels.unreadable : t().wheels.empty }}</li>
     }
   </ul>
 
   <div class="wheel-files" role="group" aria-labelledby="wom-files-title">
-    <span id="wom-files-title" class="starters-title">Wheel files</span>
+    <span id="wom-files-title" class="starters-title">{{ t().files.title }}</span>
     <button
       type="button"
       class="button button-ghost"
       (click)="exportWheels($event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      Export wheels
+      {{ t().files.export }}
     </button>
     <button
       #importButton
@@ -191,7 +190,7 @@
       (click)="chooseFile($event, fileInput)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      Import from a file
+      {{ t().files.choose }}
     </button>
     <input
       #fileInput

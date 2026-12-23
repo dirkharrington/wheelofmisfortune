@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { SHORTCUTS } from '../src/app/help/shortcuts.ts';
+import { EN } from '../src/app/i18n/en.ts';
 
 test('README lists the shortcuts the help lists, in the same order', () => {
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
@@ -10,5 +10,5 @@ test('README lists the shortcuts the help lists, in the same order', () => {
   const rows = [...section.matchAll(/^\| <kbd>(.+?)<\/kbd>(?: \((.+?)\))? +\| (.+?) +\|$/gm)].map(
     ([, key, where = '', action]) => ({ key, where, action }),
   );
-  assert.deepEqual(rows, [...SHORTCUTS]);
+  assert.deepEqual(rows, Object.values(EN.help.shortcuts));
 });

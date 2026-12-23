@@ -4,7 +4,6 @@ import {
   MAX_NAME_LENGTH,
   MAX_WHEELS,
   type SavedWheel,
-  WHEELS_ERROR_MESSAGES,
   checkSave,
   isShareableName,
   isValidName,
@@ -82,12 +81,6 @@ describe('checkSave', () => {
     expect(checkSave('', [], full)).toEqual({ ok: false, error: 'empty-name' });
     expect(checkSave(longName, [], full)).toEqual({ ok: false, error: 'name-too-long' });
     expect(checkSave('New', [], full)).toEqual({ ok: false, error: 'no-options' });
-  });
-
-  it('has a message for every error', () => {
-    for (const message of Object.values(WHEELS_ERROR_MESSAGES)) {
-      expect(message.length).toBeGreaterThan(0);
-    }
   });
 });
 

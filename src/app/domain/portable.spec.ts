@@ -5,7 +5,6 @@ import {
   LINK_PREFIX,
   MAX_FILE_BYTES,
   MAX_LINK_CODE_UNITS,
-  PORTABLE_ERROR_MESSAGES,
   readFileText,
   readLink,
   writeFileText,
@@ -13,6 +12,7 @@ import {
 } from './portable';
 import { MAX_NAME_LENGTH, MAX_WHEELS, type SavedWheel } from './saved-wheel';
 import { opts } from '../testing/options';
+import { EN } from '../i18n/en';
 
 const file = (wheels: unknown, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ format: 'wheelofmisfortune', version: 1, wheels, ...extra });
@@ -129,7 +129,7 @@ describe('readFileText refuses', () => {
 
   it('a higher version, whatever else it holds', () => {
     expect(error(file('something new', { version: 2 }))).toBe('newer-version');
-    expect(PORTABLE_ERROR_MESSAGES['newer-version']).toContain('newer version of the app');
+    expect(EN.portableErrors['newer-version']).toContain('newer version of the app');
   });
 
   const name = (value: unknown) => file([{ ...dinner, name: value }]);

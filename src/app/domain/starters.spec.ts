@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { formatOption, foldKey, parseOptions, readOptions, writeOption } from './options';
 import { isValidName } from './saved-wheel';
-import { STARTER_WHEELS } from './starters';
+import { starterWheels } from './starters';
+import { EN } from '../i18n/en';
 
-describe('STARTER_WHEELS', () => {
+const STARTER_WHEELS = starterWheels(EN.starters);
+
+describe('starterWheels', () => {
   it('are dinner, chores, and yes or no', () => {
     expect(STARTER_WHEELS.map((wheel) => wheel.name)).toEqual(['Dinner', 'Chores', 'Yes or no']);
     expect(new Set(STARTER_WHEELS.map((wheel) => foldKey(wheel.name))).size).toBe(3);

@@ -1,16 +1,15 @@
 <section class="panel" aria-labelledby="wom-draws-title">
-  <h2 id="wom-draws-title" class="panel-title">Draws and teams</h2>
-  <p class="command-bar-hint">Paused options are left out, and nothing is removed or saved.</p>
+  <h2 id="wom-draws-title" class="panel-title">{{ t().draws.title }}</h2>
+  <p class="command-bar-hint">{{ t().draws.note }}</p>
   @if (total() < 2) {
   <p class="command-bar-hint draw-state">
-    @if (total() < store.options().length) { Drawing needs two options that aren't paused. Resume or
-    add some. } @else { Add at least two options to draw from. }
+    {{ total() < store.options().length ? t().draws.tooFewActive : t().draws.tooFew }}
   </p>
   } @else if (store.spinning()) {
-  <p class="command-bar-hint draw-state">You can draw once the wheel has stopped.</p>
+  <p class="command-bar-hint draw-state">{{ t().draws.waiting }}</p>
   }
   <div class="draw-setting">
-    <label class="command-bar-label" for="wom-draw-count">How many to draw</label>
+    <label class="command-bar-label" for="wom-draw-count">{{ t().draws.count }}</label>
     <select
       id="wom-draw-count"
       class="select"
@@ -18,7 +17,7 @@
       [disabled]="total() < 2"
       (change)="onCountChange($event)"
     >
-      <option value="all" [selected]="count() === total()">All, in order</option>
+      <option value="all" [selected]="count() === total()">{{ t().draws.all }}</option>
       @for (number of counts(); track number) {
       <option [value]="number" [selected]="count() === number">{{ number }}</option>
       }
@@ -30,20 +29,16 @@
       (click)="draw($event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      @if (total() < 2) { Draw } @else if (count() === total()) { Put all {{ total() }} in order }
-      @else { Draw {{ count() }} }
+      @if (total() < 2) { {{ t().draws.draw }} } @else if (count() === total()) { {{
+      t().draws.drawAll(total()) }} } @else { {{ t().draws.drawSome(count()) }} }
     </button>
-    <p id="wom-draw-weights" class="command-bar-hint">
-      Weights count: a heavier option is more likely to come out early.
-    </p>
+    <p id="wom-draw-weights" class="command-bar-hint">{{ t().draws.weights }}</p>
     @if (total() >= 2 && short()) {
-    <p class="command-bar-hint draw-short">
-      There are only {{ total() }} options to draw from now, so all of them will be.
-    </p>
+    <p class="command-bar-hint draw-short">{{ t().draws.short(total()) }}</p>
     }
   </div>
   <div class="draw-setting">
-    <label class="command-bar-label" for="wom-team-count">How many teams</label>
+    <label class="command-bar-label" for="wom-team-count">{{ t().draws.teamCount }}</label>
     <select
       id="wom-team-count"
       class="select"
@@ -62,41 +57,34 @@
       (click)="makeTeams($event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      @if (total() < 2) { Make teams } @else { Make {{ teamCount() }} teams }
+      {{ total() < 2 ? t().draws.make : t().draws.makeSome(teamCount()) }}
     </button>
-    <p id="wom-team-weights" class="command-bar-hint">
-      Teams ignore weights. Their sizes differ by one at most.
-    </p>
+    <p id="wom-team-weights" class="command-bar-hint">{{ t().draws.teamWeights }}</p>
     @if (total() >= 2 && fewerTeams()) {
-    <p class="command-bar-hint team-short">
-      There are only {{ total() }} options now, so there will be {{ total() }} teams.
-    </p>
+    <p class="command-bar-hint team-short">{{ t().draws.fewerTeams(total()) }}</p>
     }
   </div>
   <p class="command-bar-status draw-status" role="status" aria-live="polite">
-    @if (drawn(); as result) { @if (result.teams) { Draw {{ result.number }}: {{
-    result.groups.length }} teams from {{ result.of.length }} options.
+    @if (drawn(); as result) { @if (result.teams) { {{ t().draws.drawnTeams(result.number,
+    result.groups.length, result.of.length) }}
     <span class="visually-hidden">
-      @for (team of result.groups; track $index) { Team {{ $index + 1 }}: {{ quoted(team) }}. }
+      @for (team of result.groups; track $index) { {{ t().draws.members($index + 1, team) }} }
     </span>
-    } @else { Draw {{ result.number }}: {{ result.groups[0]?.length }} of {{ result.of.length }}
-    options.
+    } @else { {{ t().draws.drawn(result.number, result.groups[0]?.length ?? 0, result.of.length) }}
     <span class="visually-hidden">
-      @for (label of result.groups[0]; track label) { {{ $index + 1 }}, "{{ label }}". }
+      @for (label of result.groups[0]; track label) { {{ t().draws.place($index + 1, label) }} }
     </span>
     } }
   </p>
   @if (drawn(); as result) {
   <div class="draw-output">
     @if (outdated()) {
-    <p class="command-bar-hint draw-outdated">
-      The options have changed since this draw. Draw again to use the current ones.
-    </p>
+    <p class="command-bar-hint draw-outdated">{{ t().draws.outdated }}</p>
     } @if (result.teams) {
-    <ul class="draw-teams" aria-label="Teams">
+    <ul class="draw-teams" [attr.aria-label]="t().draws.teams">
       @for (team of result.groups; track $index) {
       <li>
-        <h3 class="draw-team-name">Team {{ $index + 1 }}</h3>
+        <h3 class="draw-team-name">{{ t().draws.team($index + 1) }}</h3>
         <ul class="draw-team">
           @for (label of team; track label) {
           <li>{{ label }}</li>
@@ -106,7 +94,7 @@
       }
     </ul>
     } @else {
-    <ol class="draw-order" aria-label="Drawn, in order">
+    <ol class="draw-order" [attr.aria-label]="t().draws.order">
       @for (label of result.groups[0]; track label) {
       <li>{{ label }}</li>
       }
@@ -118,7 +106,7 @@
       (click)="copyResult($event, result)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      Copy result
+      {{ t().draws.copy }}
     </button>
   </div>
   }
@@ -128,11 +116,11 @@
     role="status"
     aria-live="polite"
   >
-    {{ copy()?.text }}
+    {{ copy()?.say?.(t()) }}
   </p>
   @if (copy()?.byHand; as text) {
   <label class="command-bar-field">
-    <span class="command-bar-label">Result of this draw</span>
+    <span class="command-bar-label">{{ t().draws.byHand }}</span>
     <textarea #field class="draw-text" readonly rows="6" [value]="text"></textarea>
   </label>
   }

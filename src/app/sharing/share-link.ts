@@ -12,6 +12,8 @@ import {
 import { type WheelOption, activeOptions } from '../domain/options';
 import { writeLink } from '../domain/portable';
 import { QUIET_ZONE, encodeQr, qrPath } from '../domain/qr';
+import { I18n } from '../i18n/i18n';
+import type { Say } from '../i18n/messages';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { PLATFORM } from '../platform/platform';
 import { isRepeatClick } from '../repeat-click';
@@ -22,7 +24,7 @@ const MAX_DRAWING_PX = 272;
 const MIN_MODULE_PX = 2;
 
 interface Outcome {
-  text: string;
+  say: Say;
   error: boolean;
   /** The link to copy by hand, when the browser refused. */
   address: string;
@@ -59,11 +61,14 @@ export class ShareLink {
   private readonly outcome = signal<Outcome | null>(null);
   private readonly drawing = signal<Drawing | null>(null);
 
+  protected readonly t = inject(I18n).t;
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
   /** What was last said, while the options are still the ones it was about. */
   protected readonly shown = computed(() => {
     const outcome = this.outcome();
-    return outcome?.of === this.store.options() ? outcome : null;
+    return outcome?.of === this.store.options()
+      ? { ...outcome, text: outcome.say(this.t()) }
+      : null;
   });
   /** The code, only while it is of the options on screen, so that a stale one is never there to scan. */
   protected readonly code = computed(() => {
@@ -77,11 +82,11 @@ export class ShareLink {
     const address = this.addressOf(of);
     if (address === null) return;
     if (await this.platform.copyText(address)) {
-      const left = activeOptions(of).length < of.length ? ' Paused options are left out.' : '';
-      this.say(of, `Link copied.${left}`);
+      const leftOut = activeOptions(of).length < of.length;
+      this.say(of, (t) => t.share.copied(leftOut));
       return;
     }
-    this.say(of, "This browser didn't allow copying. Copy the link below.", {
+    this.say(of, (t) => t.share.copyRefused, {
       error: true,
       address,
     });
@@ -107,7 +112,7 @@ export class ShareLink {
     if (address === null) return;
     const code = encodeQr(address);
     if (code === null) {
-      this.say(of, 'This wheel is too big for a QR code. Copy the link instead.', { error: true });
+      this.say(of, (t) => t.share.codeTooBig, { error: true });
       return;
     }
     const modules = code.size + 2 * QUIET_ZONE;
@@ -115,7 +120,7 @@ export class ShareLink {
     const width = modules * Math.max(MIN_MODULE_PX, Math.floor(MAX_DRAWING_PX / modules));
     const leftOut = activeOptions(of).length < of.length;
     this.drawing.set({ path: qrPath(code), modules, width, leftOut, of });
-    this.say(of, `QR code shown.${leftOut ? ' Paused options are left out.' : ''}`, {
+    this.say(of, (t) => t.share.codeShown(leftOut), {
       quiet: true,
     });
   }
@@ -132,21 +137,17 @@ export class ShareLink {
   private addressOf(of: readonly WheelOption[]): string | null {
     const link = writeLink(of);
     if (link.ok) return `${this.platform.pageAddress()}${link.fragment}`;
-    this.say(
-      of,
-      link.error === 'no-options'
-        ? "Add an option that isn't paused, then copy the link."
-        : 'An option has a hidden character or nothing to see, so no link was made. Edit or remove it, then try again.',
-      { error: true },
-    );
+    this.say(of, (t) => (link.error === 'no-options' ? t.share.noOptions : t.share.hidden), {
+      error: true,
+    });
     return null;
   }
 
   private say(
     of: readonly WheelOption[],
-    text: string,
+    say: Say,
     { error = false, address = '', quiet = false } = {},
   ): void {
-    this.outcome.set({ text, error, address, quiet, of });
+    this.outcome.set({ say, error, address, quiet, of });
   }
 }

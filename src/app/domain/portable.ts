@@ -22,16 +22,6 @@ const VERSION = 1;
 export type PortableError =
   'too-large' | 'damaged' | 'not-a-wheel' | 'newer-version' | 'broken-rule';
 
-export const PORTABLE_ERROR_MESSAGES: Readonly<Record<PortableError, string>> = {
-  'too-large': 'Too big to be a wheel. Nothing was changed.',
-  damaged: "Damaged or cut short, so it can't be read. Nothing was changed.",
-  'not-a-wheel': "This isn't a Wheel of Misfortune wheel. Nothing was changed.",
-  'newer-version':
-    'Made by a newer version of the app. Reload this page, then try again. Nothing was changed.',
-  'broken-rule':
-    'A wheel in it breaks a rule, such as a repeated name, too many options or a hidden character. Nothing was changed.',
-};
-
 /** Wheel is the name of the wheel that can't be shared; '' for a link. */
 export type ShareError =
   { error: 'hidden-label' | 'hidden-name'; wheel: string } | { error: 'no-options' };

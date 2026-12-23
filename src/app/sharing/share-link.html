@@ -7,7 +7,7 @@
       (click)="copy($event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      Copy link to this wheel
+      {{ t().share.copy }}
     </button>
     <button
       type="button"
@@ -17,12 +17,10 @@
       (click)="toggleCode($event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      @if (code()) { Hide QR code } @else { Show QR code }
+      {{ code() ? t().share.hideCode : t().share.showCode }}
     </button>
   </div>
-  <p id="wom-share-note" class="command-bar-hint">
-    Anyone with the link or the code can read the options.
-  </p>
+  <p id="wom-share-note" class="command-bar-hint">{{ t().share.note }}</p>
   <p
     class="command-bar-status share-status"
     [class.is-error]="shown()?.error"
@@ -34,14 +32,14 @@
   </p>
   @if (shown()?.address; as address) {
   <label class="command-bar-field">
-    <span class="command-bar-label">Link to this wheel</span>
+    <span class="command-bar-label">{{ t().share.address }}</span>
     <input #field class="command-bar-input share-address" type="text" readonly [value]="address" />
   </label>
   } @if (code(); as drawing) {
   <svg
     class="qr-code"
     role="img"
-    aria-label="QR code for the link to this wheel"
+    [attr.aria-label]="t().share.code"
     shape-rendering="crispEdges"
     [attr.viewBox]="'0 0 ' + drawing.modules + ' ' + drawing.modules"
     [attr.width]="drawing.width"
@@ -50,9 +48,6 @@
     <rect class="qr-ground" [attr.width]="drawing.modules" [attr.height]="drawing.modules" />
     <path class="qr-ink" [attr.d]="drawing.path" />
   </svg>
-  <p class="command-bar-hint share-code-hint">
-    Scan it with another device to open this wheel. @if (drawing.leftOut) { Paused options are left
-    out. }
-  </p>
+  <p class="command-bar-hint share-code-hint">{{ t().share.codeHint(drawing.leftOut) }}</p>
   }
 </div>

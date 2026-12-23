@@ -9,7 +9,7 @@
     (click)="undo($event)"
     (keydown)="ignoreKeyRepeat($event)"
   >
-    Undo
+    {{ t().undo }}
   </button>
   }
 </div>
@@ -23,7 +23,9 @@
       (keydown)="ignoreKeyRepeat($event)"
       (keydown.escape)="cancel($event, row.label)"
     >
-      <label class="visually-hidden" for="wom-edit-input">Edit {{ row.label }}</label>
+      <label class="visually-hidden" for="wom-edit-input"
+        >{{ t().options.editNamed(row.label) }}</label
+      >
       <input
         #field
         id="wom-edit-input"
@@ -49,10 +51,10 @@
       </p>
       <div class="option-edit-actions">
         <button class="button button-secondary" type="submit" (click)="ignoreRepeatClick($event)">
-          Save
+          {{ t().save }}
         </button>
         <button type="button" class="button button-ghost" (click)="cancel($event, row.label)">
-          Cancel
+          {{ t().cancel }}
         </button>
       </div>
       @if (!row.gone) {
@@ -61,10 +63,12 @@
           type="button"
           class="button button-ghost"
           [disabled]="store.spinning()"
-          [attr.aria-label]="(row.paused ? 'Resume ' : 'Pause ') + row.label"
+          [attr.aria-label]="
+            row.paused ? t().options.resumeNamed(row.label) : t().options.pauseNamed(row.label)
+          "
           (click)="togglePause(row, $event)"
         >
-          {{ row.paused ? 'Resume' : 'Pause' }}
+          {{ row.paused ? t().options.resume : t().options.pause }}
         </button>
       </div>
       <!-- Never wrapped: one above the other, a double-click could move the row and then move it back. -->
@@ -74,20 +78,20 @@
           type="button"
           class="button button-ghost"
           [disabled]="store.spinning() || $first"
-          [attr.aria-label]="'Move up ' + row.label"
+          [attr.aria-label]="t().options.moveUpNamed(row.label)"
           (click)="move(row.label, -1)"
         >
-          Move up
+          {{ t().moveUp }}
         </button>
         <button
           #downButton
           type="button"
           class="button button-ghost"
           [disabled]="store.spinning() || $last"
-          [attr.aria-label]="'Move down ' + row.label"
+          [attr.aria-label]="t().options.moveDownNamed(row.label)"
           (click)="move(row.label, 1)"
         >
-          Move down
+          {{ t().moveDown }}
         </button>
       </div>
       }
@@ -102,32 +106,32 @@
     <span class="option-text">
       <span class="option-label">{{ row.label }}</span>
       @if (row.paused) {
-      <span class="option-state" id="wom-paused-{{ $index }}">Paused</span>
+      <span class="option-state" id="wom-paused-{{ $index }}">{{ t().options.paused }}</span>
       }
     </span>
     @if (row.weight > 1) {
     <span class="option-weight">
       <span aria-hidden="true">&times;{{ row.weight }}</span>
-      <span class="visually-hidden">weight {{ row.weight }}</span>
+      <span class="visually-hidden">{{ t().options.weight(row.weight) }}</span>
     </span>
     }
     <button
       #editButton
       type="button"
       class="button button-secondary option-button"
-      [attr.aria-label]="'Edit ' + row.label"
+      [attr.aria-label]="t().options.editNamed(row.label)"
       [attr.aria-describedby]="row.paused ? 'wom-paused-' + $index : null"
       (click)="edit(row.label, $event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      Edit
+      {{ t().edit }}
     </button>
     <button
       #removeButton
       type="button"
       class="icon-button"
       [disabled]="store.spinning()"
-      [attr.aria-label]="'Remove ' + row.label"
+      [attr.aria-label]="t().options.removeNamed(row.label)"
       (click)="remove(row.label, $event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
@@ -136,7 +140,7 @@
     }
   </li>
   } @empty {
-  <li class="option option-empty">No options yet.</li>
+  <li class="option option-empty">{{ t().options.empty }}</li>
   }
 </ul>
 @if (store.options().length > 0) {
@@ -150,7 +154,7 @@
     (click)="sort($event)"
     (keydown)="ignoreKeyRepeat($event)"
   >
-    Sort A to Z
+    {{ t().options.sort }}
   </button>
   <button
     #shuffleButton
@@ -160,7 +164,7 @@
     (click)="shuffle($event)"
     (keydown)="ignoreKeyRepeat($event)"
   >
-    Shuffle
+    {{ t().options.shuffle }}
   </button>
   }
   <button
@@ -171,19 +175,19 @@
     (click)="clear($event)"
     (keydown)="ignoreKeyRepeat($event)"
   >
-    Clear all
+    {{ t().options.clear }}
   </button>
 </div>
 }
 <div class="starters" role="group" aria-labelledby="wom-starters-title">
-  <span id="wom-starters-title" class="starters-title">Starter wheels</span>
-  @for (starter of starters; track starter.name) {
+  <span id="wom-starters-title" class="starters-title">{{ t().options.starters }}</span>
+  @for (starter of starters(); track starter.id) {
   <button
     #starterButton
     type="button"
     class="button button-ghost"
     [disabled]="store.spinning()"
-    [attr.aria-label]="starter.name + ' starter wheel'"
+    [attr.aria-label]="t().options.starterNamed(starter.name)"
     (click)="loadStarter(starter, $event)"
     (keydown)="ignoreKeyRepeat($event)"
   >

@@ -1,6 +1,7 @@
 <section class="panel" aria-labelledby="wom-history-title">
   <h2 id="wom-history-title" class="panel-title">
-    Recent results <span class="panel-count">{{ store.history().length }} / {{ maxResults }}</span>
+    {{ t().results.title }}
+    <span class="panel-count">{{ store.history().length }} / {{ maxResults }}</span>
   </h2>
   <div class="undo-status">
     <p class="command-bar-status history-status" role="status" aria-live="polite">
@@ -15,7 +16,7 @@
       (click)="undoHistory($event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      Undo
+      {{ t().undo }}
     </button>
     }
   </div>
@@ -29,28 +30,25 @@
     (click)="toggle($event)"
     (keydown)="ignoreKeyRepeat($event)"
   >
-    @if (showAll()) { Show fewer results } @else { Show all results }
+    {{ showAll() ? t().results.showFewer : t().results.showAll }}
   </button>
   }
-  <h3 class="results-heading">How often</h3>
+  <h3 class="results-heading">{{ t().results.counts }}</h3>
   <ul class="count-list">
     @for (entry of shownCounts(); track entry.label) {
     <li class="count-item">
       <span class="count-label">{{ entry.label }}</span>
       <span class="count-times">
         <span aria-hidden="true">{{ entry.count }}</span>
-        <span class="visually-hidden"
-          >, {{ entry.count }} {{ entry.count === 1 ? 'time' : 'times' }}</span
-        >
+        <span class="visually-hidden">{{ t().results.times(entry.count) }}</span>
       </span>
     </li>
     }
   </ul>
   <p class="command-bar-hint results-note">
-    Counted over the {{ store.history().length }} {{ store.history().length === 1 ? 'spin' : 'spins'
-    }} kept here, {{ maxResults }} at most.
+    {{ t().results.note(store.history().length, maxResults) }}
   </p>
-  <h3 class="results-heading">Newest first</h3>
+  <h3 class="results-heading">{{ t().results.newest }}</h3>
   }
   <ol class="history-list">
     @for (entry of shownResults(); track $index) {
@@ -59,7 +57,7 @@
       <time class="history-time" [attr.datetime]="isoOf(entry)">{{ timeOf(entry) }}</time>
     </li>
     } @empty {
-    <li class="history-empty">No spins yet.</li>
+    <li class="history-empty">{{ t().results.empty }}</li>
     }
   </ol>
   @if (store.history().length > 0) {
@@ -71,7 +69,7 @@
     (click)="clearHistory($event)"
     (keydown)="ignoreKeyRepeat($event)"
   >
-    Clear history
+    {{ t().results.clear }}
   </button>
   }
 </section>

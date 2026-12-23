@@ -8,7 +8,7 @@
 >
   <!-- Close comes first: it gets the focus, and a list longer than the window would open at its end. -->
   <div class="help-head">
-    <h2 id="wom-help-title" class="help-title">Keyboard shortcuts</h2>
+    <h2 id="wom-help-title" class="help-title">{{ t().help.title }}</h2>
     <button
       #closeButton
       type="button"
@@ -16,18 +16,18 @@
       (click)="close()"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      Close
+      {{ t().help.close }}
     </button>
   </div>
   <table class="help-table">
     <thead class="visually-hidden">
       <tr>
-        <th scope="col">Key</th>
-        <th scope="col">What it does</th>
+        <th scope="col">{{ t().help.key }}</th>
+        <th scope="col">{{ t().help.action }}</th>
       </tr>
     </thead>
     <tbody>
-      @for (shortcut of shortcuts; track $index) {
+      @for (shortcut of shortcuts(); track $index) {
       <tr>
         <th scope="row">
           <kbd>{{ shortcut.key }}</kbd>

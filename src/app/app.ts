@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { Board } from './board/board';
+import { I18n } from './i18n/i18n';
 import { PLATFORM } from './platform/platform';
 import { SettingsStore } from './settings/settings.store';
 import { retireOldKeys } from './storage/old-keys';
@@ -32,6 +33,7 @@ export class App {
   protected readonly framed = this.platform.isFramed();
   /** Null when framed: the saved theme is in storage, which a framed page leaves alone. */
   private readonly settingsStore = this.framed ? null : this.start();
+  protected readonly t = inject(I18n).t;
   private readonly systemDark = signal(this.platform.prefersDark());
 
   /** The theme in effect: the saved preference, or the system's when that is "system". */

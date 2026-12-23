@@ -2,17 +2,19 @@ import {
   ChangeDetectionStrategy,
   Component,
   type ElementRef,
+  inject,
   input,
   output,
   viewChild,
 } from '@angular/core';
 import type { SavedWheel } from '../domain/saved-wheel';
+import { I18n } from '../i18n/i18n';
 import { isRepeatClick } from '../repeat-click';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
 
 export interface PreviewItem {
   wheel: SavedWheel;
-  action: 'Add' | 'Replace';
+  action: 'add' | 'replace';
 }
 
 /** What a file would change, every option and weight included, before the person says yes (ADR 0007). */
@@ -30,6 +32,7 @@ export class ImportPreview {
   readonly cancelled = output();
 
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  protected readonly t = inject(I18n).t;
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
 
   /** Focus goes to the question, never to a button. */

@@ -13,6 +13,7 @@ import { MAX_RESULTS } from '../domain/results';
 import { SPIN_LENGTHS_MS } from '../domain/settings';
 import { resultTones, spinTones } from '../domain/sound';
 import { targetRotation } from '../domain/wheel-geometry';
+import { I18n } from '../i18n/i18n';
 import { PLATFORM, type Tone } from '../platform/platform';
 import { SettingsStore } from '../settings/settings.store';
 import { type HistoryEntry, defaultState, readState, writeState } from '../storage/persisted-state';
@@ -26,8 +27,10 @@ const MAX_JITTER = 0.4;
 @Injectable({ providedIn: 'root' })
 export class WheelStore {
   private readonly platform = inject(PLATFORM);
-  private readonly read = readState(this.platform.storage);
-  private readonly initial = this.read ?? defaultState();
+  /** In the language at start. A later change of language never changes the options (ADR 0011). */
+  private readonly samples = inject(I18n).t().samples;
+  private readonly read = readState(this.platform.storage, this.samples);
+  private readonly initial = this.read ?? defaultState(this.samples);
   private readonly settings = inject(SettingsStore);
   private cancelSpin: (() => void) | null = null;
   /** The winner already drawn, while the wheel turns. */

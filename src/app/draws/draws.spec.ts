@@ -6,6 +6,7 @@ import { FakePlatform } from '../testing/fake-platform';
 import { required, textOf } from '../testing/dom';
 import { WheelStore } from '../wheel/wheel.store';
 import { Draws } from './draws';
+import { EN } from '../i18n/en';
 
 describe('Draws', () => {
   let platform: FakePlatform;
@@ -114,7 +115,7 @@ describe('Draws', () => {
     await click(button);
     expect(drawn()).toEqual(['b', 'c']);
     expect(platform.storage?.getItem(STORAGE_KEY)).toBe(before);
-    expect(readState(platform.storage)?.history).toEqual([]);
+    expect(readState(platform.storage, EN.samples)?.history).toEqual([]);
     expect(store.options()).toHaveLength(3);
     expect(store.result()).toBeNull();
   });

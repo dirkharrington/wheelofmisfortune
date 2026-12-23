@@ -6,6 +6,7 @@ import { required, textOf } from '../testing/dom';
 import { FakePlatform } from '../testing/fake-platform';
 import { WheelStore } from '../wheel/wheel.store';
 import { Results } from './results';
+import { EN } from '../i18n/en';
 
 describe('Results', () => {
   let platform: FakePlatform;
@@ -17,7 +18,7 @@ describe('Results', () => {
   /** Stores results newest first, then shows the panel. */
   async function setup(labels: string[], atMs = platform.nowMs) {
     const history = labels.map((label, i) => ({ label, atMs: atMs - i }));
-    writeState(platform.storage, { ...defaultState(), history });
+    writeState(platform.storage, { ...defaultState(EN.samples), history });
     TestBed.configureTestingModule({ providers: [{ provide: PLATFORM, useValue: platform }] });
     const fixture = TestBed.createComponent(Results);
     const host = fixture.nativeElement as HTMLElement;
@@ -98,7 +99,7 @@ describe('Results', () => {
     platform.nowMs = noon;
     const yesterday = new Date(2026, 5, 14, 12, 0).getTime();
     writeState(platform.storage, {
-      ...defaultState(),
+      ...defaultState(EN.samples),
       history: [
         { label: 'today', atMs: noon },
         { label: 'before', atMs: yesterday },

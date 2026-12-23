@@ -16,17 +16,12 @@ import { MAX_INPUT_CODE_UNITS, foldKey, normalizeLabel } from '../domain/options
 import {
   EXPORT_FILE_NAME,
   MAX_FILE_BYTES,
-  PORTABLE_ERROR_MESSAGES,
   type PortableError,
   readFileText,
 } from '../domain/portable';
-import {
-  MAX_WHEELS,
-  type SavedWheel,
-  WHEELS_ERROR_MESSAGES,
-  type WheelsError,
-  checkSave,
-} from '../domain/saved-wheel';
+import { MAX_WHEELS, type SavedWheel, type WheelsError, checkSave } from '../domain/saved-wheel';
+import { I18n } from '../i18n/i18n';
+import { LIMITS, type Say, sayWheelsError } from '../i18n/messages';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { PLATFORM } from '../platform/platform';
 import { ignoreRepeatClick, isRepeatClick } from '../repeat-click';
@@ -34,17 +29,19 @@ import { WheelStore } from '../wheel/wheel.store';
 import { ImportPreview, type PreviewItem } from './import-preview';
 import { SavedWheelsStore } from './saved-wheels.store';
 
-interface Status {
-  text: string;
+/** What an action came to. */
+interface Outcome {
+  /** Null for nothing to say. */
+  say: Say | null;
   error: boolean;
   /** The error is about what is in the name field. */
   invalid?: boolean;
-  /** The text offers Undo, so it goes when the undo does. */
+  /** It offers Undo, so it goes when the undo does. */
   offersUndo?: boolean;
   /** The last action loaded a wheel. */
   load?: boolean;
-  /** The misfortune mode that `text` names, and what to say once it is no longer that. */
-  mode?: { is: boolean; otherwise: string };
+  /** The misfortune mode that `say` names, and what to say once it is no longer that. */
+  mode?: { is: boolean; otherwise: Say | null };
 }
 
 /** A file's wheels, and what importing them would do, waiting for a yes. */
@@ -54,10 +51,6 @@ interface Preview {
   unchanged: readonly string[];
   /** The stored wheels shown as replaced. */
   replacing: readonly SavedWheel[];
-}
-
-function count(n: number): string {
-  return n === 1 ? '1 wheel' : `${String(n)} wheels`;
 }
 
 /**
@@ -92,6 +85,7 @@ export class SavedWheels {
   private readonly upButton = viewChild<ElementRef<HTMLButtonElement>>('upButton');
   private readonly downButton = viewChild<ElementRef<HTMLButtonElement>>('downButton');
 
+  protected readonly t = inject(I18n).t;
   protected readonly maxWheels = MAX_WHEELS;
   protected readonly maxLength = MAX_INPUT_CODE_UNITS;
   protected readonly spinning = this.wheelStore.spinning;
@@ -100,7 +94,7 @@ export class SavedWheels {
   protected readonly foldKey = foldKey;
   protected readonly value = signal('');
   /** The outcome of the last action; cleared as soon as the user types. */
-  private readonly outcome = signal<Status | null>(null);
+  private readonly outcome = signal<Outcome | null>(null);
 
   /**
    * The key of the wheel whose row is open for renaming and moving; '', which no wheel has, when none is. It closes
@@ -115,36 +109,42 @@ export class SavedWheels {
   });
   protected readonly draft = signal('');
   /** Why the last rename was refused; cleared as soon as the user types, or the list it was said about changes. */
-  private readonly refusal = signal<{ text: string; of: readonly SavedWheel[] } | null>(null);
+  private readonly refusal = signal<{ say: Say; of: readonly SavedWheel[] } | null>(null);
 
   protected readonly preview = signal<Preview | null>(null);
   /** What the last export or import said, beside their buttons. */
-  protected readonly fileStatus = signal({ text: '', error: false });
+  private readonly fileOutcome = signal<Outcome>({ say: null, error: false });
+  protected readonly fileStatus = computed(() => this.spoken(this.fileOutcome()));
 
   /** True when the typed name is already saved, so Save reads Replace. */
   protected readonly replacing = computed(() => this.indexOf(normalizeLabel(this.value())) >= 0);
 
   /** The outcome of the last action, or what Enter would do with the current text. */
-  protected readonly status = computed<Status>(() => {
+  protected readonly status = computed(() => {
+    const t = this.t();
     const outcome = this.outcome();
     if (outcome !== null && (!outcome.offersUndo || this.store.canUndo())) {
       const { mode } = outcome;
-      return mode === undefined || mode.is === this.wheelStore.eliminate()
-        ? outcome
-        : { ...outcome, text: mode.otherwise };
+      const current = mode === undefined || mode.is === this.wheelStore.eliminate();
+      return this.spoken(current ? outcome : { ...outcome, say: mode.otherwise });
     }
     const value = this.value();
-    if (value.trim() === '') return { text: '', error: false };
+    if (value.trim() === '') return { text: '', error: false, invalid: false };
     const check = checkSave(value, this.wheelStore.options(), this.store.wheels());
     if (!check.ok) {
-      return { text: WHEELS_ERROR_MESSAGES[check.error], error: true, invalid: true };
+      return { text: sayWheelsError(check.error)(t), error: true, invalid: true };
     }
     const text =
       check.replaces === null
-        ? `Press Enter to save the wheel as "${check.name}".`
-        : `Press Enter to replace the saved wheel "${check.replaces.name}".`;
-    return { text, error: false };
+        ? t.wheels.willSave(check.name)
+        : t.wheels.willReplace(check.replaces.name);
+    return { text, error: false, invalid: false };
   });
+
+  /** An outcome in the language shown. */
+  private spoken({ say, error, invalid = false }: Outcome) {
+    return { text: say?.(this.t()) ?? '', error, invalid };
+  }
 
   protected onInput(event: Event): void {
     this.value.set((event.target as HTMLInputElement).value);
@@ -165,15 +165,15 @@ export class SavedWheels {
     }
     this.empty();
     this.undoesImport = false;
-    const mode = this.wheelStore.eliminate() ? ', with misfortune mode on' : '';
+    const misfortune = this.wheelStore.eliminate();
     this.outcome.set(
       result.action === 'replaced'
         ? {
-            text: `Replaced "${result.name}"${mode}. You can undo this.`,
+            say: (t) => t.wheels.replaced(result.name, misfortune),
             error: false,
             offersUndo: true,
           }
-        : { text: `Saved "${result.name}"${mode}.`, error: false },
+        : { say: (t) => t.wheels.saved(result.name, misfortune), error: false },
     );
   }
 
@@ -191,15 +191,14 @@ export class SavedWheels {
     }
     const undoable = this.store.canUndo();
     this.undoesImport = false;
-    const offer = undoable ? ' You can undo this.' : '';
-    const loaded = `Loaded "${result.name}".`;
+    const loaded: Say = (t) => t.wheels.loaded(result.name, undoable);
     const { eliminate } = result;
     this.outcome.set({
       ...(eliminate === undefined
-        ? { text: loaded + offer }
+        ? { say: loaded }
         : {
-            text: `${loaded} Misfortune mode is now ${eliminate ? 'on' : 'off'}.${offer}`,
-            mode: { is: eliminate, otherwise: loaded + offer },
+            say: (t) => t.wheels.loadedMode(result.name, eliminate, undoable),
+            mode: { is: eliminate, otherwise: loaded },
           }),
       error: false,
       offersUndo: undoable,
@@ -223,7 +222,7 @@ export class SavedWheels {
     }
     this.undoesImport = false;
     this.outcome.set({
-      text: `Deleted "${result.name}". You can undo this.`,
+      say: (t) => t.wheels.deleted(result.name),
       error: false,
       offersUndo: true,
     });
@@ -238,28 +237,27 @@ export class SavedWheels {
     if (result === null) return;
     if (!result.ok) {
       if (result.error === 'exists' && this.undoesImport) {
-        const text =
-          "Your saved wheels have changed since the import, so it can't be undone. Nothing was changed.";
-        this.outcome.set({ text, error: true });
+        this.outcome.set({ say: (t) => t.files.notUndone, error: true });
       } else this.fail(result.error);
       return;
     }
     if (result.action === 'import-undone') {
-      const text = 'Import undone. Your saved wheels are as they were.';
-      this.outcome.set({ text, error: false });
+      this.outcome.set({ say: (t) => t.files.undone, error: false });
       this.focusAfterRender(() => this.importButton());
       return;
     }
     const { eliminate } = result;
     // An undo of the mode alone leaves the options where they are.
-    const back = this.wheelStore.options() === options ? '' : 'Your earlier options are back.';
+    const back: Say | null =
+      this.wheelStore.options() === options ? null : (t) => t.wheels.optionsBack;
     if (result.action !== 'load-undone') {
-      this.outcome.set({ text: `Restored "${result.name}".`, error: false });
+      this.outcome.set({ say: (t) => t.wheels.restored(result.name), error: false });
     } else if (eliminate === undefined) {
-      this.outcome.set({ text: back, error: false });
+      this.outcome.set({ say: back, error: false });
     } else {
       this.outcome.set({
-        text: `${back} Misfortune mode is ${eliminate ? 'on' : 'off'} again.`.trim(),
+        say: (t) =>
+          back === null ? t.wheels.modeBack(eliminate) : t.wheels.optionsAndModeBack(eliminate),
         error: false,
         mode: { is: eliminate, otherwise: back },
       });
@@ -277,17 +275,12 @@ export class SavedWheels {
       return;
     }
     if (!this.platform.saveTextFile(EXPORT_FILE_NAME, result.text)) {
-      this.say("This browser couldn't save the file.", true);
+      this.say((t) => t.files.notSaved, true);
       return;
     }
-    const wheels = count(this.store.wheels().length);
-    const mode = this.store.wheels().some((wheel) => wheel.eliminate)
-      ? " Misfortune mode isn't part of the file."
-      : '';
-    this.say(
-      `Saving ${wheels} to "${EXPORT_FILE_NAME}". Anyone who has the file can read it.${mode}`,
-      false,
-    );
+    const wheels = this.store.wheels();
+    const misfortune = wheels.some((wheel) => wheel.eliminate);
+    this.say((t) => t.files.saving(wheels.length, EXPORT_FILE_NAME, misfortune), false);
   }
 
   protected chooseFile(event: MouseEvent, input: HTMLInputElement): void {
@@ -304,7 +297,7 @@ export class SavedWheels {
     if (file === undefined) return;
     const turn = ++this.chosen;
     this.preview.set(null);
-    this.say('Reading the file…', false);
+    this.say((t) => t.files.reading, false);
     const read = await this.platform.readTextFile(file, MAX_FILE_BYTES);
     if (turn !== this.chosen) return;
     if (!read.ok) {
@@ -316,7 +309,7 @@ export class SavedWheels {
       this.refuseFile(parsed.error);
       return;
     }
-    this.say('', false);
+    this.say(null, false);
     this.showPreview(parsed.wheels);
   }
 
@@ -327,27 +320,22 @@ export class SavedWheels {
       this.showPreview(incoming);
       return;
     }
-    const summary = now.ok
-      ? `Imported: ${String(now.added.length)} added, ${String(now.replaced.length)} replaced.`
-      : '';
+    const counts = now.ok ? { added: now.added.length, replaced: now.replaced.length } : null;
     const result = this.store.importWheels(incoming, replacing);
     if (!result.ok) {
       if (result.error === 'exists' || result.error === 'full') {
         this.showPreview(incoming);
         if (this.preview() !== null) {
-          this.say(
-            'Your saved wheels changed, so nothing was imported. Check this new preview.',
-            true,
-          );
+          this.say((t) => t.files.changed, true);
         }
-      } else this.say(WHEELS_ERROR_MESSAGES[result.error], true);
+      } else this.say(sayWheelsError(result.error), true);
       return;
     }
     this.preview.set(null);
-    this.say('', false);
+    this.say(null, false);
     this.undoesImport = true;
     this.outcome.set({
-      text: `${summary} You can undo this.`,
+      say: (t) => t.files.imported(counts),
       error: false,
       offersUndo: true,
     });
@@ -356,7 +344,7 @@ export class SavedWheels {
 
   protected cancelImport(): void {
     this.preview.set(null);
-    this.say('Nothing was imported.', false);
+    this.say((t) => t.files.cancelled, false);
     this.focusAfterRender(() => this.importButton());
   }
 
@@ -364,25 +352,24 @@ export class SavedWheels {
     const plan = this.store.planImport(incoming);
     if (!plan.ok) {
       this.preview.set(null);
-      const text =
-        plan.error === 'full'
-          ? `That would make more than ${String(MAX_WHEELS)} saved wheels. Delete some first. Nothing was changed.`
-          : "Your saved wheels can't be read, so nothing was imported.";
-      this.say(text, true);
+      this.say(
+        (t) => (plan.error === 'full' ? t.files.tooMany(LIMITS) : t.files.unreadableImport),
+        true,
+      );
       this.focusAfterRender(() => this.importButton());
       return;
     }
     if (plan.added.length + plan.replaced.length === 0) {
       this.preview.set(null);
-      this.say('Every wheel in that file is already saved. Nothing was changed.', false);
+      this.say((t) => t.files.nothingNew, false);
       // A preview that was made again is gone, and focus with it.
       this.focusAfterRender(() => this.importButton());
       return;
     }
     const items: PreviewItem[] = [];
     for (const wheel of incoming) {
-      if (plan.added.includes(wheel.name)) items.push({ wheel, action: 'Add' });
-      if (plan.replaced.includes(wheel.name)) items.push({ wheel, action: 'Replace' });
+      if (plan.added.includes(wheel.name)) items.push({ wheel, action: 'add' });
+      if (plan.replaced.includes(wheel.name)) items.push({ wheel, action: 'replace' });
     }
     const keys = new Set(plan.replaced.map(foldKey));
     const replacing = this.store.wheels().filter((wheel) => keys.has(foldKey(wheel.name)));
@@ -391,25 +378,21 @@ export class SavedWheels {
   }
 
   private refuseFile(error: PortableError): void {
-    this.say(`Couldn't import that file. ${PORTABLE_ERROR_MESSAGES[error]}`, true);
+    this.say((t) => t.files.refused(t.portableErrors[error]), true);
   }
 
   private exportProblem(
     result: Exclude<ReturnType<SavedWheelsStore['exportText']>, { ok: true }>,
-  ): string {
-    if (result.error === 'hidden-name') {
-      // What is hidden can't be seen, so typing the whole name again is the way to be rid of it.
-      return `The name of "${result.wheel}" has a hidden character, so nothing was exported. Choose Edit on that wheel, type its name again, save it, then export.`;
-    }
-    if (result.error === 'hidden-label') {
-      return `"${result.wheel}" has an option with a hidden character or nothing to see, so nothing was exported. Load that wheel, edit or remove the option, save it again, then export.`;
-    }
-    if (result.error === 'missing') return 'Save a wheel first, then export.';
-    return "Your saved wheels can't be read, so nothing was exported.";
+  ): Say {
+    // What is hidden can't be seen, so typing the whole name again is the way to be rid of it.
+    if (result.error === 'hidden-name') return (t) => t.files.hiddenName(result.wheel);
+    if (result.error === 'hidden-label') return (t) => t.files.hiddenLabel(result.wheel);
+    if (result.error === 'missing') return (t) => t.files.nothingToExport;
+    return (t) => t.files.unreadableExport;
   }
 
-  private say(text: string, error: boolean): void {
-    this.fileStatus.set({ text, error });
+  private say(say: Say | null, error: boolean): void {
+    this.fileOutcome.set({ say, error });
   }
 
   protected edit(wheel: SavedWheel, event: MouseEvent): void {
@@ -434,17 +417,15 @@ export class SavedWheels {
 
   /** What Enter would do with the text in the rename field, or why the last try was refused. */
   protected renameStatus(wheel: SavedWheel): { text: string; error: boolean } {
+    const t = this.t();
     const refusal = this.refusal();
     const wheels = this.store.wheels();
-    if (refusal?.of === wheels) return { text: refusal.text, error: true };
+    if (refusal?.of === wheels) return { text: refusal.say(t), error: true };
     const others = wheels.filter((other) => other !== wheel);
     const check = checkSave(this.draft(), wheel.options, others);
-    if (!check.ok) return { text: WHEELS_ERROR_MESSAGES[check.error], error: true };
-    if (check.replaces !== null) return { text: WHEELS_ERROR_MESSAGES.exists, error: true };
-    const text =
-      check.name === wheel.name
-        ? 'Enter saves, Esc cancels.'
-        : `Press Enter to rename it to "${check.name}".`;
+    if (!check.ok) return { text: sayWheelsError(check.error)(t), error: true };
+    if (check.replaces !== null) return { text: sayWheelsError('exists')(t), error: true };
+    const text = check.name === wheel.name ? t.enterSaves : t.wheels.willRename(check.name);
     return { text, error: false };
   }
 
@@ -454,11 +435,11 @@ export class SavedWheels {
     if (!result.ok) {
       // A wheel that is gone takes its row with it, so the panel says so.
       if (result.error === 'missing') this.fail(result.error);
-      else this.refusal.set({ text: WHEELS_ERROR_MESSAGES[result.error], of: this.store.wheels() });
+      else this.refusal.set({ say: sayWheelsError(result.error), of: this.store.wheels() });
       return;
     }
     if (result.name !== name) {
-      this.outcome.set({ text: `Renamed "${name}" to "${result.name}".`, error: false });
+      this.outcome.set({ say: (t) => t.wheels.renamed(name, result.name), error: false });
     }
     this.close(result.name);
   }
@@ -482,7 +463,7 @@ export class SavedWheels {
     const position = this.indexOf(result.name) + 1;
     const of = this.store.wheels().length;
     this.outcome.set({
-      text: `Moved "${result.name}" to position ${String(position)} of ${String(of)}.`,
+      say: (t) => t.wheels.moved(result.name, position, of),
       error: false,
     });
     this.focusAfterRender(() => {
@@ -494,7 +475,7 @@ export class SavedWheels {
 
   private close(name: string): void {
     this.editing.set('');
-    this.focusAfterRender(() => this.labelled(this.editButtons(), `Edit saved wheel ${name}`));
+    this.focusAfterRender(() => this.labelled(this.editButtons(), this.t().wheels.editNamed(name)));
   }
 
   /** Emptied directly as well: typing and submitting within one frame leaves the binding unchanged. */
@@ -504,7 +485,7 @@ export class SavedWheels {
   }
 
   private fail(error: WheelsError, invalid = false): void {
-    this.outcome.set({ text: WHEELS_ERROR_MESSAGES[error], error: true, invalid });
+    this.outcome.set({ say: sayWheelsError(error), error: true, invalid });
     // The row that had focus is gone with the wheel.
     if (error === 'missing') this.focusAfterRender(() => this.field());
   }
@@ -520,7 +501,7 @@ export class SavedWheels {
   }
 
   private loadButton(name: string): ElementRef<HTMLButtonElement> | undefined {
-    return this.labelled(this.loadButtons(), `Load ${name}`);
+    return this.labelled(this.loadButtons(), this.t().wheels.loadNamed(name));
   }
 
   /** By label, not by place: the row being edited has no such button. */

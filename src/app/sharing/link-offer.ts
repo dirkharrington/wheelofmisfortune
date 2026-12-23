@@ -13,7 +13,9 @@ import {
   viewChild,
 } from '@angular/core';
 import type { WheelOption } from '../domain/options';
-import { LINK_PREFIX, PORTABLE_ERROR_MESSAGES, readLink } from '../domain/portable';
+import { LINK_PREFIX, readLink } from '../domain/portable';
+import { I18n } from '../i18n/i18n';
+import type { Say } from '../i18n/messages';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { PLATFORM } from '../platform/platform';
 import { isRepeatClick } from '../repeat-click';
@@ -30,7 +32,7 @@ export const SWAP_PAUSE_MS = 1000;
   selector: 'wom-link-offer',
   templateUrl: './link-offer.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'link-offer-slot', '[class.is-empty]': "!open() && refusal() === ''" },
+  host: { class: 'link-offer-slot', '[class.is-empty]': '!open() && refusal() === null' },
 })
 export class LinkOffer implements OnInit, OnDestroy {
   /** The person answered: true to use the wheel from the link. */
@@ -46,12 +48,13 @@ export class LinkOffer implements OnInit, OnDestroy {
   private readonly offered = signal<readonly WheelOption[] | null>(null);
   /** True while a question is open. */
   readonly open = computed(() => this.offered() !== null);
-  protected readonly refusal = signal('');
+  protected readonly t = inject(I18n).t;
+  protected readonly refusal = signal<Say | null>(null);
   protected readonly paused = signal(false);
   protected readonly spinning = this.store.spinning;
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
 
-  /** Each option with its weight and its share of the wheel. */
+  /** Each option with its weight and its share of the wheel, in per cent. */
   protected readonly rows = computed(() => {
     const options = this.offered();
     if (options === null) return null;
@@ -59,8 +62,8 @@ export class LinkOffer implements OnInit, OnDestroy {
     return options.map(({ label, weight }) => ({
       label,
       weight,
-      // Never '0%' for something that can win.
-      chance: weight * 100 < total ? 'under 1%' : `${String(Math.round((weight / total) * 100))}%`,
+      // 0 only for less than one, which the text then says.
+      percent: weight * 100 < total ? 0 : Math.round((weight / total) * 100),
     }));
   });
 
@@ -101,7 +104,7 @@ export class LinkOffer implements OnInit, OnDestroy {
 
   private close(used: boolean): void {
     this.offered.set(null);
-    this.refusal.set('');
+    this.refusal.set(null);
     this.clear();
     this.answered.emit(used);
   }
@@ -115,11 +118,12 @@ export class LinkOffer implements OnInit, OnDestroy {
     const result = readLink(this.platform.readFragment());
     if (result === null) return;
     if (!result.ok) {
-      this.refusal.set(`That link couldn't be opened. ${PORTABLE_ERROR_MESSAGES[result.error]}`);
+      const { error } = result;
+      this.refusal.set((t) => t.offer.refused(t.portableErrors[error]));
       this.clear();
       return;
     }
-    this.refusal.set('');
+    this.refusal.set(null);
     this.offered.set(result.options);
     this.pause();
     afterNextRender(

@@ -18,6 +18,7 @@ import { SPIN_LENGTHS_MS } from '../domain/settings';
 import { SettingsStore } from '../settings/settings.store';
 import { EXTRA_TURNS, WheelStore } from './wheel.store';
 import { labelsOf, opts } from '../testing/options';
+import { EN } from '../i18n/en';
 
 describe('WheelStore', () => {
   let platform: FakePlatform;
@@ -28,7 +29,7 @@ describe('WheelStore', () => {
   }
 
   function stored() {
-    return required(readState(platform.storage));
+    return required(readState(platform.storage, EN.samples));
   }
 
   beforeEach(() => {
@@ -37,7 +38,7 @@ describe('WheelStore', () => {
 
   it('starts from the defaults when nothing is stored', () => {
     const store = createStore();
-    expect(store.options()).toEqual(defaultState().options);
+    expect(store.options()).toEqual(defaultState(EN.samples).options);
     expect(store.eliminate()).toBe(false);
     expect(store.history()).toEqual([]);
     expect(store.rotation()).toBe(0);
@@ -241,7 +242,7 @@ describe('WheelStore', () => {
       platform.flushTimers();
     };
     const key = () => platform.storage?.getItem(RESULTS_KEY) ?? null;
-    const recent = () => parseState(platform.storage?.getItem(STORAGE_KEY) ?? null).history;
+    const recent = () => parseState(platform.storage?.getItem(STORAGE_KEY) ?? null, []).history;
     for (let i = 0; i < 101; i += 1) spin(i);
     const history = store.history();
     expect(history).toHaveLength(100);
@@ -287,7 +288,7 @@ describe('WheelStore', () => {
     const store = createStore();
     store.spin();
     expect(store.replaceOptions(opts('x'))).toBe(false);
-    expect(store.options()).toEqual(defaultState().options);
+    expect(store.options()).toEqual(defaultState(EN.samples).options);
   });
 
   it('ignores changes while spinning', () => {
@@ -297,7 +298,7 @@ describe('WheelStore', () => {
     expect(store.add('new one')).toEqual({ ok: false, error: 'spinning' });
     store.remove('Do the dishes');
     store.clear();
-    expect(store.options()).toEqual(defaultState().options);
+    expect(store.options()).toEqual(defaultState(EN.samples).options);
   });
 
   describe('paused options', () => {
@@ -305,7 +306,7 @@ describe('WheelStore', () => {
 
     function withPaused(...more: string[]): WheelStore {
       writeState(platform.storage, {
-        ...defaultState(),
+        ...defaultState(EN.samples),
         options: [...opts('a'), paused, ...opts(...more)],
       });
       return createStore();
@@ -705,7 +706,7 @@ describe('WheelStore', () => {
       memory().failReads = true;
       const store = createStore();
       expect(store.saving()).toBe('unreadable');
-      expect(store.options()).toEqual(defaultState().options);
+      expect(store.options()).toEqual(defaultState(EN.samples).options);
 
       memory().failReads = false;
       const writes = vi.spyOn(memory(), 'setItem');
@@ -732,7 +733,7 @@ describe('WheelStore', () => {
       platform.storage = null;
       const store = createStore();
       expect(store.saving()).toBe('failed');
-      expect(store.options()).toEqual(defaultState().options);
+      expect(store.options()).toEqual(defaultState(EN.samples).options);
       store.add('soup');
       expect(store.saving()).toBe('failed');
     });
