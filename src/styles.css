@@ -200,6 +200,31 @@ kbd {
   font: inherit;
 }
 
+/* The app, inside its root. */
+.board {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* What shows instead of the app inside another site's frame (ADR 0008). */
+.framed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wom-space-3);
+  padding: var(--wom-space-5) var(--wom-space-4);
+  text-align: center;
+}
+
+.framed-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--wom-target);
+  color: var(--wom-accent);
+  font-weight: var(--wom-weight-bold);
+}
+
 /* ---- Layout: wheel left, panels right on desktop; one column on phones ---- */
 
 .layout {

@@ -73,6 +73,32 @@ export default tseslint.config(
     },
   },
   {
+    // Browser globals are read in one place, so the rest runs under a fake platform (CLAUDE.md, ADR 0008).
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.spec.ts', 'src/app/testing/**', 'src/app/platform/platform.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...[
+          'window',
+          'document',
+          'navigator',
+          'location',
+          'history',
+          'localStorage',
+          'sessionStorage',
+          'globalThis',
+          'self',
+          'top',
+          'parent',
+          'crypto',
+          'fetch',
+          'matchMedia',
+        ].map((name) => ({ name, message: 'Reach the browser through PLATFORM (platform.ts).' })),
+      ],
+    },
+  },
+  {
     files: ['src/app/**/*.html'],
     extends: [...angular.configs.templateRecommended, ...angular.configs.templateAccessibility],
     rules: {

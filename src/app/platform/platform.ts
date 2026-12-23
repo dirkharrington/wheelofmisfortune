@@ -1,5 +1,6 @@
 import { InjectionToken } from '@angular/core';
 import type { FillRandom } from '../domain/random';
+import { serviceWorkerScript } from './service-worker-script';
 
 /** Every browser API the app uses. Only createBrowserPlatform touches real globals (CLAUDE.md). */
 export interface Platform {
@@ -13,6 +14,8 @@ export interface Platform {
   prefersDark(): boolean;
   /** Calls the listener when the system colour scheme changes; returns a function that unsubscribes. */
   onColorSchemeChange(listener: () => void): () => void;
+  /** The page is shown inside a frame: window.top is another window (ADR 0008). */
+  isFramed(): boolean;
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -50,7 +53,13 @@ export function createBrowserPlatform(win: Window): Platform {
         list.removeEventListener('change', listener);
       };
     },
+    isFramed: () => win.top !== win.self,
   };
+}
+
+/** The service worker's address, for app.config.ts, which runs before anything can be injected. */
+export function browserServiceWorkerScript(): string {
+  return serviceWorkerScript(window);
 }
 
 /** The composition root: the one place that hands the real window to the app. */

@@ -7,7 +7,7 @@ import { writeState, defaultState } from './storage/persisted-state';
 import { readSettings, writeSetting } from './storage/settings-storage';
 import { SettingsStore } from './settings/settings.store';
 import { writeWheels } from './storage/wheels-storage';
-import { FakePlatform } from './testing/fake-platform';
+import { FakePlatform, type MemoryStorage } from './testing/fake-platform';
 import { required, textOf } from './testing/dom';
 import { WheelStore } from './wheel/wheel.store';
 import { labelsOf, opts } from './testing/options';
@@ -574,6 +574,47 @@ describe('App', () => {
         expect(event.defaultPrevented).toBe(false);
       }
       expect(store.spinning()).toBe(false);
+    });
+  });
+
+  describe('inside a frame', () => {
+    it('shows only the name and a way out, and neither touches storage nor spins', async () => {
+      platform.framed = true;
+      const storage = platform.storage as MemoryStorage;
+      const reads = vi.spyOn(storage, 'getItem');
+      const writes = vi.spyOn(storage, 'setItem');
+      TestBed.configureTestingModule({
+        providers: [...appConfig.providers, { provide: PLATFORM, useValue: platform }],
+      });
+      const fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      const host = fixture.nativeElement as HTMLElement;
+      const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+      document.dispatchEvent(space);
+      await fixture.whenStable();
+
+      expect(textOf(required(host.querySelector('h1')))).toBe('Wheel of Misfortune');
+      expect(textOf(required(host.querySelector('p')))).toContain("inside another site's frame");
+      const link = required(host.querySelector('a'));
+      expect([link.getAttribute('href'), link.target, link.rel]).toEqual([
+        './',
+        '_blank',
+        'noopener',
+      ]);
+      expect(host.querySelector('button, input, select, svg, wom-board')).toBeNull();
+      expect(space.defaultPrevented).toBe(false);
+      expect(platform.timers).toEqual([]);
+      expect(reads).not.toHaveBeenCalled();
+      expect(writes).not.toHaveBeenCalled();
+    });
+
+    it("follows the system's theme, since the saved one is in storage", async () => {
+      platform.framed = true;
+      platform.dark = true;
+      TestBed.configureTestingModule({ providers: [{ provide: PLATFORM, useValue: platform }] });
+      const fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      expect((fixture.nativeElement as HTMLElement).getAttribute('data-theme')).toBe('dark');
     });
   });
 });

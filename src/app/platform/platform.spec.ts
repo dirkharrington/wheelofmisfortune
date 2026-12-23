@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { PLATFORM, createBrowserPlatform } from './platform';
+import { PLATFORM, browserServiceWorkerScript, createBrowserPlatform } from './platform';
 
 interface FakeWindowOptions {
   matches?: boolean;
@@ -93,5 +93,23 @@ describe('PLATFORM', () => {
     const platform = TestBed.inject(PLATFORM);
     expect(platform.storage).toBe(window.localStorage);
     expect(platform.fillRandom(new Uint32Array(4))).toHaveLength(4);
+  });
+});
+
+describe('isFramed', () => {
+  it('is false in a window of its own, and true when the top window is another one', () => {
+    const own = {} as { self: unknown; top: unknown };
+    own.self = own;
+    own.top = own;
+    expect(createBrowserPlatform(own as unknown as Window).isFramed()).toBe(false);
+
+    own.top = {};
+    expect(createBrowserPlatform(own as unknown as Window).isFramed()).toBe(true);
+  });
+});
+
+describe('browserServiceWorkerScript', () => {
+  it('names the service worker for the real window', () => {
+    expect(browserServiceWorkerScript()).toBe('ngsw-worker.js');
   });
 });

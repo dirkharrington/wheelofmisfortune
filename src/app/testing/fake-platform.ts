@@ -44,6 +44,7 @@ export class FakePlatform implements Platform {
   storage: Storage | null = new MemoryStorage();
   reducedMotion = false;
   dark = false;
+  framed = false;
   nowMs = 1_700_000_000_000;
   /** Values handed out by fillRandom, in turn; 0 once they run out. */
   randomValues: number[] = [];
@@ -80,6 +81,10 @@ export class FakePlatform implements Platform {
 
   prefersDark(): boolean {
     return this.dark;
+  }
+
+  isFramed(): boolean {
+    return this.framed;
   }
 
   onColorSchemeChange(listener: () => void): () => void {
