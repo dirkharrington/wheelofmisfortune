@@ -11,7 +11,10 @@ function readWheel(value: unknown): SavedWheel | null {
   const name = value['name'];
   if (typeof name !== 'string' || !isValidName(name)) return null;
   const options = readOptions(value['options']);
-  return options === null || options.length === 0 ? null : { name, options };
+  if (options === null || options.length === 0) return null;
+  // Anything but true or false counts as absent, and the wheel is kept (ADR 0010).
+  const eliminate = value['eliminate'];
+  return typeof eliminate === 'boolean' ? { name, options, eliminate } : { name, options };
 }
 
 /** Each wheel is checked on its own, so a damaged one doesn't take the others with it (ADR 0005). */
@@ -45,9 +48,11 @@ export function readWheels(storage: Storage | null): SavedWheel[] | null {
 
 /** The stored form of the list. */
 export function serializeWheels(wheels: readonly SavedWheel[]): string {
-  const stored = wheels.map(({ name, options }) => ({
+  // An absent mode stays absent: JSON.stringify leaves out an undefined property.
+  const stored = wheels.map(({ name, options, eliminate }) => ({
     name,
     options: options.map(writeOption),
+    eliminate,
   }));
   return JSON.stringify({ wheels: stored });
 }

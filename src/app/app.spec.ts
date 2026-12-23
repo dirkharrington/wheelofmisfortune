@@ -707,6 +707,13 @@ describe('App', () => {
       expect(document.activeElement).toBe(starter('Yes or no'));
     });
 
+    it('leaves misfortune mode alone', async () => {
+      const { click, starter, store } = await withStarters();
+      store.setEliminate(true);
+      await click(starter('Dinner'));
+      expect(store.eliminate()).toBe(true);
+    });
+
     it('keeps the way back to the first list after a second and a third starter', async () => {
       const { click, starter, undo, labels } = await withStarters();
       await click(starter('Dinner'));
@@ -1032,7 +1039,7 @@ describe('App', () => {
     it('writes the address with the link, only on a click', async () => {
       const { copy, status, button, root, field } = await share('pizza');
       expect(platform.copied).toEqual([]);
-      expect(textOf(root)).toContain('Anyone with the link can read the options.');
+      expect(textOf(root)).toContain('Anyone with the link or the code can read the options.');
       await copy(2);
       expect(platform.copied).toEqual([]);
       await copy();
@@ -1108,6 +1115,32 @@ describe('App', () => {
       expect(labelsOf(next.store.options())).toEqual(['old']);
       expect(next.host.getAttribute('data-theme')).toBe('dark');
       expect(platform.storage?.getItem('wheelofmisfortune:v1')).toBeNull();
+    });
+  });
+
+  describe('stale results', () => {
+    const stale = '{"results":[{"label":"a","atMs":1}]}';
+    const cleared = '{"history":[]}';
+
+    function store() {
+      platform.storage?.setItem('wheelofmisfortune:v2', cleared);
+      platform.storage?.setItem('wheelofmisfortune:results:v1', stale);
+    }
+
+    it('are removed on start', async () => {
+      store();
+      await setup();
+      expect(platform.storage?.getItem('wheelofmisfortune:results:v1')).toBeNull();
+    });
+
+    it('stay inside a frame', async () => {
+      platform.framed = true;
+      store();
+      const fixture = TestBed.configureTestingModule({
+        providers: [...appConfig.providers, { provide: PLATFORM, useValue: platform }],
+      }).createComponent(App);
+      await fixture.whenStable();
+      expect(platform.storage?.getItem('wheelofmisfortune:results:v1')).toBe(stale);
     });
   });
 

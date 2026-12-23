@@ -6,11 +6,13 @@ import {
   OLD_STORAGE_KEY,
   STORAGE_KEY,
   defaultState,
+  dropStaleResults,
   parseOldState,
   parseState,
   readState,
   writeState,
 } from './persisted-state';
+import { RESULTS_KEY } from './results-storage';
 import { labelsOf, opts } from '../testing/options';
 
 const history = [{ label: 'Dishes', atMs: 1_700_000_000_000 }];
@@ -223,13 +225,150 @@ describe('readState and writeState', () => {
     expect(writeState(storage, defaultState())).toBe(false);
   });
 
-  it.each([STORAGE_KEY, OLD_STORAGE_KEY])('reads null when reading %s throws', (key) => {
-    const storage = withOld();
-    const read = storage.getItem.bind(storage);
-    storage.getItem = (asked) => {
-      if (asked === key) throw new DOMException('blocked', 'SecurityError');
-      return read(asked);
-    };
-    expect(readState(storage)).toBeNull();
+  it.each([STORAGE_KEY, OLD_STORAGE_KEY, RESULTS_KEY])(
+    'reads null when reading %s throws',
+    (key) => {
+      const storage = withOld();
+      const read = storage.getItem.bind(storage);
+      storage.getItem = (asked) => {
+        if (asked === key) throw new DOMException('blocked', 'SecurityError');
+        return read(asked);
+      };
+      expect(readState(storage)).toBeNull();
+    },
+  );
+});
+
+const results = (length: number, from = 0) =>
+  Array.from({ length }, (_, i) => ({ label: `r${String(from + i)}`, atMs: 10_000 - from - i }));
+const json = (length: number) =>
+  results(length)
+    .map(({ label, atMs }) => `{"label":"${label}","atMs":${String(atMs)}}`)
+    .join(',');
+const stateJson = (length: number) =>
+  `{"options":[],"eliminate":false,"history":[${json(length)}]}`;
+const state = (length: number) => ({ options: [], eliminate: false, history: results(length) });
+
+/** A storage where every change to one key throws. */
+function failing(key: string): MemoryStorage {
+  const storage = new MemoryStorage();
+  const set = storage.setItem.bind(storage);
+  const remove = storage.removeItem.bind(storage);
+  const check = (asked: string) => {
+    if (asked === key) throw new DOMException('full', 'QuotaExceededError');
+  };
+  storage.setItem = (asked, value) => {
+    check(asked);
+    set(asked, value);
+  };
+  storage.removeItem = (asked) => {
+    check(asked);
+    remove(asked);
+  };
+  return storage;
+}
+
+describe('the two result keys', () => {
+  it('keeps 10 results in the state key alone, and removes the other', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(RESULTS_KEY, 'left over');
+    expect(writeState(storage, state(10))).toBe(true);
+    expect(storage.getItem(STORAGE_KEY)).toBe(stateJson(10));
+    expect(storage.getItem(RESULTS_KEY)).toBeNull();
+  });
+
+  it.each([11, 100])('writes %i results to the results key, and 10 to the state key', (length) => {
+    const storage = new MemoryStorage();
+    expect(writeState(storage, state(length))).toBe(true);
+    expect(storage.getItem(STORAGE_KEY)).toBe(stateJson(10));
+    expect(storage.getItem(RESULTS_KEY)).toBe(`{"results":[${json(length)}]}`);
+    expect(readState(storage)).toEqual(state(length));
+  });
+
+  it('writes no more than 100', () => {
+    const storage = new MemoryStorage();
+    writeState(storage, state(101));
+    expect(storage.getItem(RESULTS_KEY)).toBe(`{"results":[${json(100)}]}`);
+  });
+
+  it('writes the results key when the state key fails, and says so', () => {
+    const storage = failing(STORAGE_KEY);
+    expect(writeState(storage, state(11))).toBe(false);
+    expect(storage.getItem(RESULTS_KEY)).toBe(`{"results":[${json(11)}]}`);
+  });
+
+  it.each([10, 11])('writes the state key when the results key fails, at %i', (length) => {
+    const storage = failing(RESULTS_KEY);
+    expect(writeState(storage, state(length))).toBe(false);
+    expect(storage.getItem(STORAGE_KEY)).toBe(stateJson(10));
+  });
+
+  it('reads the results key as it is while the history is missing or damaged', () => {
+    for (const value of [null, '{no', '{}', '{"history":"x"}']) {
+      const storage = new MemoryStorage();
+      if (value !== null) storage.setItem(STORAGE_KEY, value);
+      storage.setItem(RESULTS_KEY, `{"results":[${json(11)}]}`);
+      expect(readState(storage)?.history).toEqual(results(11));
+    }
+  });
+
+  it('joins with the old key while the new one is absent', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(OLD_STORAGE_KEY, stateJson(10));
+    storage.setItem(RESULTS_KEY, `{"results":[${json(20)}]}`);
+    expect(readState(storage)?.history).toEqual(results(20));
+  });
+});
+
+describe('dropStaleResults', () => {
+  function storageWith(stored: string | null, key = STORAGE_KEY): MemoryStorage {
+    const storage = new MemoryStorage();
+    if (stored !== null) storage.setItem(key, stored);
+    storage.setItem(RESULTS_KEY, `{"results":[${json(20)}]}`);
+    return storage;
+  }
+
+  it.each([
+    ['a cleared history', stateJson(0)],
+    ['a history that is not full', stateJson(9)],
+    ['10 results it does not have', JSON.stringify({ history: results(10, 50) })],
+  ])('removes a key that adds nothing to %s', (_name, stored) => {
+    for (const key of [STORAGE_KEY, OLD_STORAGE_KEY]) {
+      const storage = storageWith(stored, key);
+      dropStaleResults(storage);
+      expect(storage.getItem(RESULTS_KEY)).toBeNull();
+    }
+  });
+
+  it.each([
+    ['older results to add', stateJson(10)],
+    ['a damaged history', '{"history":[{"label":""}]}'],
+    ['a damaged value', '{no'],
+    ['no stored state', null],
+  ])('keeps the key with %s', (_name, stored) => {
+    const storage = storageWith(stored);
+    dropStaleResults(storage);
+    expect(storage.getItem(RESULTS_KEY)).not.toBeNull();
+  });
+
+  it('never throws, and leaves the key when it can not read or remove', () => {
+    const unreadable = storageWith(stateJson(0));
+    unreadable.failReads = true;
+    dropStaleResults(unreadable);
+    unreadable.failReads = false;
+    expect(unreadable.getItem(RESULTS_KEY)).not.toBeNull();
+
+    const fixed = failing(RESULTS_KEY);
+    fixed.getItem = (key) => (key === RESULTS_KEY ? '{}' : stateJson(0));
+    expect(() => {
+      dropStaleResults(fixed);
+    }).not.toThrow();
+  });
+
+  it('does nothing without storage or without the key', () => {
+    dropStaleResults(null);
+    const storage = new MemoryStorage();
+    dropStaleResults(storage);
+    expect(storage.length).toBe(0);
   });
 });

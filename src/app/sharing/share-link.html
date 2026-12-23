@@ -1,17 +1,32 @@
 <div class="share-link">
-  <button
-    type="button"
-    class="button button-ghost"
-    aria-describedby="wom-share-note"
-    (click)="copy($event)"
-    (keydown)="ignoreKeyRepeat($event)"
-  >
-    Copy link to this wheel
-  </button>
-  <p id="wom-share-note" class="command-bar-hint">Anyone with the link can read the options.</p>
+  <div class="share-buttons">
+    <button
+      type="button"
+      class="button button-ghost"
+      aria-describedby="wom-share-note"
+      (click)="copy($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Copy link to this wheel
+    </button>
+    <button
+      type="button"
+      class="button button-ghost share-code-toggle"
+      aria-describedby="wom-share-note"
+      [attr.aria-expanded]="code() !== null"
+      (click)="toggleCode($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      @if (code()) { Hide QR code } @else { Show QR code }
+    </button>
+  </div>
+  <p id="wom-share-note" class="command-bar-hint">
+    Anyone with the link or the code can read the options.
+  </p>
   <p
     class="command-bar-status share-status"
     [class.is-error]="shown()?.error"
+    [class.visually-hidden]="shown()?.quiet"
     role="status"
     aria-live="polite"
   >
@@ -22,5 +37,22 @@
     <span class="command-bar-label">Link to this wheel</span>
     <input #field class="command-bar-input share-address" type="text" readonly [value]="address" />
   </label>
+  } @if (code(); as drawing) {
+  <svg
+    class="qr-code"
+    role="img"
+    aria-label="QR code for the link to this wheel"
+    shape-rendering="crispEdges"
+    [attr.viewBox]="'0 0 ' + drawing.modules + ' ' + drawing.modules"
+    [attr.width]="drawing.width"
+    [attr.height]="drawing.width"
+  >
+    <rect class="qr-ground" [attr.width]="drawing.modules" [attr.height]="drawing.modules" />
+    <path class="qr-ink" [attr.d]="drawing.path" />
+  </svg>
+  <p class="command-bar-hint share-code-hint">
+    Scan it with another device to open this wheel. @if (drawing.leftOut) { Paused options are left
+    out. }
+  </p>
   }
 </div>

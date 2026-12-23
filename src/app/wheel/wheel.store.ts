@@ -9,18 +9,13 @@ import {
   sameOptions,
 } from '../domain/options';
 import { drawWeighted, randomFraction, shuffled } from '../domain/random';
+import { MAX_RESULTS } from '../domain/results';
 import { SPIN_LENGTHS_MS } from '../domain/settings';
 import { resultTones, spinTones } from '../domain/sound';
 import { targetRotation } from '../domain/wheel-geometry';
 import { PLATFORM, type Tone } from '../platform/platform';
 import { SettingsStore } from '../settings/settings.store';
-import {
-  type HistoryEntry,
-  MAX_HISTORY,
-  defaultState,
-  readState,
-  writeState,
-} from '../storage/persisted-state';
+import { type HistoryEntry, defaultState, readState, writeState } from '../storage/persisted-state';
 
 /** Full turns before the wheel settles (ADR 0003). */
 export const EXTRA_TURNS = 5;
@@ -173,11 +168,15 @@ export class WheelStore {
     this.persist();
   }
 
-  /** Puts a whole set of options on the wheel. Returns false, changing nothing, while it spins. */
-  replaceOptions(options: readonly WheelOption[], undoable = false): boolean {
+  /**
+   * Puts a whole set of options on the wheel, and sets misfortune mode in the same write when one is given. Returns false,
+   * changing nothing, while it spins.
+   */
+  replaceOptions(options: readonly WheelOption[], undoable = false, eliminate?: boolean): boolean {
     if (this.spinningState()) return false;
     if (undoable) this.changeUndoably([...options]);
     else this.optionsState.set([...options]);
+    if (eliminate !== undefined) this.eliminateState.set(eliminate);
     this.resultState.set(null);
     this.persist();
     return true;
@@ -257,7 +256,7 @@ export class WheelStore {
     this.resultState.set(label);
     this.play(resultTones);
     const entry: HistoryEntry = { label, atMs: this.platform.now() };
-    this.historyState.update((history) => [entry, ...history].slice(0, MAX_HISTORY));
+    this.historyState.update((history) => [entry, ...history].slice(0, MAX_RESULTS));
     this.historyUndo.set(null);
     if (this.eliminateState()) {
       this.optionsState.update((options) => options.filter((option) => option.label !== label));

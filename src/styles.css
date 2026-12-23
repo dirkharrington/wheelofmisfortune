@@ -48,6 +48,8 @@
 
 /* The other colour themes. Each has every colour token classic has; tests/policy.test.mjs checks their contrast. */
 [data-palette='ocean'] {
+  --wom-qr-ink: #000000;
+  --wom-qr-ground: #ffffff;
   --wom-slice-0: #1576d1;
   --wom-slice-1: #00312c;
   --wom-slice-2: #612286;
@@ -99,6 +101,8 @@
 }
 
 [data-palette='forest'] {
+  --wom-qr-ink: #000000;
+  --wom-qr-ground: #ffffff;
   --wom-slice-0: #0b3022;
   --wom-slice-1: #8a7056;
   --wom-slice-2: #48510b;
@@ -150,6 +154,8 @@
 }
 
 :root {
+  --wom-qr-ink: #000000;
+  --wom-qr-ground: #ffffff;
   /* Slices: the same in both themes, white labels on each. */
   --wom-slice-0: #9b2226;
   --wom-slice-1: #8a4b08;
@@ -971,7 +977,8 @@ html:has(.update-card) {
 
 .option-list,
 .saved-list,
-.history-list {
+.history-list,
+.count-list {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -1012,7 +1019,7 @@ html:has(.update-card) {
 }
 
 .option-text,
-.saved-name {
+.saved-about {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1023,8 +1030,15 @@ html:has(.update-card) {
   flex-wrap: wrap;
 }
 
-.saved-name {
+.saved-about {
+  display: flex;
+  flex-direction: column;
   flex-basis: auto;
+}
+
+.saved-mode {
+  color: var(--wom-text-muted);
+  font-size: var(--wom-text-sm);
 }
 
 .saved-actions {
@@ -1162,6 +1176,27 @@ html:has(.update-card) {
   gap: var(--wom-space-2);
 }
 
+.share-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wom-space-2);
+}
+
+/* Never resized by the page: a module must stay a whole number of pixels, or scanners struggle (ADR 0010). */
+.qr-code {
+  flex: none;
+  align-self: flex-start;
+  forced-color-adjust: none;
+}
+
+.qr-ground {
+  fill: var(--wom-qr-ground);
+}
+
+.qr-ink {
+  fill: var(--wom-qr-ink);
+}
+
 .save-warning {
   color: var(--wom-error);
   font-weight: var(--wom-weight-bold);
@@ -1191,21 +1226,25 @@ html:has(.update-card) {
   font-variant-numeric: tabular-nums;
 }
 
-.history-list {
+.history-list,
+.count-list {
   gap: var(--wom-space-2);
 }
 
-.history-item {
+.history-item,
+.count-item {
   display: flex;
   justify-content: space-between;
   gap: var(--wom-space-3);
 }
 
-.history-label {
+.history-label,
+.count-label {
   overflow-wrap: anywhere;
 }
 
-.history-time {
+.history-time,
+.count-times {
   flex: none;
   color: var(--wom-text-muted);
   font-size: var(--wom-text-sm);
@@ -1253,7 +1292,8 @@ html:has(.update-card) {
   list-style: none;
 }
 
-.draw-team-name {
+.draw-team-name,
+.results-heading {
   margin: 0;
   font-size: var(--wom-text-md);
   font-weight: var(--wom-weight-bold);

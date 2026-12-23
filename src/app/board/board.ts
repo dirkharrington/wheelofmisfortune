@@ -20,14 +20,14 @@ import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { ShortcutsHelp } from '../help/shortcuts-help';
 import { OptionList } from '../options/option-list';
 import { Presenter } from '../presenter/presenter';
-import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from '../repeat-click';
+import { ignoreRepeatClick, isRepeatClick } from '../repeat-click';
 import { SaveWarning } from '../save-warning/save-warning';
+import { Results } from '../results/results';
 import { LinkOffer } from '../sharing/link-offer';
 import { ShareLink } from '../sharing/share-link';
 import { UpdatePrompt } from '../update-prompt/update-prompt';
 import { SavedWheels } from '../saved-wheels/saved-wheels';
 import { SettingsStore } from '../settings/settings.store';
-import type { HistoryEntry } from '../storage/persisted-state';
 import { Wheel } from '../wheel/wheel';
 import { WheelStore } from '../wheel/wheel.store';
 
@@ -38,12 +38,6 @@ const INTERACTIVE = 'input, textarea, select, button, a[href], [contenteditable]
 const TYPING =
   'input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset], [type=file]), ' +
   'textarea, select, [contenteditable]';
-
-/** What a panel last did, shown while the list it describes is still the current one. */
-interface Status {
-  text: string;
-  of: readonly HistoryEntry[];
-}
 
 function isWithin(target: EventTarget | null, selector: string): boolean {
   return target instanceof Element && target.closest(selector) !== null;
@@ -61,6 +55,7 @@ function isWithin(target: EventTarget | null, selector: string): boolean {
     LinkOffer,
     ShareLink,
     Draws,
+    Results,
     Confetti,
     ShortcutsHelp,
     UpdatePrompt,
@@ -94,20 +89,10 @@ export class Board {
   private readonly optionList = viewChild.required<OptionList>('optionList');
   private readonly spinButton = viewChild.required<ElementRef<HTMLButtonElement>>('spinButton');
   private readonly spinExtra = viewChild.required<ElementRef<HTMLElement>>('spinExtra');
-  private readonly historyUndoButton =
-    viewChild<ElementRef<HTMLButtonElement>>('historyUndoButton');
-  private readonly clearHistoryButton =
-    viewChild<ElementRef<HTMLButtonElement>>('clearHistoryButton');
   /** How the last link was answered, for the presenter view. */
   protected readonly linkNews = signal('');
   /** Where the Space that is down began. */
   private spaceBegan: EventTarget | null = null;
-  private readonly historyOutcome = signal<Status | null>(null);
-  private readonly timeFormat = new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-
   protected readonly maxOptions = MAX_OPTIONS;
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
   protected readonly ignoreRepeatClick = ignoreRepeatClick;
@@ -132,10 +117,6 @@ export class Board {
   protected readonly skippable = computed(
     () => this.store.spinning() && this.store.spinDurationMs() > 0,
   );
-  protected readonly historyStatus = computed(() => {
-    const outcome = this.historyOutcome();
-    return outcome?.of === this.store.history() ? outcome.text : '';
-  });
   /** Once the wheel has stopped, focus held during the spin goes back to Spin, unless that can't be pressed. */
   protected readonly returnFocus = afterRenderEffect(() => {
     if (this.store.spinning()) return;
@@ -222,22 +203,6 @@ export class Board {
    */
   private holdFocus(): void {
     this.spinExtra().nativeElement.focus({ preventScroll: true });
-  }
-
-  protected clearHistory(event: MouseEvent): void {
-    if (dropRepeatClick(event, this.historyUndoButton())) return;
-    this.store.clearHistory();
-    this.historyOutcome.set({
-      text: 'Cleared recent results. You can undo this.',
-      of: this.store.history(),
-    });
-    this.focusAfterRender(() => this.historyUndoButton());
-  }
-
-  protected undoHistory(event: MouseEvent): void {
-    if (isRepeatClick(event) || !this.store.undoHistory()) return;
-    this.historyOutcome.set({ text: 'Your recent results are back.', of: this.store.history() });
-    this.focusAfterRender(() => this.clearHistoryButton());
   }
 
   /**
@@ -344,23 +309,6 @@ export class Board {
 
   protected onEliminateChange(event: Event): void {
     this.store.setEliminate((event.target as HTMLInputElement).checked);
-  }
-
-  protected timeOf(entry: HistoryEntry): string {
-    return this.timeFormat.format(entry.atMs);
-  }
-
-  protected isoOf(entry: HistoryEntry): string {
-    return new Date(entry.atMs).toISOString();
-  }
-
-  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
-    afterNextRender(
-      () => {
-        target()?.nativeElement.focus();
-      },
-      { injector: this.injector },
-    );
   }
 
   /**

@@ -24,14 +24,16 @@ offline, remembers your wheel, and needs no account.
 - **Sound and confetti.** Both off until you turn them on, under the wheel. Ticks as the slices pass, a short chime for
   the winner, and a volume from 10 to 100%. Confetti is never shown with reduced motion.
 - **Saved wheels.** Name the current wheel, keep up to 10, and load one with a click. The last load, replace or delete
-  can be undone until you reload the page; undoing a load also ends when you change the options.
+  can be undone until you reload the page; undoing a load also ends when you change the options. A wheel keeps whether
+  misfortune mode was on when you saved it, and loading it sets the mode. Wheel files and links leave the mode out.
 - **Edit in place.** Rename an option or change its weight where it is in the list.
 - **Pause.** Leave an option off the wheel for now, without removing it (open it with Edit).
 - **Order.** Move an option up or down (in Edit), or sort the list A to Z or shuffle it.
 - **Undo.** Removing an option, clearing all of them, sorting, shuffling or clearing the recent results can be
   undone. It lasts until the next change to the options (or the next result), or a reload.
 - **Misfortune mode.** Optionally remove the winner after each spin, until nobody is left to blame.
-- **Recent results.** The last 10 winners, newest first.
+- **Recent results.** The last 100 winners, newest first, with how often each name came up. The newest 10 and the 10
+  highest counts show; **Show all results** shows the rest.
 - **Light, Dark or System theme,** in Classic, Ocean or Forest colours.
 - **High contrast.** With forced colours (Windows contrast themes) the wheel takes your system's colours, and when you
   ask for more contrast or force colours, each slice and its row in the list carry the same number.
@@ -44,6 +46,8 @@ offline, remembers your wheel, and needs no account.
   added or replaced before anything changes.
 - **Wheel links.** Copy a link to the wheel on screen. Whoever opens it sees every option and its odds, and chooses
   before anything changes. Anyone with the link can read the options.
+- **QR code.** Show the same link as a code, to open the wheel on another device. It goes when the options change. A very
+  long wheel gets no code; copy its link instead.
 - **Shortcuts help.** Press <kbd>?</kbd>, or the **?** button, for every key the app knows.
 - **Keyboard first,** and usable on phones down to 360 px wide. Reduced motion skips the spin animation.
 

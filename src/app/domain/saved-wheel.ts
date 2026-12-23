@@ -19,6 +19,13 @@ export const MAX_NAME_LENGTH = MAX_LABEL_LENGTH;
 export interface SavedWheel {
   readonly name: string;
   readonly options: readonly WheelOption[];
+  /** Misfortune mode. Absent isn't false: loading such a wheel leaves the mode alone (ADR 0010). */
+  readonly eliminate?: boolean;
+}
+
+/** Every field the same, an absent mode and a mode that is off not being the same. */
+export function sameWheel(a: SavedWheel, b: SavedWheel): boolean {
+  return a.name === b.name && a.eliminate === b.eliminate && sameOptions(a.options, b.options);
 }
 
 export type SaveRuleError = 'empty-name' | 'name-too-long' | 'no-options' | 'full';
@@ -82,8 +89,9 @@ export type ImportPlan =
   | { ok: false; error: 'full' };
 
 /**
- * What importing would do (ADR 0007): a new name goes at the end, a taken one replaces that wheel in place, and an
- * identical wheel is left alone. Refused as a whole when the list would pass MAX_WHEELS.
+ * What importing would do (ADR 0007): a new name goes at the end, a taken one replaces that wheel in place, and a
+ * wheel with the same name and options is left alone. A file says nothing about misfortune mode, so a replaced wheel
+ * keeps the one stored. Refused as a whole when the list would pass MAX_WHEELS.
  */
 export function planImport(
   incoming: readonly SavedWheel[],
@@ -93,7 +101,8 @@ export function planImport(
   const added: string[] = [];
   const replaced: string[] = [];
   const unchanged: string[] = [];
-  for (const wheel of incoming) {
+  for (const { name, options } of incoming) {
+    const wheel: SavedWheel = { name, options };
     const key = foldKey(wheel.name);
     const at = wheels.findIndex((other) => foldKey(other.name) === key);
     const current = wheels[at];
@@ -103,7 +112,8 @@ export function planImport(
     } else if (current.name === wheel.name && sameOptions(current.options, wheel.options)) {
       unchanged.push(wheel.name);
     } else {
-      wheels[at] = wheel;
+      const { eliminate } = current;
+      wheels[at] = eliminate === undefined ? wheel : { ...wheel, eliminate };
       replaced.push(wheel.name);
     }
   }

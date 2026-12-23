@@ -184,6 +184,30 @@ test('every palette, light and dark, meets WCAG AA contrast (axe cannot see the 
   }
 });
 
+test('the QR code is dark on light in every theme, by at least 7:1', () => {
+  for (const { name, tokens } of colourTokens()) {
+    const ink = tokens['wom-qr-ink'];
+    const ground = tokens['wom-qr-ground'];
+    // Many scanners can't read light on dark.
+    assert.ok(luminance(ink) < luminance(ground), `${name}: the ink is not the darker one`);
+    const found = ratio(ink, ground);
+    assert.ok(found >= 7, `${name}: the code is ${found.toFixed(2)}:1`);
+  }
+});
+
+test('only specs import the QR package, which is for tests (ADR 0010)', () => {
+  const sources = ['src', 'tests', 'scripts']
+    .flatMap((dir) => walk(join(repo, dir)))
+    .filter((file) => /\.(ts|mts|js|mjs)$/.test(file) && !file.endsWith('.spec.ts'));
+  for (const file of sources) {
+    assert.doesNotMatch(
+      read(file),
+      /(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"]qr(?:\/[^'"]*)?['"]/,
+      `${rel(file)} imports the qr package`,
+    );
+  }
+});
+
 /** A colour as someone with that kind of colour blindness sees it (Machado 2009), in OKLab. */
 function seen(hex, matrix) {
   const rgb = [1, 3, 5].map((i) => {

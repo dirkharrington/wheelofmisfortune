@@ -612,6 +612,17 @@ describe('Board', () => {
       expect(document.activeElement).toBe(heading);
     });
 
+    it('leaves misfortune mode alone when the link is used', async () => {
+      const { host, click, store, fixture } = await offered();
+      store.setEliminate(true);
+      platform.flushTimers();
+      await fixture.whenStable();
+      const use = [...host.querySelectorAll('button')].find((b) => textOf(b) === 'Use this wheel');
+      await click(required(use ?? null));
+      expect(labelsOf(store.options())).toEqual(['x', 'y']);
+      expect(store.eliminate()).toBe(true);
+    });
+
     it('gives focus to the question after a starter wheel is loaded', async () => {
       const { host, click, heading, fixture } = await offered();
       const starter = [...host.querySelectorAll('button')].find((b) => textOf(b) === 'Dinner');

@@ -43,6 +43,8 @@ interface Status {
   offersUndo?: boolean;
   /** The last action loaded a wheel. */
   load?: boolean;
+  /** The misfortune mode that `text` names, and what to say once it is no longer that. */
+  mode?: { is: boolean; otherwise: string };
 }
 
 /** A file's wheels, and what importing them would do, waiting for a yes. */
@@ -125,7 +127,12 @@ export class SavedWheels {
   /** The outcome of the last action, or what Enter would do with the current text. */
   protected readonly status = computed<Status>(() => {
     const outcome = this.outcome();
-    if (outcome !== null && (!outcome.offersUndo || this.store.canUndo())) return outcome;
+    if (outcome !== null && (!outcome.offersUndo || this.store.canUndo())) {
+      const { mode } = outcome;
+      return mode === undefined || mode.is === this.wheelStore.eliminate()
+        ? outcome
+        : { ...outcome, text: mode.otherwise };
+    }
     const value = this.value();
     if (value.trim() === '') return { text: '', error: false };
     const check = checkSave(value, this.wheelStore.options(), this.store.wheels());
@@ -158,10 +165,15 @@ export class SavedWheels {
     }
     this.empty();
     this.undoesImport = false;
+    const mode = this.wheelStore.eliminate() ? ', with misfortune mode on' : '';
     this.outcome.set(
       result.action === 'replaced'
-        ? { text: `Replaced "${result.name}". You can undo this.`, error: false, offersUndo: true }
-        : { text: `Saved "${result.name}".`, error: false },
+        ? {
+            text: `Replaced "${result.name}"${mode}. You can undo this.`,
+            error: false,
+            offersUndo: true,
+          }
+        : { text: `Saved "${result.name}"${mode}.`, error: false },
     );
   }
 
@@ -180,8 +192,15 @@ export class SavedWheels {
     const undoable = this.store.canUndo();
     this.undoesImport = false;
     const offer = undoable ? ' You can undo this.' : '';
+    const loaded = `Loaded "${result.name}".`;
+    const { eliminate } = result;
     this.outcome.set({
-      text: `Loaded "${result.name}".${offer}`,
+      ...(eliminate === undefined
+        ? { text: loaded + offer }
+        : {
+            text: `${loaded} Misfortune mode is now ${eliminate ? 'on' : 'off'}.${offer}`,
+            mode: { is: eliminate, otherwise: loaded + offer },
+          }),
       error: false,
       offersUndo: undoable,
       load: true,
@@ -214,6 +233,7 @@ export class SavedWheels {
   protected undo(event: MouseEvent): void {
     this.keepFocus(event);
     if (isRepeatClick(event)) return;
+    const options = this.wheelStore.options();
     const result = this.store.undo();
     if (result === null) return;
     if (!result.ok) {
@@ -230,11 +250,20 @@ export class SavedWheels {
       this.focusAfterRender(() => this.importButton());
       return;
     }
-    const text =
-      result.action === 'load-undone'
-        ? 'Your earlier options are back.'
-        : `Restored "${result.name}".`;
-    this.outcome.set({ text, error: false });
+    const { eliminate } = result;
+    // An undo of the mode alone leaves the options where they are.
+    const back = this.wheelStore.options() === options ? '' : 'Your earlier options are back.';
+    if (result.action !== 'load-undone') {
+      this.outcome.set({ text: `Restored "${result.name}".`, error: false });
+    } else if (eliminate === undefined) {
+      this.outcome.set({ text: back, error: false });
+    } else {
+      this.outcome.set({
+        text: `${back} Misfortune mode is ${eliminate ? 'on' : 'off'} again.`.trim(),
+        error: false,
+        mode: { is: eliminate, otherwise: back },
+      });
+    }
     this.focusAfterRender(() => this.loadButton(result.name));
   }
 
@@ -252,8 +281,11 @@ export class SavedWheels {
       return;
     }
     const wheels = count(this.store.wheels().length);
+    const mode = this.store.wheels().some((wheel) => wheel.eliminate)
+      ? " Misfortune mode isn't part of the file."
+      : '';
     this.say(
-      `Saving ${wheels} to "${EXPORT_FILE_NAME}". Anyone who has the file can read it.`,
+      `Saving ${wheels} to "${EXPORT_FILE_NAME}". Anyone who has the file can read it.${mode}`,
       false,
     );
   }

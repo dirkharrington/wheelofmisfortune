@@ -50,7 +50,10 @@ describe('SavedWheelsStore', () => {
       otherTab(wheel('First', 'x'));
       const { saved } = create();
       expect(saved.save('  Chores ', false)).toEqual({ ok: true, action: 'saved', name: 'Chores' });
-      expect(stored()).toEqual([wheel('First', 'x'), { name: 'Chores', options: defaults }]);
+      expect(stored()).toEqual([
+        wheel('First', 'x'),
+        { name: 'Chores', options: defaults, eliminate: false },
+      ]);
       expect(saved.wheels()).toEqual(stored());
     });
 
@@ -138,8 +141,8 @@ describe('SavedWheelsStore', () => {
 
     it('brings back what misfortune mode removed, and the mode stays on', () => {
       const { saved, wheels } = create();
-      saved.save('All', false);
       wheels.setEliminate(true);
+      saved.save('All', false);
       wheels.spin();
       platform.flushTimers();
       expect(wheels.options()).toHaveLength(defaults.length - 1);
@@ -603,6 +606,235 @@ describe('SavedWheelsStore', () => {
       storage.failWrites = true;
       expect(saved.undo()).toEqual({ ok: false, error: 'storage' });
       expect(saved.canUndo()).toBe(true);
+    });
+  });
+
+  describe('misfortune mode', () => {
+    const on = (name: string, ...labels: string[]) => ({
+      ...wheel(name, ...labels),
+      eliminate: true,
+    });
+    const off = (name: string, ...labels: string[]) => ({
+      ...wheel(name, ...labels),
+      eliminate: false,
+    });
+    const labels = defaults.map((option) => option.label);
+    /** The options on the wheel at the start, with a mode to load. */
+    const same = (name: string, eliminate: boolean) => ({ name, options: defaults, eliminate });
+
+    function start(...list: SavedWheel[]) {
+      otherTab(...list);
+      const made = create();
+      const toggle = (value: boolean) => {
+        made.wheels.setEliminate(value);
+        TestBed.tick();
+      };
+      const load = (name: string) => {
+        const result = made.saved.load(name);
+        TestBed.tick();
+        return result;
+      };
+      return { ...made, toggle, load };
+    }
+
+    it.each([true, false])('is stored by every save, as %j', (mode) => {
+      const { saved, toggle } = start();
+      toggle(mode);
+      saved.save('A', false);
+      expect(stored()?.[0]?.eliminate).toBe(mode);
+      toggle(!mode);
+      saved.save('A', true);
+      expect(stored()?.[0]?.eliminate).toBe(!mode);
+    });
+
+    it('is set with the options in one write', () => {
+      const { load, wheels } = start(on('A', 'a', 'b'));
+      const write = vi.spyOn(storage, 'setItem');
+      expect(load('A')).toEqual({ ok: true, action: 'loaded', name: 'A', eliminate: true });
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(wheels.eliminate()).toBe(true);
+      expect(wheels.options()).toEqual(opts('a', 'b'));
+    });
+
+    it('is left alone by a wheel without one, and not named when it does not change', () => {
+      const { load, wheels, toggle } = start(wheel('None', 'a'), off('Off', 'b'));
+      toggle(true);
+      expect(load('None')).toStrictEqual({ ok: true, action: 'loaded', name: 'None' });
+      expect(wheels.eliminate()).toBe(true);
+      toggle(false);
+      expect(load('Off')).toStrictEqual({ ok: true, action: 'loaded', name: 'Off' });
+    });
+
+    it('keeps the result and the options undo when only the mode differs, and Undo turns it back', () => {
+      const { saved, load, wheels } = start(same('A', true));
+      wheels.remove(labels[0] ?? '');
+      wheels.undoOptions();
+      wheels.add('zz');
+      wheels.remove('zz');
+      wheels.spin();
+      platform.flushTimers();
+      wheels.undoOptions();
+      wheels.remove('zz');
+      const options = wheels.options();
+      const result = wheels.result();
+      saved.save('B', false);
+      otherTab({ name: 'B', options, eliminate: true });
+      expect(load('B')).toMatchObject({ eliminate: true });
+      expect(wheels.options()).toBe(options);
+      expect(wheels.result()).toBe(result);
+      expect(wheels.canUndoOptions()).toBe(true);
+      expect(saved.undo()).toEqual({
+        ok: true,
+        action: 'load-undone',
+        name: 'B',
+        eliminate: false,
+      });
+      expect(wheels.eliminate()).toBe(false);
+      expect(wheels.options()).toBe(options);
+      expect(wheels.canUndoOptions()).toBe(true);
+    });
+
+    it('lapses for good with a change by hand when the mode was all there was to put back', () => {
+      const { saved, load, toggle, wheels } = start(same('A', true));
+      load('A');
+      expect(saved.canUndo()).toBe(true);
+      toggle(false);
+      expect(saved.canUndo()).toBe(false);
+      toggle(true);
+      expect(saved.canUndo()).toBe(false);
+      expect(saved.undo()).toBeNull();
+      expect(wheels.eliminate()).toBe(true);
+    });
+
+    it('cannot be undone over a change by hand that nothing has reacted to yet', () => {
+      const { saved, load, wheels } = start(same('A', true));
+      load('A');
+      wheels.setEliminate(false);
+      expect(saved.undo()).toBeNull();
+    });
+
+    it('keeps a mode set by hand after the load, and still puts the options back', () => {
+      const { saved, load, toggle, wheels } = start(on('A', 'a'));
+      load('A');
+      toggle(false);
+      expect(saved.canUndo()).toBe(true);
+      expect(saved.undo()).toStrictEqual({ ok: true, action: 'load-undone', name: 'A' });
+      expect(wheels.options()).toEqual(defaults);
+      expect(wheels.eliminate()).toBe(false);
+    });
+
+    it('puts the mode back after a change by hand away and back', () => {
+      const { saved, load, toggle, wheels } = start(on('A', 'a'));
+      load('A');
+      toggle(false);
+      toggle(true);
+      expect(saved.undo()).toMatchObject({ eliminate: false });
+      expect(wheels.eliminate()).toBe(false);
+      expect(wheels.options()).toEqual(defaults);
+    });
+
+    it('puts back both after a load of the options and then one of the mode', () => {
+      const { saved, load, wheels } = start(wheel('Plain', 'a'), on('On', 'a'));
+      load('Plain');
+      expect(load('On')).toMatchObject({ eliminate: true });
+      expect(saved.undo()).toEqual({
+        ok: true,
+        action: 'load-undone',
+        name: 'On',
+        eliminate: false,
+      });
+      expect(wheels.options()).toEqual(defaults);
+      expect(wheels.eliminate()).toBe(false);
+    });
+
+    it('goes back to before the first of two loads that changed it', () => {
+      const { saved, load, toggle, wheels } = start(on('A', 'a'), on('Again', 'a'));
+      load('A');
+      toggle(false);
+      load('Again');
+      saved.undo();
+      expect(wheels.eliminate()).toBe(false);
+      expect(wheels.options()).toEqual(defaults);
+    });
+
+    it('reports no change when the loads ended where they began', () => {
+      const { saved, load, wheels } = start(on('A', 'a'), off('Off', 'a'));
+      load('A');
+      load('Off');
+      expect(saved.undo()).toStrictEqual({ ok: true, action: 'load-undone', name: 'Off' });
+      expect(wheels.eliminate()).toBe(false);
+      expect(wheels.options()).toEqual(defaults);
+    });
+
+    it('keeps a mode set by hand after loads that ended where they began', () => {
+      const { saved, load, toggle, wheels } = start(on('A', 'a'), off('Off', 'a'));
+      load('A');
+      load('Off');
+      toggle(true);
+      expect(saved.undo()).toStrictEqual({ ok: true, action: 'load-undone', name: 'Off' });
+      expect(wheels.eliminate()).toBe(true);
+      expect(wheels.options()).toEqual(defaults);
+    });
+
+    it('does not put back options from before an edit that came between two loads', () => {
+      const { saved, load, wheels } = start(wheel('A', 'a'), on('Edited', 'a', 'b'));
+      load('A');
+      wheels.add('b');
+      const edited = wheels.options();
+      expect(load('Edited')).toMatchObject({ eliminate: true });
+      expect(saved.undo()).toMatchObject({ eliminate: false });
+      expect(wheels.options()).toBe(edited);
+    });
+
+    it('goes back to the mode between two loads that changed only the mode', () => {
+      const { saved, load, wheels } = start(same('On', true), same('Off', false));
+      load('On');
+      load('Off');
+      expect(saved.undo()).toMatchObject({ eliminate: true });
+      expect(wheels.eliminate()).toBe(true);
+      expect(saved.canUndo()).toBe(false);
+    });
+
+    it('keeps the way back to the first options when the same wheel is loaded twice', () => {
+      const { saved, load, wheels } = start(on('A', 'a'));
+      load('A');
+      expect(load('A')).toStrictEqual({ ok: true, action: 'loaded', name: 'A' });
+      saved.undo();
+      expect(wheels.options()).toEqual(defaults);
+      expect(wheels.eliminate()).toBe(false);
+    });
+
+    it('stays with a wheel through rename, move, delete and replace, and their undos', () => {
+      const list = [on('A', 'a'), off('B', 'b'), wheel('C', 'c')];
+      const { saved } = start(...list);
+      saved.rename('A', 'Z');
+      saved.rename('C', 'Y');
+      expect(stored()).toStrictEqual([on('Z', 'a'), off('B', 'b'), wheel('Y', 'c')]);
+      saved.move('Z', 1);
+      expect(stored()?.[1]).toStrictEqual(on('Z', 'a'));
+      saved.remove('Z');
+      saved.undo();
+      expect(stored()?.[2]).toStrictEqual(on('Z', 'a'));
+      saved.save('Y', true);
+      expect(stored()?.[1]).toStrictEqual({ name: 'Y', options: defaults, eliminate: false });
+      saved.undo();
+      expect(stored()?.[1]).toStrictEqual(wheel('Y', 'c'));
+    });
+
+    it('stops the undo of a replace when another tab changed the mode', () => {
+      const { saved } = start(wheel('A', 'a'));
+      saved.save('A', true);
+      otherTab(same('A', true));
+      expect(saved.undo()).toEqual({ ok: false, error: 'exists' });
+    });
+
+    it('is kept by an import, whose undo stops when another tab changed it', () => {
+      const { saved } = start(on('A', 'a'));
+      const incoming = [wheel('A', 'x')];
+      expect(saved.importWheels(incoming, [wheel('A', 'a')])).toMatchObject({ ok: true });
+      expect(stored()).toStrictEqual([on('A', 'x')]);
+      otherTab(off('A', 'x'));
+      expect(saved.undo()).toEqual({ ok: false, error: 'exists' });
     });
   });
 });
