@@ -50,7 +50,7 @@ What happens in the awkward cases:
 | Case | Result |
 |---|---|
 | First start after the update | The 10 stored results are shown. The new key appears with the 11th |
-| An older version that started from the current `:v2` adds up to 9 results | They are joined with the older ones; nothing is lost |
+| An older version that started from the current `:v2` adds up to 9 results | They are joined with the older ones. The 9 count from this version's last write, not its last start. With 10 results or fewer there is nothing to join, and the older version drops its oldest above 10, as it always did |
 | An older tab that was open all along makes any change | It puts its own, earlier results back in `:v2`. What the new version added since then is lost; results from before that are kept |
 | It adds 10 or more | Only the newest 10 remain |
 | It clears the results | They are gone, and the next start of the new version removes the results key |

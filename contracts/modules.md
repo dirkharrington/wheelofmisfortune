@@ -37,9 +37,8 @@ Changes
   `normalizeLabel` composes to NFC last, so a label it returns is always valid when read back. `Platform` and the shape
   under `wheelofmisfortune:v1` are unchanged.
 
-This version is ahead of the code. A number such as (7.1) names the pull request that builds an entry
-(`docs/plans/group-7.md`); until then the code has the older form or none. Groups 3 to 6 (3.1 to 6.4,
-`docs/plans/groups-3-to-6.md`) are built, and so is every entry with no number.
+Every entry is built. A number such as (7.1) names the pull request that built it: `docs/plans/groups-3-to-6.md` for 3.1 to
+6.4, `docs/plans/group-7.md` for 7.1 to 7.3.
 
 Conventions
 - `...Ms` = milliseconds; `...AtMs` = epoch milliseconds from `Platform.now()`.
