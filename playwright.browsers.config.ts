@@ -4,6 +4,8 @@ import base from './playwright.config';
 /** The same tests in Firefox and WebKit (Safari's engine). browsers.yml runs them weekly; pull requests use Chromium. */
 export default defineConfig({
   ...base,
+  // A browser that can't load the app at all fails every test; ten are enough to show it.
+  maxFailures: 10,
   projects: [
     {
       name: 'firefox',
