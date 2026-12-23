@@ -19,7 +19,9 @@
       text-anchor="middle"
       dominant-baseline="central"
       aria-hidden="true"
+      [style.--wom-numbered-size.px]="slice.numberedSize"
     >
+      <tspan class="slice-number">{{ slice.number }}</tspan>
       {{ slice.shortLabel }}
     </text>
     } } @empty {

@@ -18,7 +18,8 @@ describe('Wheel', () => {
     const element = await render(['Dishes', 'Trash', 'Laundry']);
     expect(element.querySelectorAll('path.slice')).toHaveLength(3);
     const labels = [...element.querySelectorAll('text.slice-label')].map(textOf);
-    expect(labels).toEqual(['Dishes', 'Trash', 'Laundry']);
+    expect(labels).toEqual(['1. Dishes', '2. Trash', '3. Laundry']);
+    expect([...element.querySelectorAll('.slice-number')].map(textOf)).toEqual(['1.', '2.', '3.']);
     expect(element.querySelector('svg')?.getAttribute('aria-label')).toBe(
       'Wheel with 3 options: Dishes, Trash, Laundry',
     );
@@ -44,6 +45,15 @@ describe('Wheel', () => {
     expect(sizes[0]).toBe(11);
     expect(sizes[1]).toBeLessThan(11);
     expect(sizes[2]).toBe(11);
+  });
+
+  it('sizes the numbered label, which high contrast shows, to fit as well', async () => {
+    const element = await render(['Dishes', 'Take out the trash', 'Laundry']);
+    for (const label of element.querySelectorAll<SVGElement>('text.slice-label')) {
+      const numbered = Number.parseFloat(label.style.getPropertyValue('--wom-numbered-size'));
+      expect(numbered).toBeLessThanOrEqual(Number(label.getAttribute('font-size')));
+      expect(numbered).toBeGreaterThan(0);
+    }
   });
 
   it('applies the rotation and transition time', async () => {
@@ -75,10 +85,10 @@ describe('Wheel', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelectorAll('path.slice')).toHaveLength(5);
     expect([...element.querySelectorAll('text.slice-label')].map(textOf)).toEqual([
-      'a',
-      'b',
-      'c',
-      'd',
+      '1. a',
+      '2. b',
+      '3. c',
+      '4. d',
     ]);
     expect(element.querySelector('svg')?.getAttribute('aria-label')).toBe(
       'Wheel with 5 options: a \u00d710, b \u00d710, c \u00d710, d \u00d710, thin',

@@ -35,6 +35,8 @@ interface Row {
   gone: boolean;
   /** Null without a slice: the option is paused, or gone while it was being edited. */
   colorIndex: number | null;
+  /** The number its slice carries in high contrast, counted clockwise from the pointer's start. */
+  number: number | null;
 }
 
 /** The options on the wheel: change one in place, remove one or all, load a starter wheel, and undo. */
@@ -89,19 +91,25 @@ export class OptionList {
    * so that what was typed isn't lost.
    */
   protected readonly rows = computed<Row[]>(() => {
-    const colors = new Map(
-      buildSlices(this.store.active()).map((slice) => [slice.label, slice.colorIndex]),
-    );
+    const slices = new Map(buildSlices(this.store.active()).map((slice) => [slice.label, slice]));
     const rows: Row[] = this.store.options().map(({ label, weight, paused }) => ({
       label,
       weight,
       paused,
       gone: false,
-      colorIndex: colors.get(label) ?? null,
+      colorIndex: slices.get(label)?.colorIndex ?? null,
+      number: (slices.get(label)?.index ?? -1) + 1 || null,
     }));
     const editing = this.editing();
     if (editing !== '' && !rows.some((row) => row.label === editing)) {
-      rows.push({ label: editing, weight: 1, paused: false, gone: true, colorIndex: null });
+      rows.push({
+        label: editing,
+        weight: 1,
+        paused: false,
+        gone: true,
+        colorIndex: null,
+        number: null,
+      });
     }
     return rows;
   });

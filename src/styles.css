@@ -498,10 +498,16 @@ kbd {
 }
 
 .slice-label {
+  --wom-numbered-size: 6px;
   fill: var(--wom-slice-text);
   font-family: var(--wom-font);
   font-weight: var(--wom-weight-bold);
   pointer-events: none;
+}
+
+/* For high contrast only, at the end of this file. */
+.slice-number {
+  display: none;
 }
 
 .wheel-hub {
@@ -1176,4 +1182,110 @@ html:has(.update-card) {
 .undo-status + .option-list,
 .undo-status + .history-list {
   margin-top: calc(var(--wom-space-2) * -1);
+}
+
+/*
+ * ---- High contrast ----
+ * Colour can't be relied on, so each slice's label starts with a number, and its row in the list shows the same one.
+ */
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  .slice-number {
+    display: inline;
+  }
+
+  .slice-label {
+    font-size: var(--wom-numbered-size);
+  }
+
+  .slice {
+    stroke-width: 1.5;
+  }
+
+  .swatch[data-number] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid var(--wom-text);
+    background: var(--wom-surface);
+    color: var(--wom-text);
+    font-size: var(--wom-text-sm);
+    font-weight: var(--wom-weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .swatch[data-number]::before {
+    content: attr(data-number);
+  }
+
+  .command-bar-input[aria-invalid='true'] {
+    border-width: 2px;
+    border-style: dashed;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .app[data-theme] {
+    --wom-border: var(--wom-text-muted);
+  }
+
+  :focus-visible {
+    outline-width: 4px;
+  }
+}
+
+/*
+ * Forced colours leave SVG drawings as they were and turn backgrounds into the page's own, which would leave the wheel
+ * in the app's colours and lose the swatches and the confetti. Everything here uses the system's colours.
+ */
+@media (forced-colors: active) {
+  .slice[data-color],
+  .slice-empty {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .slice-label,
+  .wheel-hub,
+  .wheel-pointer,
+  .brand-mark-rim {
+    fill: CanvasText;
+  }
+
+  .wheel-pointer {
+    stroke: Canvas;
+  }
+
+  .confetti-piece[data-color] {
+    background: CanvasText;
+  }
+
+  /* A row of its own colour would be the page's: the number is what ties it to its slice. */
+  .swatch[data-number] {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  /* The filled button is told apart by its border; its own colours would not be kept. */
+  .button-primary,
+  .button-primary:hover:not(:disabled) {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  /* Gives the unframed × an edge, which forced colours draw. */
+  .icon-button {
+    border: 1px solid transparent;
+  }
+
+  .button:disabled,
+  .icon-button:disabled {
+    border-color: GrayText;
+    color: GrayText;
+    opacity: 1;
+  }
 }

@@ -367,6 +367,18 @@ describe('Board', () => {
     });
   });
 
+  it("numbers each row as its slice is numbered, leaving out what isn't on the wheel", async () => {
+    const { host, store, fixture } = await setup();
+    store.setPaused(required(store.options()[1] ?? null).label, true);
+    await fixture.whenStable();
+    const rows = [...host.querySelectorAll('.option-list .swatch')].map((swatch) =>
+      swatch.getAttribute('data-number'),
+    );
+    expect(rows).toEqual(['1', null, '2', '3', '4', '5']);
+    const slices = [...host.querySelectorAll('.slice-number')].map(textOf);
+    expect(slices).toEqual(['1.', '2.', '3.', '4.', '5.']);
+  });
+
   describe('spin length', () => {
     it('offers four lengths, saves the choice and spins for it', async () => {
       const { length, store, choose, spin, click } = await setup();
