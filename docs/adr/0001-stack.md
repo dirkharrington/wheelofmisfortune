@@ -21,6 +21,7 @@ The user asked for Angular instead of chronograph's React.
 | Unit tests | `@angular/build:unit-test` with the Vitest runner, jsdom, `@vitest/coverage-v8` | Thresholds 100/100/100/100 in `angular.json` (`coverageThresholds`) |
 | Repo-policy tests | `node --test tests/*.test.mjs` | No dependencies: assets, styles, CSP source and the build-output gate |
 | E2E | Playwright, projects `desktop` (1280x800) and `phone` (360x780, touch), axe in every page state. `desktop-animation` and `phone-animation` run the slow spin test first | `scripts/serve-dist.mjs` serves `dist/` under `/wheelofmisfortune/`, as GitHub Pages does |
+| QR code check | `qr` **0.7.2**, dev only, pinned exactly | Another author's encoder and decoder, so that ours isn't checked only by itself (ADR 0010). MIT or Apache-2.0, no dependencies, signed provenance. Only specs and `e2e/` import it; `tests/policy.test.mjs` enforces it |
 | Lint | ESLint 10 + typescript-eslint (strict, type-checked) + angular-eslint (including template accessibility) | angular-eslint 22 and typescript-eslint 8 both list ESLint 10 in their peer ranges |
 | Format | Prettier, chronograph's settings | |
 | Runtime | Node.js **24 LTS** for dev and CI | Chronograph uses Node 26; Angular 22's supported Node range is confirmed for 24, so 24 is the safe pick. Revisit when Angular lists 26 |
