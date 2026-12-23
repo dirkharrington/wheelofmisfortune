@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { CommandBar } from '../command-bar/command-bar';
+import { Confetti } from '../confetti/confetti';
 import { MAX_OPTIONS } from '../domain/options';
 import { Draws } from '../draws/draws';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
@@ -47,7 +48,17 @@ function isWithin(target: EventTarget | null, selector: string): boolean {
 /** The whole app, when it isn't in another site's frame: the wheel and its panels. */
 @Component({
   selector: 'wom-board',
-  imports: [Wheel, CommandBar, OptionList, SavedWheels, SaveWarning, LinkOffer, ShareLink, Draws],
+  imports: [
+    Wheel,
+    CommandBar,
+    OptionList,
+    SavedWheels,
+    SaveWarning,
+    LinkOffer,
+    ShareLink,
+    Draws,
+    Confetti,
+  ],
   templateUrl: './board.html',
   providers: [Presenter],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -96,6 +107,7 @@ export class Board {
     { value: 'normal', label: 'Normal' },
     { value: 'long', label: 'Long' },
   ] as const;
+  protected readonly volumes = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
   /** A spin with no animation is over before it could be skipped. */
   protected readonly skippable = computed(
     () => this.store.spinning() && this.store.spinDurationMs() > 0,
@@ -231,6 +243,20 @@ export class Board {
     const value = (event.target as HTMLSelectElement).value;
     const spinLength = this.spinLengths.find((choice) => choice.value === value)?.value;
     if (spinLength) this.settingsStore.set({ spinLength });
+  }
+
+  protected onSoundChange(event: Event): void {
+    this.settingsStore.set({ sound: (event.target as HTMLInputElement).checked });
+  }
+
+  protected onVolumeChange(event: Event): void {
+    const value = Number((event.target as HTMLSelectElement).value);
+    const volume = this.volumes.find((choice) => choice === value);
+    if (volume) this.settingsStore.set({ volume });
+  }
+
+  protected onConfettiChange(event: Event): void {
+    this.settingsStore.set({ confetti: (event.target as HTMLInputElement).checked });
   }
 
   protected onEliminateChange(event: Event): void {

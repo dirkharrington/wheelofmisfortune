@@ -13,6 +13,17 @@ export const SPIN_LENGTHS_MS: Readonly<Record<SpinLength, number>> = {
 export interface Settings {
   readonly theme: ThemePreference;
   readonly spinLength: SpinLength;
+  /** False is mute; the volume is kept. */
+  readonly sound: boolean;
+  /** Per cent: 10 to 100 in tens. */
+  readonly volume: number;
+  readonly confetti: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'system', spinLength: 'normal' };
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'system',
+  spinLength: 'normal',
+  sound: false,
+  volume: 50,
+  confetti: false,
+};

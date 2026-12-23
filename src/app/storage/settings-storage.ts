@@ -20,6 +20,10 @@ function isSpinLength(value: unknown): value is SpinLength {
   return typeof value === 'string' && Object.hasOwn(SPIN_LENGTHS_MS, value);
 }
 
+export function isVolume(value: unknown): value is number {
+  return typeof value === 'number' && value >= 10 && value <= 100 && value % 10 === 0;
+}
+
 /** The stored object with everything in it, or an empty one when the text isn't a usable object. */
 function parseObject(raw: string | null, maxLength = Infinity): Record<string, unknown> {
   if (raw === null || raw.length > maxLength) return {};
@@ -43,11 +47,16 @@ export function readSettings(storage: Storage | null): Settings {
     const raw = storage.getItem(SETTINGS_KEY);
     const stored = parseObject(raw, MAX_STORED_LENGTH);
     const theme = raw === null ? oldTheme(storage) : stored['theme'];
-    const spinLength = stored['spinLength'];
+    const { spinLength, sound, volume, confetti } = stored as Partial<
+      Record<keyof Settings, unknown>
+    >;
     // Each field on its own, so one bad value doesn't lose the others.
     return {
       theme: isTheme(theme) ? theme : DEFAULT_SETTINGS.theme,
       spinLength: isSpinLength(spinLength) ? spinLength : DEFAULT_SETTINGS.spinLength,
+      sound: typeof sound === 'boolean' ? sound : DEFAULT_SETTINGS.sound,
+      volume: isVolume(volume) ? volume : DEFAULT_SETTINGS.volume,
+      confetti: typeof confetti === 'boolean' ? confetti : DEFAULT_SETTINGS.confetti,
     };
   } catch {
     return DEFAULT_SETTINGS;

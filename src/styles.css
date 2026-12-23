@@ -191,7 +191,8 @@ kbd {
 }
 
 .theme-picker,
-.spin-length {
+.spin-length,
+.volume {
   display: flex;
   align-items: center;
   gap: var(--wom-space-2);
@@ -262,6 +263,13 @@ kbd {
   width: var(--wom-wheel-size);
 }
 
+/* On a short desktop window the wheel gives way, so that the result under it is still on the screen. */
+@media (min-width: 64rem) {
+  .layout:not(.is-presenting) .stage-wheel {
+    width: min(var(--wom-wheel-size), max(20rem, 100vh - 20rem));
+  }
+}
+
 .stage-controls,
 .stage-settings {
   display: flex;
@@ -274,6 +282,20 @@ kbd {
 .stage-settings {
   flex-flow: row wrap;
   justify-content: center;
+}
+
+.stage-effects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wom-space-4);
+  color: var(--wom-text-muted);
+  font-size: var(--wom-text-sm);
+}
+
+.stage-effects .effect-toggle {
+  gap: var(--wom-space-2);
 }
 
 .present-button {
@@ -291,10 +313,12 @@ kbd {
 .is-presenting .stage {
   flex-flow: row wrap;
   justify-content: center;
-  position: static;
+  position: relative;
 }
 
+/* At the top: a long result makes the controls taller than the wheel, and that must not push it off the screen. */
 .is-presenting .stage-wheel {
+  align-self: flex-start;
   width: min(100%, calc(100vh - 4rem));
 }
 
@@ -371,7 +395,7 @@ kbd {
   }
 
   .stage {
-    position: static;
+    position: relative;
   }
 
   .topbar {
@@ -406,42 +430,50 @@ kbd {
 }
 
 .slice[data-color='0'],
-.swatch[data-color='0'] {
+.swatch[data-color='0'],
+.confetti-piece[data-color='0'] {
   fill: var(--wom-slice-0);
   background: var(--wom-slice-0);
 }
 .slice[data-color='1'],
-.swatch[data-color='1'] {
+.swatch[data-color='1'],
+.confetti-piece[data-color='1'] {
   fill: var(--wom-slice-1);
   background: var(--wom-slice-1);
 }
 .slice[data-color='2'],
-.swatch[data-color='2'] {
+.swatch[data-color='2'],
+.confetti-piece[data-color='2'] {
   fill: var(--wom-slice-2);
   background: var(--wom-slice-2);
 }
 .slice[data-color='3'],
-.swatch[data-color='3'] {
+.swatch[data-color='3'],
+.confetti-piece[data-color='3'] {
   fill: var(--wom-slice-3);
   background: var(--wom-slice-3);
 }
 .slice[data-color='4'],
-.swatch[data-color='4'] {
+.swatch[data-color='4'],
+.confetti-piece[data-color='4'] {
   fill: var(--wom-slice-4);
   background: var(--wom-slice-4);
 }
 .slice[data-color='5'],
-.swatch[data-color='5'] {
+.swatch[data-color='5'],
+.confetti-piece[data-color='5'] {
   fill: var(--wom-slice-5);
   background: var(--wom-slice-5);
 }
 .slice[data-color='6'],
-.swatch[data-color='6'] {
+.swatch[data-color='6'],
+.confetti-piece[data-color='6'] {
   fill: var(--wom-slice-6);
   background: var(--wom-slice-6);
 }
 .slice[data-color='7'],
-.swatch[data-color='7'] {
+.swatch[data-color='7'],
+.confetti-piece[data-color='7'] {
   fill: var(--wom-slice-7);
   background: var(--wom-slice-7);
 }
@@ -472,6 +504,42 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .wheel-rotor {
     transition-duration: 0s !important;
+  }
+}
+
+/* ---- Confetti: falls once through the stage, over it and out of the way of the pointer. Nothing blinks. ---- */
+
+.confetti {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -1rem;
+  width: 0.5rem;
+  height: 0.875rem;
+  animation-name: wom-fall;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  --wom-drift: 0;
+  --wom-turn: 0deg;
+}
+
+@keyframes wom-fall {
+  to {
+    top: 100%;
+    transform: translateX(var(--wom-drift)) rotate(var(--wom-turn));
+  }
+}
+
+/* For someone who asks for less motion while pieces are still falling. */
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
   }
 }
 
@@ -646,7 +714,8 @@ kbd {
 
 /* ---- Toggle, option list, history ---- */
 
-.toggle {
+.toggle,
+.effect-toggle {
   display: flex;
   align-items: center;
   gap: var(--wom-space-3);
@@ -654,7 +723,8 @@ kbd {
   cursor: pointer;
 }
 
-.toggle-input {
+.toggle-input,
+.effect-input {
   width: 1.25rem;
   height: 1.25rem;
   margin: 0;

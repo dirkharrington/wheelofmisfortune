@@ -9,7 +9,7 @@ async function sidewaysOverflow(page: Page): Promise<number> {
 
 async function expectTargets(page: Page): Promise<void> {
   const targets = page.locator(
-    'button:visible, select:visible, input[type="text"]:visible, label.toggle:visible',
+    'button:visible, select:visible, input[type="text"]:visible, label.toggle:visible, label.effect-toggle:visible',
   );
   const count = await targets.count();
   expect(count).toBeGreaterThan(0);
@@ -86,6 +86,14 @@ test.describe('layout', () => {
     }
     expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
     await expectTargets(page);
+  });
+
+  test('shows the result without scrolling on a desktop window', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a phone scrolls');
+    await openApp(page);
+    await page.getByRole('button', { name: 'Spin', exact: true }).click();
+    await expect(page.locator('.result-label')).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
   test('fits ten saved wheels with the longest names', async ({ page }) => {

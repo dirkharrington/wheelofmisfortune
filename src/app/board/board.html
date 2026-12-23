@@ -30,6 +30,7 @@
 
   <section class="stage" aria-labelledby="wom-stage-title">
     <h2 id="wom-stage-title" class="visually-hidden">The wheel</h2>
+    <wom-confetti />
     <wom-wheel
       class="stage-wheel"
       [options]="store.active()"
@@ -84,6 +85,43 @@
             }
           </select>
         </label>
+        <div class="stage-effects" role="group" aria-label="Sound and confetti">
+          <!-- The handlers only cancel a double-click's second click; the checkboxes are the controls. -->
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+          <label class="effect-toggle" (click)="ignoreRepeatClick($event)">
+            <input
+              type="checkbox"
+              class="effect-input sound-toggle"
+              [checked]="settingsStore.settings().sound"
+              (change)="onSoundChange($event)"
+            />
+            <span>Sound</span>
+          </label>
+          <label class="volume">
+            <span>Volume</span>
+            <select
+              class="select"
+              [disabled]="!settingsStore.settings().sound"
+              (change)="onVolumeChange($event)"
+            >
+              @for (volume of volumes; track volume) {
+              <option [value]="volume" [selected]="settingsStore.settings().volume === volume">
+                {{ volume }}%
+              </option>
+              }
+            </select>
+          </label>
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+          <label class="effect-toggle" (click)="ignoreRepeatClick($event)">
+            <input
+              type="checkbox"
+              class="effect-input confetti-toggle"
+              [checked]="settingsStore.settings().confetti"
+              (change)="onConfettiChange($event)"
+            />
+            <span>Confetti</span>
+          </label>
+        </div>
         <button
           #presentButton
           type="button"

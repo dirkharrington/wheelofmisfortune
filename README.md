@@ -21,6 +21,8 @@ offline, remembers your wheel, and needs no account.
   once on the winner already drawn. Reduced motion skips the animation whatever is chosen.
 - **Presenter view.** The wheel, Spin, Skip and the result, large, and full screen where the browser allows it. Leave
   with its button or <kbd>Esc</kbd>.
+- **Sound and confetti.** Both off until you turn them on, under the wheel. Ticks as the slices pass, a short chime for
+  the winner, and a volume from 10 to 100%. Confetti is never shown with reduced motion.
 - **Saved wheels.** Name the current wheel, keep up to 10, and load one with a click. The last load, replace or delete
   can be undone until you reload the page; undoing a load also ends when you change the options.
 - **Edit in place.** Rename an option or change its weight where it is in the list.

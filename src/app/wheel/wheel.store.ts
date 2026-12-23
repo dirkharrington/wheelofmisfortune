@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import {
   type AddResult,
   type EditResult,
@@ -10,8 +10,9 @@ import {
 } from '../domain/options';
 import { drawWeighted, randomFraction, shuffled } from '../domain/random';
 import { SPIN_LENGTHS_MS } from '../domain/settings';
+import { resultTones, spinTones } from '../domain/sound';
 import { targetRotation } from '../domain/wheel-geometry';
-import { PLATFORM } from '../platform/platform';
+import { PLATFORM, type Tone } from '../platform/platform';
 import { SettingsStore } from '../settings/settings.store';
 import {
   type HistoryEntry,
@@ -36,6 +37,8 @@ export class WheelStore {
   private cancelSpin: (() => void) | null = null;
   /** The winner already drawn, while the wheel turns. */
   private drawn = '';
+  /** Stops whatever sound this store started last. */
+  private stopSound: (() => void) | null = null;
 
   private readonly savingState = signal<'ok' | 'unreadable' | 'failed'>(
     this.read === null ? 'unreadable' : this.platform.storage === null ? 'failed' : 'ok',
@@ -77,6 +80,11 @@ export class WheelStore {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.cancelSpin?.();
+      this.hush();
+    });
+    // Turning sound off silences a spin that is running.
+    effect(() => {
+      if (!this.settings.settings().sound) this.hush();
     });
   }
 
@@ -219,13 +227,15 @@ export class WheelStore {
       .map((option) => option.label)
       .join('');
 
-    this.rotationState.set(
-      targetRotation(this.rotationState(), winner, weights, jitter, EXTRA_TURNS),
-    );
+    const from = this.rotationState();
+    const to = targetRotation(from, winner, weights, jitter, EXTRA_TURNS);
+    this.rotationState.set(to);
     this.spinDurationState.set(durationMs);
     this.spinningState.set(true);
     this.resultState.set(null);
     this.drawn = label;
+    // Even with no ticks to play, so that the browser lets the result be heard: this is still the click's doing.
+    this.play((volume) => spinTones(from, to, weights, durationMs, volume));
     this.cancelSpin = this.platform.setTimer(() => {
       this.finish(label);
     }, durationMs);
@@ -245,6 +255,7 @@ export class WheelStore {
     this.cancelSpin = null;
     this.spinningState.set(false);
     this.resultState.set(label);
+    this.play(resultTones);
     const entry: HistoryEntry = { label, atMs: this.platform.now() };
     this.historyState.update((history) => [entry, ...history].slice(0, MAX_HISTORY));
     this.historyUndo.set(null);
@@ -252,6 +263,18 @@ export class WheelStore {
       this.optionsState.update((options) => options.filter((option) => option.label !== label));
     }
     this.persist();
+  }
+
+  /** In place of anything still sounding, and only with sound on. */
+  private play(tones: (volume: number) => readonly Tone[]): void {
+    this.hush();
+    const { sound, volume } = this.settings.settings();
+    if (sound) this.stopSound = this.platform.playTones(tones(volume));
+  }
+
+  private hush(): void {
+    this.stopSound?.();
+    this.stopSound = null;
   }
 
   /** Undoable. The same order again is no change, so it leaves a pending undo alone. */

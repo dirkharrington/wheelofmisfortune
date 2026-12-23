@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { appConfig } from '../app.config';
 import { writeLink } from '../domain/portable';
+import { resultTones } from '../domain/sound';
 import { PLATFORM } from '../platform/platform';
 import { readState } from '../storage/persisted-state';
 import { readSettings } from '../storage/settings-storage';
@@ -378,5 +379,123 @@ describe('Board', () => {
       await click(present, 2);
       expect(hidden('.side')).toBe(true);
     });
+  });
+
+  describe('sound', () => {
+    async function soundOn() {
+      const app = await setup();
+      const toggle = app.find('.sound-toggle') as HTMLInputElement;
+      const volume = app.find('.volume select') as HTMLSelectElement;
+      const set = async (on: boolean) => {
+        toggle.checked = on;
+        toggle.dispatchEvent(new Event('change'));
+        await app.fixture.whenStable();
+      };
+      await set(true);
+      return { ...app, toggle, volume, set };
+    }
+
+    it('is silent by default, with the volume off until sound is on', async () => {
+      const { spin, click, finish, find } = await setup();
+      expect((find('.sound-toggle') as HTMLInputElement).checked).toBe(false);
+      expect((find('.confetti-toggle') as HTMLInputElement).checked).toBe(false);
+      expect((find('.volume select') as HTMLSelectElement).disabled).toBe(true);
+      await click(spin);
+      await finish();
+      expect(platform.sounds).toEqual([]);
+    });
+
+    it('offers 10 to 100 in tens, and keeps the volume while sound is off', async () => {
+      const { volume, set, fixture } = await soundOn();
+      expect([...volume.options].map(textOf)).toEqual(
+        [10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => `${String(n)}%`),
+      );
+      volume.value = '30';
+      volume.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      await set(false);
+      expect(volume.value).toBe('30');
+      expect(volume.disabled).toBe(true);
+      expect(readSettings(platform.storage)).toMatchObject({ sound: false, volume: 30 });
+    });
+
+    it('ignores a volume that is not on offer', async () => {
+      const { volume, fixture } = await soundOn();
+      volume.value = '';
+      volume.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      expect(readSettings(platform.storage).volume).toBe(50);
+    });
+
+    it('ticks through a spin, then plays the result once', async () => {
+      const { spin, click, finish } = await soundOn();
+      await click(spin);
+      expect(platform.sounds).toHaveLength(1);
+      expect(platform.sounds[0]?.tones.length).toBeGreaterThan(20);
+      await finish();
+      expect(platform.sounds).toHaveLength(2);
+      expect(platform.sounds[0]?.stopped).toBe(true);
+      expect(platform.sounds[1]).toMatchObject({ tones: resultTones(50), stopped: false });
+    });
+
+    it('stops the ticks at a skip, and plays the result once', async () => {
+      const { spin, skip, click, finish } = await soundOn();
+      await click(spin);
+      await click(skip);
+      expect(platform.sounds.map((sound) => sound.stopped)).toEqual([true, false]);
+      await finish();
+      expect(platform.sounds).toHaveLength(2);
+    });
+
+    it('falls silent at once when turned off during a spin, and plays nothing after', async () => {
+      const { spin, click, finish, set } = await soundOn();
+      await click(spin);
+      await set(false);
+      expect(platform.sounds[0]?.stopped).toBe(true);
+      await finish();
+      expect(platform.sounds).toHaveLength(1);
+    });
+
+    it('stops the last chime before the next spin ticks', async () => {
+      const { spin, click, finish } = await soundOn();
+      await click(spin);
+      await finish();
+      await click(spin);
+      expect(platform.sounds.map((sound) => sound.stopped)).toEqual([true, true, false]);
+    });
+
+    it.each(['None', 'reduced motion'])('plays only the result with %s', async (still) => {
+      if (still === 'reduced motion') platform.reducedMotion = true;
+      const { spin, click, finish, choose } = await soundOn();
+      if (still === 'None') await choose('none');
+      await click(spin);
+      expect(platform.sounds.map((sound) => sound.tones)).toEqual([[]]);
+      await finish();
+      expect(platform.sounds[1]?.tones).toEqual(resultTones(50));
+    });
+
+    it('spins as usual where there is no sound', async () => {
+      platform.soundMissing = true;
+      const { spin, click, finish, store } = await soundOn();
+      await click(spin);
+      await finish();
+      expect(store.result()).not.toBeNull();
+    });
+  });
+
+  it('turns confetti on from the stage, and shows none for a skip with reduced motion', async () => {
+    const { find, host, spin, click, finish, fixture } = await setup();
+    const toggle = find('.confetti-toggle') as HTMLInputElement;
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(readSettings(platform.storage).confetti).toBe(true);
+    await click(spin);
+    await finish();
+    expect(host.querySelector('.confetti-piece')).not.toBeNull();
+    platform.reducedMotion = true;
+    await click(spin);
+    await finish();
+    expect(host.querySelector('.confetti-piece')).toBeNull();
   });
 });

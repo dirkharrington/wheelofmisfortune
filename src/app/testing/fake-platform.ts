@@ -1,4 +1,4 @@
-import type { FileText, Platform } from '../platform/platform';
+import type { FileText, Platform, Tone } from '../platform/platform';
 
 /** An in-memory Storage that can be told to fail, for tests. */
 export class MemoryStorage implements Storage {
@@ -191,6 +191,19 @@ export class FakePlatform implements Platform {
 
   get fullScreenListenerCount(): number {
     return this.fullScreenListeners.size;
+  }
+
+  /** What was asked to sound, and whether it was silenced. There is no sound while soundMissing is set. */
+  readonly sounds: { tones: readonly Tone[]; stopped: boolean }[] = [];
+  soundMissing = false;
+
+  playTones(tones: readonly Tone[]): (() => void) | null {
+    if (this.soundMissing) return null;
+    const sound = { tones, stopped: false };
+    this.sounds.push(sound);
+    return () => {
+      sound.stopped = true;
+    };
   }
 
   readTextFile(): Promise<FileText> {

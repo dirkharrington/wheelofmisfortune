@@ -150,6 +150,17 @@ function hiddenCharacters(text) {
   });
 }
 
+test('the ticks are timed by the easing the wheel turns with', () => {
+  const numbers = (text) => text.split(',').map(Number);
+  const css = read(join(repo, 'src/styles.css'));
+  const [, inCss] = css.match(/--wom-spin-easing:\s*cubic-bezier\(([^)]*)\)/);
+  const [, inSound] = read(join(repo, 'src/app/domain/sound.ts')).match(
+    /SPIN_EASING = \[([^\]]*)\]/,
+  );
+  assert.deepEqual(numbers(inSound), numbers(inCss));
+  assert.match(css, /\n\.wheel-rotor \{[^}]*transition-timing-function: var\(--wom-spin-easing\);/);
+});
+
 const gitFiles = (...options) =>
   execFileSync('git', ['ls-files', '-z', ...options], { cwd: repo })
     .toString('latin1') // one character for each byte, so a name that isn't UTF-8 survives
