@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { clearAll, expect, openApp, savedNames, storeWheels, test } from './fixtures';
+import {
+  LONG_RESULTS,
+  clearAll,
+  expect,
+  openApp,
+  savedNames,
+  storeResults,
+  storeWheels,
+  test,
+} from './fixtures';
 
 async function sidewaysOverflow(page: Page): Promise<number> {
   return page.evaluate(
@@ -115,6 +124,22 @@ test.describe('layout', () => {
 
     await page.getByRole('button', { name: `Edit saved wheel ${names[1] ?? ''}` }).click();
     await expect(page.getByLabel(`New name for ${names[1] ?? ''}`)).toBeFocused();
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+  });
+
+  test('fits 100 results with the longest names, shown in part and in full', async ({ page }) => {
+    await openApp(page);
+    await storeResults(page, LONG_RESULTS);
+    await page.reload();
+    // The two options of the stored wheel are short, so only the results are long.
+    await expect(page.locator('.history-item')).toHaveCount(10);
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+
+    await page.getByRole('button', { name: 'Show all results' }).click();
+    await expect(page.locator('.history-item')).toHaveCount(100);
+    await expect(page.locator('.count-item')).toHaveCount(12);
     expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
     await expectTargets(page);
   });

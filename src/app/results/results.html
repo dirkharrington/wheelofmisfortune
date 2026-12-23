@@ -1,0 +1,77 @@
+<section class="panel" aria-labelledby="wom-history-title">
+  <h2 id="wom-history-title" class="panel-title">
+    Recent results <span class="panel-count">{{ store.history().length }} / {{ maxResults }}</span>
+  </h2>
+  <div class="undo-status">
+    <p class="command-bar-status history-status" role="status" aria-live="polite">
+      {{ historyStatus() }}
+    </p>
+    @if (store.canUndoHistory()) {
+    <button
+      #historyUndoButton
+      type="button"
+      class="button button-secondary"
+      [disabled]="store.spinning()"
+      (click)="undoHistory($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Undo
+    </button>
+    }
+  </div>
+  @if (store.history().length > 0) {
+  <!-- Above both lists, so that it doesn't move when they grow. -->
+  @if (hasMore()) {
+  <button
+    type="button"
+    class="button button-ghost results-toggle"
+    [attr.aria-expanded]="showAll()"
+    (click)="toggle($event)"
+    (keydown)="ignoreKeyRepeat($event)"
+  >
+    @if (showAll()) { Show fewer results } @else { Show all results }
+  </button>
+  }
+  <h3 class="results-heading">How often</h3>
+  <ul class="count-list">
+    @for (entry of shownCounts(); track entry.label) {
+    <li class="count-item">
+      <span class="count-label">{{ entry.label }}</span>
+      <span class="count-times">
+        <span aria-hidden="true">{{ entry.count }}</span>
+        <span class="visually-hidden"
+          >, {{ entry.count }} {{ entry.count === 1 ? 'time' : 'times' }}</span
+        >
+      </span>
+    </li>
+    }
+  </ul>
+  <p class="command-bar-hint results-note">
+    Counted over the {{ store.history().length }} {{ store.history().length === 1 ? 'spin' : 'spins'
+    }} kept here, {{ maxResults }} at most.
+  </p>
+  <h3 class="results-heading">Newest first</h3>
+  }
+  <ol class="history-list">
+    @for (entry of shownResults(); track $index) {
+    <li class="history-item">
+      <span class="history-label">{{ entry.label }}</span>
+      <time class="history-time" [attr.datetime]="isoOf(entry)">{{ timeOf(entry) }}</time>
+    </li>
+    } @empty {
+    <li class="history-empty">No spins yet.</li>
+    }
+  </ol>
+  @if (store.history().length > 0) {
+  <button
+    #clearHistoryButton
+    type="button"
+    class="button button-ghost"
+    [disabled]="store.spinning()"
+    (click)="clearHistory($event)"
+    (keydown)="ignoreKeyRepeat($event)"
+  >
+    Clear history
+  </button>
+  }
+</section>

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import {
+  LONG_RESULTS,
   copyText,
   clearAll,
   expect,
@@ -8,6 +9,7 @@ import {
   openApp,
   result,
   saveWheel,
+  storeResults,
   test,
 } from './fixtures';
 
@@ -222,6 +224,20 @@ test.describe('accessibility (axe)', () => {
     await expect(page.getByRole('button', { name: 'Move up Walk the dog' })).toBeVisible();
     await expectNoViolations(page);
   });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`100 results with counts, shown in part and in full, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await storeResults(page, LONG_RESULTS);
+      await page.reload();
+      await expect(page.locator('.history-item')).toHaveCount(10);
+      await expectNoViolations(page);
+      await page.getByRole('button', { name: 'Show all results' }).click();
+      await expect(page.locator('.history-item')).toHaveCount(100);
+      await expectNoViolations(page);
+    });
+  }
 
   test('empty wheel', async ({ page }) => {
     await openApp(page);

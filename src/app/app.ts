@@ -10,6 +10,7 @@ import { Board } from './board/board';
 import { PLATFORM } from './platform/platform';
 import { SettingsStore } from './settings/settings.store';
 import { retireOldKeys } from './storage/old-keys';
+import { dropStaleResults } from './storage/persisted-state';
 
 /**
  * The root. Inside another site's frame it shows only the name and a way out, and creates nothing that reads storage or
@@ -42,9 +43,10 @@ export class App {
 
   protected readonly palette = computed(() => this.settingsStore?.settings().palette ?? 'classic');
 
-  /** The old keys are dealt with before anything reads storage (ADR 0006). */
+  /** The old keys and stale results are dealt with before anything reads storage (ADR 0006, 0010). */
   private start(): SettingsStore {
     retireOldKeys(this.platform.storage);
+    dropStaleResults(this.platform.storage);
     return inject(SettingsStore);
   }
 

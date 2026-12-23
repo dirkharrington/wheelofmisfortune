@@ -1111,6 +1111,32 @@ describe('App', () => {
     });
   });
 
+  describe('stale results', () => {
+    const stale = '{"results":[{"label":"a","atMs":1}]}';
+    const cleared = '{"history":[]}';
+
+    function store() {
+      platform.storage?.setItem('wheelofmisfortune:v2', cleared);
+      platform.storage?.setItem('wheelofmisfortune:results:v1', stale);
+    }
+
+    it('are removed on start', async () => {
+      store();
+      await setup();
+      expect(platform.storage?.getItem('wheelofmisfortune:results:v1')).toBeNull();
+    });
+
+    it('stay inside a frame', async () => {
+      platform.framed = true;
+      store();
+      const fixture = TestBed.configureTestingModule({
+        providers: [...appConfig.providers, { provide: PLATFORM, useValue: platform }],
+      }).createComponent(App);
+      await fixture.whenStable();
+      expect(platform.storage?.getItem('wheelofmisfortune:results:v1')).toBe(stale);
+    });
+  });
+
   describe('inside a frame', () => {
     it('leaves old storage as it is', async () => {
       platform.framed = true;

@@ -7,9 +7,11 @@ import {
   OLD_STORAGE_KEY,
   STORAGE_KEY,
   defaultState,
+  parseState,
   readState,
   writeState,
 } from '../storage/persisted-state';
+import { RESULTS_KEY, parseResults } from '../storage/results-storage';
 import { required } from '../testing/dom';
 import { FakePlatform, MemoryStorage } from '../testing/fake-platform';
 import { SPIN_LENGTHS_MS } from '../domain/settings';
@@ -231,18 +233,37 @@ describe('WheelStore', () => {
     });
   });
 
-  it('keeps the newest results, at most 10', () => {
+  it('keeps the newest 100 results, and clears, restores and stores all of them', () => {
     const store = createStore();
-    for (let i = 0; i < 12; i += 1) {
-      platform.nowMs = i;
+    const spin = (atMs: number) => {
+      platform.nowMs = atMs;
       store.spin();
       platform.flushTimers();
-    }
-    expect(store.history()).toHaveLength(10);
-    expect(store.history()[0]?.atMs).toBe(11);
+    };
+    const key = () => platform.storage?.getItem(RESULTS_KEY) ?? null;
+    const recent = () => parseState(platform.storage?.getItem(STORAGE_KEY) ?? null).history;
+    for (let i = 0; i < 101; i += 1) spin(i);
+    const history = store.history();
+    expect(history).toHaveLength(100);
+    expect(history[0]?.atMs).toBe(100);
+    expect(recent()).toEqual(history.slice(0, 10));
+    expect(parseResults(key())).toEqual(history);
+
     store.clearHistory();
     expect(store.history()).toEqual([]);
-    expect(stored().history).toEqual([]);
+    expect(recent()).toEqual([]);
+    expect(key()).toBeNull();
+
+    expect(store.undoHistory()).toBe(true);
+    expect(store.history()).toEqual(history);
+    expect(recent()).toEqual(history.slice(0, 10));
+    expect(parseResults(key())).toEqual(history);
+
+    store.clearHistory();
+    spin(200);
+    expect(store.canUndoHistory()).toBe(false);
+    expect(store.undoHistory()).toBe(false);
+    expect(store.history()).toHaveLength(1);
   });
 
   it('replaces the options, clearing the result and keeping everything else', () => {

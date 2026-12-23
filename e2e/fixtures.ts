@@ -112,3 +112,22 @@ export async function clipboardText(page: Page): Promise<string> {
   });
   return text;
 }
+
+/** Stores 100 results, newest first, as this version does: all of them, and the newest 10 with the wheel. */
+export async function storeResults(page: Page, labels: string[]): Promise<void> {
+  await page.evaluate((names) => {
+    const results = Array.from({ length: 100 }, (_, i) => ({
+      label: names[i % names.length],
+      atMs: 1_700_000_000_000 - i * 60_000,
+    }));
+    const state = { options: [{ label: 'a' }, { label: 'b' }], history: results.slice(0, 10) };
+    localStorage.setItem('wheelofmisfortune:v2', JSON.stringify(state));
+    localStorage.setItem('wheelofmisfortune:results:v1', JSON.stringify({ results }));
+  }, labels);
+}
+
+/** The longest names there can be, of unbroken wide letters, and more of them than show at first. */
+export const LONG_RESULTS = Array.from(
+  { length: 12 },
+  (_, i) => `${String(i + 10)}${'W'.repeat(38)}`,
+);

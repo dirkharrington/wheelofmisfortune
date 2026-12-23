@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { expect, openApp, optionItems, savedNames, saveWheel, test } from './fixtures';
+import {
+  expect,
+  openApp,
+  optionItems,
+  savedNames,
+  saveWheel,
+  storeResults,
+  test,
+} from './fixtures';
 
 /** What the release before this one left on the device (ADR 0006). */
 const OLD = {
@@ -103,5 +111,41 @@ test.describe('upgrade from the earlier storage', () => {
     await page.reload();
     await expect(labels(page)).toHaveText(['Walk the dog']);
     expect(await stored(page, 'wheelofmisfortune:v1')).toBe(old);
+  });
+});
+
+test.describe('results beside an older version', () => {
+  /** The history an older version leaves after one more spin: it reads and writes 10 at most. */
+  async function spinInOlder(page: Page): Promise<void> {
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem('wheelofmisfortune:v2') ?? '') as {
+        history: object[];
+      };
+      const entry = { label: 'older', atMs: 1_700_000_060_000 };
+      state.history = [entry, ...state.history].slice(0, 10);
+      localStorage.setItem('wheelofmisfortune:v2', JSON.stringify(state));
+    });
+  }
+
+  test('keeps all 100 after a spin there', async ({ page }) => {
+    await openApp(page);
+    await storeResults(page, ['a', 'b']);
+    await spinInOlder(page);
+    await page.reload();
+    await expect(page.locator('.panel-count').last()).toHaveText('100 / 100');
+    await page.getByRole('button', { name: 'Show all results' }).click();
+    await expect(page.locator('.history-item')).toHaveCount(100);
+    await expect(page.locator('.history-label').first()).toHaveText('older');
+  });
+
+  test('keeps none after a Clear there, and removes the key', async ({ page }) => {
+    await openApp(page);
+    await storeResults(page, ['a', 'b']);
+    await page.evaluate(() => {
+      localStorage.setItem('wheelofmisfortune:v2', '{"options":[{"label":"a"}],"history":[]}');
+    });
+    await page.reload();
+    await expect(page.locator('.history-empty')).toHaveText('No spins yet.');
+    expect(await stored(page, 'wheelofmisfortune:results:v1')).toBeNull();
   });
 });

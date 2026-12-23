@@ -31,7 +31,8 @@ offline, remembers your wheel, and needs no account.
 - **Undo.** Removing an option, clearing all of them, sorting, shuffling or clearing the recent results can be
   undone. It lasts until the next change to the options (or the next result), or a reload.
 - **Misfortune mode.** Optionally remove the winner after each spin, until nobody is left to blame.
-- **Recent results.** The last 10 winners, newest first.
+- **Recent results.** The last 100 winners, newest first, with how often each name came up. The newest 10 and the 10
+  highest counts show; **Show all results** shows the rest.
 - **Light, Dark or System theme,** in Classic, Ocean or Forest colours.
 - **High contrast.** With forced colours (Windows contrast themes) the wheel takes your system's colours, and when you
   ask for more contrast or force colours, each slice and its row in the list carry the same number.
