@@ -75,3 +75,9 @@ export async function clearAll(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Clear all' }).click();
   await expect(page.locator('wom-option-list').getByRole('button', { name: 'Undo' })).toBeFocused();
 }
+
+/** A link's `#` part as someone else could write it: nothing is checked. */
+export function linkFragment(options: object[], extra: object = {}): string {
+  const file = { format: 'wheelofmisfortune', version: 1, wheels: [{ options }], ...extra };
+  return `#wheel=${Buffer.from(JSON.stringify(file)).toString('base64url')}`;
+}

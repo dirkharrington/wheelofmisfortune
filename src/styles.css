@@ -725,6 +725,36 @@ kbd {
   font-size: var(--wom-text-sm);
 }
 
+/* A question from a link sits above the wheel and the panels. */
+.link-offer-slot {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  gap: var(--wom-space-3);
+  overflow-wrap: anywhere;
+}
+
+.link-offer .panel-title {
+  justify-content: flex-start;
+}
+
+.link-refusal {
+  color: var(--wom-error);
+  font-weight: var(--wom-weight-bold);
+}
+
+/* Kept in the page, so that a refusal put into it later is announced, but taking no room or gap. */
+.link-offer-slot.is-empty,
+.link-refusal.is-empty {
+  position: absolute;
+}
+
+.share-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wom-space-2);
+}
+
 .save-warning {
   color: var(--wom-error);
   font-weight: var(--wom-weight-bold);

@@ -1,11 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MAX_LABEL_LENGTH, MAX_OPTIONS, type WheelOption } from './options';
 import {
   EXPORT_FILE_NAME,
+  LINK_PREFIX,
   MAX_FILE_BYTES,
+  MAX_LINK_CODE_UNITS,
   PORTABLE_ERROR_MESSAGES,
   readFileText,
+  readLink,
   writeFileText,
+  writeLink,
 } from './portable';
 import { MAX_NAME_LENGTH, MAX_WHEELS, type SavedWheel } from './saved-wheel';
 import { opts } from '../testing/options';
@@ -179,5 +183,124 @@ describe('readFileText refuses', () => {
     expect(Object.keys(wheel ?? {})).toEqual(['name', 'options']);
     expect(Object.keys(wheel?.options[0] ?? {})).toEqual(['label', 'weight', 'paused']);
     expect(Object.prototype).not.toHaveProperty('polluted');
+  });
+});
+
+function base64url(value: string | Uint8Array): string {
+  const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value;
+  const binary = String.fromCharCode(...bytes);
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+const link = (wheels: unknown, extra: Record<string, unknown> = {}) =>
+  LINK_PREFIX + base64url(file(wheels, extra));
+const pizza = { options: [{ label: 'pizza' }] };
+const linkFor = (options: readonly WheelOption[]) => {
+  const result = writeLink(options);
+  if (!result.ok) throw new Error(result.error);
+  return result.fragment;
+};
+
+describe('writeLink', () => {
+  it('writes one wheel without a name, as base64url without padding', () => {
+    expect([LINK_PREFIX, MAX_LINK_CODE_UNITS]).toEqual(['#wheel=', 10_000]);
+    const fragment = linkFor(opts('pizza', 'tacos'));
+    expect(fragment).toMatch(/^#wheel=[\w-]+$/);
+    const expected = file([{ options: [{ label: 'pizza' }, { label: 'tacos' }] }]);
+    expect(fragment).toBe(LINK_PREFIX + base64url(expected));
+  });
+
+  it('leaves paused options out, even one that could not be shared', () => {
+    const options = [
+      { label: 'pizza', weight: 3, paused: false },
+      { label: 'secret', weight: 1, paused: true },
+      { label: 'bro\u200Bken', weight: 1, paused: true },
+    ];
+    expect(readLink(linkFor(options))).toEqual({
+      ok: true,
+      options: [{ label: 'pizza', weight: 3, paused: false }],
+    });
+  });
+
+  it('refuses when nothing is left to share', () => {
+    expect(writeLink([])).toEqual({ ok: false, error: 'no-options' });
+    expect(writeLink([{ label: 'a', weight: 1, paused: true }])).toEqual({
+      ok: false,
+      error: 'no-options',
+    });
+  });
+
+  it('refuses a label that its reader would refuse', () => {
+    expect(writeLink(opts('pi\u200Bzza'))).toEqual({ ok: false, error: 'hidden-label', wheel: '' });
+  });
+
+  it.each(['x', '\u{1F600}', '\u6F22'])('fits the largest wheel of %j', (character) => {
+    const options = (fullest(character)[0]?.options ?? []).map((option) => ({
+      ...option,
+      paused: false,
+    }));
+    const fragment = linkFor(options);
+    expect(fragment.length).toBeLessThanOrEqual(MAX_LINK_CODE_UNITS);
+    expect(readLink(fragment)).toEqual({ ok: true, options });
+  });
+});
+
+describe('readLink', () => {
+  it.each(['', '#', '#top', '#wheel', '#Wheel=abc', `#${'x'.repeat(MAX_LINK_CODE_UNITS * 2)}`])(
+    'leaves alone a `#` part that is not ours (%#)',
+    (fragment) => {
+      expect(readLink(fragment)).toBeNull();
+    },
+  );
+
+  it('checks the length before it decodes anything', () => {
+    const decode = vi.spyOn(globalThis, 'atob');
+    const parse = vi.spyOn(JSON, 'parse');
+    const long = LINK_PREFIX + 'A'.repeat(MAX_LINK_CODE_UNITS - LINK_PREFIX.length + 1);
+    expect(readLink(long)).toEqual({ ok: false, error: 'too-large' });
+    expect(decode).not.toHaveBeenCalled();
+    expect(parse).not.toHaveBeenCalled();
+    expect(readLink(long.slice(0, -1))).toEqual({ ok: false, error: 'damaged' });
+    expect(decode).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  it('ignores a name, and properties it does not know', () => {
+    const wheel = { name: 'x\u200B', colour: 'red', options: [{ label: 'a', weight: 2, id: 7 }] };
+    expect(readLink(link([wheel], { theme: 'dark' }))).toEqual({
+      ok: true,
+      options: [{ label: 'a', weight: 2, paused: false }],
+    });
+  });
+
+  it.each([
+    ['nothing', LINK_PREFIX, 'damaged'],
+    ['padding', `${link([pizza])}=`, 'damaged'],
+    ['white space', `${link([pizza])} `, 'damaged'],
+    ['a percent escape', `${link([pizza])}%20`, 'damaged'],
+    ['an impossible length', `${LINK_PREFIX}A`, 'damaged'],
+    ['a cut link', link([pizza]).slice(0, -5), 'damaged'],
+    [
+      'bytes that are not UTF-8',
+      LINK_PREFIX + base64url(Uint8Array.of(0x22, 0xff, 0x22)),
+      'damaged',
+    ],
+    ['other JSON', LINK_PREFIX + base64url('{"wheels":[]}'), 'not-a-wheel'],
+    ['a newer version', link([pizza], { version: 2 }), 'newer-version'],
+    ['no wheel', link([]), 'broken-rule'],
+    ['two wheels', link([pizza, pizza]), 'broken-rule'],
+    ['a wheel that is not an object', link([7]), 'broken-rule'],
+    ['no options', link([{ options: [] }]), 'broken-rule'],
+    [
+      'a paused option',
+      link([{ options: [{ label: 'a' }, { label: 'b', paused: true }] }]),
+      'broken-rule',
+    ],
+    ['a hidden label', link([{ options: [{ label: 'pi\u200Bzza' }] }]), 'broken-rule'],
+    ['a label with nothing to see', link([{ options: [{ label: '\u200D' }] }]), 'broken-rule'],
+    ['a repeated label', link([{ options: [{ label: 'a' }, { label: 'A' }] }]), 'broken-rule'],
+    ['a weight out of range', link([{ options: [{ label: 'a', weight: 11 }] }]), 'broken-rule'],
+    ['a comma', link([{ options: [{ label: 'a,b' }] }]), 'broken-rule'],
+  ])('refuses %s', (_case, fragment, error) => {
+    expect(readLink(fragment)).toEqual({ ok: false, error });
   });
 });

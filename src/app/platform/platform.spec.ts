@@ -180,3 +180,68 @@ describe('readTextFile', () => {
     expect(await platform.readTextFile(gone as unknown as Blob, 10)).toEqual(unreadable);
   });
 });
+
+describe('links and the clipboard', () => {
+  function linkWindow() {
+    const writeText = vi.fn(() => Promise.resolve());
+    const replaceState = vi.fn();
+    const addEventListener = vi.fn();
+    const removeEventListener = vi.fn();
+    const location = {
+      origin: 'https://example.test',
+      pathname: '/wheel/',
+      search: '?a=1',
+      hash: '#wheel=abc',
+    };
+    const win = {
+      crypto: {},
+      localStorage: null,
+      location,
+      navigator: { clipboard: { writeText } },
+      history: { state: { kept: true }, replaceState },
+      addEventListener,
+      removeEventListener,
+    } as unknown as Window;
+    const platform = createBrowserPlatform(win);
+    return { platform, win, writeText, replaceState, addEventListener, removeEventListener };
+  }
+
+  it('writes the clipboard, and says when the browser refuses', async () => {
+    const { platform, writeText } = linkWindow();
+    await expect(platform.copyText('x')).resolves.toBe(true);
+    expect(writeText).toHaveBeenCalledWith('x');
+    writeText.mockRejectedValueOnce(new DOMException('no', 'NotAllowedError'));
+    await expect(platform.copyText('x')).resolves.toBe(false);
+  });
+
+  it('has no clipboard outside a secure context', async () => {
+    const { platform, win } = linkWindow();
+    Object.defineProperty(win, 'navigator', { value: {} });
+    await expect(platform.copyText('x')).resolves.toBe(false);
+  });
+
+  it('gives the address without query or `#` part, and reads the `#` part', () => {
+    const { platform } = linkWindow();
+    expect(platform.pageAddress()).toBe('https://example.test/wheel/');
+    expect(platform.readFragment()).toBe('#wheel=abc');
+  });
+
+  it('clears the `#` part without a new history entry, and says when it can not', () => {
+    const { platform, replaceState } = linkWindow();
+    expect(platform.clearFragment()).toBe(true);
+    expect(replaceState).toHaveBeenCalledWith({ kept: true }, '', '/wheel/?a=1');
+    replaceState.mockImplementationOnce(() => {
+      throw new DOMException('too often', 'SecurityError');
+    });
+    expect(platform.clearFragment()).toBe(false);
+  });
+
+  it('subscribes to changes of the `#` part', () => {
+    const { platform, addEventListener, removeEventListener } = linkWindow();
+    const listener = vi.fn();
+    const unsubscribe = platform.onFragmentChange(listener);
+    expect(addEventListener).toHaveBeenCalledWith('hashchange', listener);
+    unsubscribe();
+    expect(removeEventListener).toHaveBeenCalledWith('hashchange', listener);
+  });
+});

@@ -119,6 +119,11 @@ export class OptionList {
     return { text, error: false };
   });
 
+  /** Says what another part of the page did to this list, while the list is as that left it. */
+  announce(text: string): void {
+    this.outcome.set({ text, of: this.store.options() });
+  }
+
   protected edit(label: string, event: MouseEvent): void {
     if (isRepeatClick(event)) return;
     this.editing.set(label);

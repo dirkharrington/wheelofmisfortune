@@ -15,6 +15,8 @@ import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { OptionList } from '../options/option-list';
 import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from '../repeat-click';
 import { SaveWarning } from '../save-warning/save-warning';
+import { LinkOffer } from '../sharing/link-offer';
+import { ShareLink } from '../sharing/share-link';
 import { SavedWheels } from '../saved-wheels/saved-wheels';
 import { SettingsStore } from '../settings/settings.store';
 import type { HistoryEntry } from '../storage/persisted-state';
@@ -37,7 +39,7 @@ function isInteractive(target: EventTarget | null): boolean {
 /** The whole app, when it isn't in another site's frame: the wheel and its panels. */
 @Component({
   selector: 'wom-board',
-  imports: [Wheel, CommandBar, OptionList, SavedWheels, SaveWarning],
+  imports: [Wheel, CommandBar, OptionList, SavedWheels, SaveWarning, LinkOffer, ShareLink],
   templateUrl: './board.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -52,6 +54,8 @@ export class Board {
   protected readonly settingsStore = inject(SettingsStore);
   private readonly injector = inject(Injector);
   private readonly commandBar = viewChild.required<CommandBar>('commandBar');
+  private readonly linkOffer = viewChild.required<LinkOffer>('linkOffer');
+  private readonly optionList = viewChild.required<OptionList>('optionList');
   private readonly spinButton = viewChild.required<ElementRef<HTMLButtonElement>>('spinButton');
   private readonly historyUndoButton =
     viewChild<ElementRef<HTMLButtonElement>>('historyUndoButton');
@@ -134,6 +138,21 @@ export class Board {
     );
   }
 
+  /** Focus moves on from the question: to Spin, or to the option bar when the wheel can't spin. */
+  protected onLinkAnswered(used: boolean): void {
+    this.optionList().announce(
+      used ? 'Now using the wheel from the link. You can undo this.' : 'Kept your wheel.',
+    );
+    afterNextRender(
+      () => {
+        const button = this.spinButton().nativeElement;
+        if (button.disabled) this.commandBar().focus();
+        else button.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
+
   protected focusBar(): void {
     this.commandBar().focus();
   }
@@ -169,6 +188,8 @@ export class Board {
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key !== ' ' && event.key !== '/') return;
     if (event.ctrlKey || event.metaKey || event.altKey || isInteractive(event.target)) return;
+    // With a link's question open, Space only scrolls: what it would spin may be about to change (ADR 0007).
+    if (event.key === ' ' && this.linkOffer().open()) return;
     event.preventDefault();
     if (event.key === ' ') {
       this.store.spin();

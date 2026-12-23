@@ -98,6 +98,46 @@ export class FakePlatform implements Platform {
     return true;
   }
 
+  /** The address's `#` part, and what was copied. Copying fails while copyFails is set. */
+  fragment = '';
+  readonly copied: string[] = [];
+  copyFails = false;
+  private readonly fragmentListeners = new Set<() => void>();
+
+  copyText(text: string): Promise<boolean> {
+    if (this.copyFails) return Promise.resolve(false);
+    this.copied.push(text);
+    return Promise.resolve(true);
+  }
+
+  pageAddress(): string {
+    return 'https://example.test/wheel/';
+  }
+
+  readFragment(): string {
+    return this.fragment;
+  }
+
+  clearFragment(): boolean {
+    this.fragment = '';
+    return true;
+  }
+
+  onFragmentChange(listener: () => void): () => void {
+    this.fragmentListeners.add(listener);
+    return () => {
+      this.fragmentListeners.delete(listener);
+    };
+  }
+
+  /** As when someone changes only the `#` part in an open tab. */
+  changeFragment(fragment: string): void {
+    this.fragment = fragment;
+    this.fragmentListeners.forEach((listener) => {
+      listener();
+    });
+  }
+
   readTextFile(): Promise<FileText> {
     return Promise.resolve(this.fileText);
   }

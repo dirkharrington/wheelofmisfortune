@@ -26,6 +26,16 @@ export interface Platform {
   saveTextFile(name: string, text: string): boolean;
   /** The file's text. Its size is checked before a byte is read; bytes that aren't UTF-8 are 'unreadable'. */
   readTextFile(file: Blob, maxBytes: number): Promise<FileText>;
+  /** Writes to the clipboard; call from a click or key handler. False when the browser refuses. Never reads it. */
+  copyText(text: string): Promise<boolean>;
+  /** This page's origin and path, without query or fragment. */
+  pageAddress(): string;
+  /** The address's `#` part with its `#`; '' when there is none. */
+  readFragment(): string;
+  /** Takes the `#` part out of the address, adding no history entry and reloading nothing. */
+  clearFragment(): boolean;
+  /** Calls the listener when only the `#` part changes; returns a function that unsubscribes. */
+  onFragmentChange(listener: () => void): () => void;
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -79,6 +89,32 @@ export function createBrowserPlatform(win: Window): Platform {
       } catch {
         return false;
       }
+    },
+    copyText: async (text) => {
+      try {
+        // Called before any await, so that it still counts as the click's doing.
+        await win.navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    pageAddress: () => `${win.location.origin}${win.location.pathname}`,
+    readFragment: () => win.location.hash,
+    clearFragment: () => {
+      try {
+        const { pathname, search } = win.location;
+        win.history.replaceState(win.history.state, '', `${pathname}${search}`);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    onFragmentChange: (listener) => {
+      win.addEventListener('hashchange', listener);
+      return () => {
+        win.removeEventListener('hashchange', listener);
+      };
     },
     readTextFile: async (file, maxBytes) => {
       if (file.size > maxBytes) return { ok: false, error: 'too-large' };

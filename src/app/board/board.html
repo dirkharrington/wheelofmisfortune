@@ -26,6 +26,8 @@
 </header>
 
 <main class="layout">
+  <wom-link-offer #linkOffer (answered)="onLinkAnswered($event)" />
+
   <section class="stage" aria-labelledby="wom-stage-title">
     <h2 id="wom-stage-title" class="visually-hidden">The wheel</h2>
     <wom-wheel
@@ -72,7 +74,8 @@
         />
         <span>Misfortune mode: remove the winner after each spin</span>
       </label>
-      <wom-option-list (needsFocus)="focusBar()" (loaded)="focusSpin()" />
+      <wom-option-list #optionList (needsFocus)="focusBar()" (loaded)="focusSpin()" />
+      <wom-share-link />
     </section>
 
     <wom-saved-wheels (loaded)="focusSpin()" />

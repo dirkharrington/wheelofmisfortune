@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { clearAll, expect, openApp, result, saveWheel, test } from './fixtures';
+import { clearAll, expect, linkFragment, openApp, result, saveWheel, test } from './fixtures';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -71,6 +71,19 @@ test.describe('accessibility (axe)', () => {
       await expectNoViolations(page);
       await choose('{}');
       await expect(page.locator('.file-status')).toContainText("Couldn't import that file.");
+      await expectNoViolations(page);
+    });
+
+    test(`a wheel from a link on offer, then a link refused, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await page.goto(`./${linkFragment([{ label: 'ramen', weight: 3 }, { label: 'sushi' }])}`);
+      await expect(
+        page.getByRole('heading', { name: 'Someone shared a wheel with you' }),
+      ).toBeFocused();
+      await expectNoViolations(page);
+      await page.goto('./#wheel=cut');
+      await expect(page.locator('.link-refusal')).toContainText("That link couldn't be opened.");
       await expectNoViolations(page);
     });
 

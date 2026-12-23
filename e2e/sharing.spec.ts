@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, openApp, savedNames, storeWheels, test } from './fixtures';
+import { expect, linkFragment, openApp, savedNames, storeWheels, test } from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const fileStatus = (page: Page) => page.locator('.file-status');
@@ -111,5 +111,139 @@ test.describe('wheel files', () => {
       const box = await button(page, name).boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
     }
+  });
+});
+
+test.describe('wheel links', () => {
+  const offer = (page: Page) => page.locator('.link-offer');
+  const heading = (page: Page) =>
+    page.getByRole('heading', { name: 'Someone shared a wheel with you' });
+  const labels = (page: Page) => page.locator('.option-list .option-label');
+  const dinner = linkFragment([{ label: 'ramen', weight: 3 }, { label: 'falafel' }]);
+
+  async function expectFits(page: Page, names: string[]): Promise<void> {
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    for (const name of names) {
+      const box = await button(page, name).boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+
+  test('copies a link that offers the same wheel, and takes it by keyboard with Undo', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await openApp(page);
+    await button(page, 'Remove Walk the dog').click();
+    // Focus moves to Undo a moment later; taken before that, it would be lost again.
+    await expect(button(page, 'Undo').first()).toBeFocused();
+    await button(page, 'Copy link to this wheel').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.share-status')).toHaveText('Link copied.');
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toMatch(/\/#wheel=[\w-]+$/);
+    const sent = await labels(page).allTextContents();
+
+    await button(page, 'Undo').first().click();
+    await expect(labels(page)).toHaveCount(sent.length + 1);
+    const before = await labels(page).allTextContents();
+    // Only the `#` part changes, so the open tab reads it without a reload.
+    await page.goto(link);
+    await expect(heading(page)).toBeFocused();
+    await expect(offer(page).locator('li')).toHaveCount(sent.length);
+    expect(await labels(page).allTextContents()).toEqual(before);
+    await expect(page).toHaveTitle('Wheel of Misfortune');
+    await page.keyboard.press(' ');
+    await expect(page.locator('.history-item')).toHaveCount(0);
+    await expectFits(page, ['Use this wheel', 'Keep mine']);
+
+    await page.keyboard.press('Tab');
+    await expect(button(page, 'Use this wheel')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(offer(page)).toHaveCount(0);
+    await expect(labels(page)).toHaveText(sent);
+    await expect(page).not.toHaveURL(/#/);
+    await expect(page.getByRole('button', { name: 'Spin', exact: true })).toBeFocused();
+    await page.locator('wom-option-list').getByRole('button', { name: 'Undo' }).click();
+    await expect(labels(page)).toHaveText(before);
+  });
+
+  test('shows the link to copy by hand when the clipboard is refused', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Clipboard.prototype, 'writeText', {
+        value: () => Promise.reject(new DOMException('no', 'NotAllowedError')),
+      });
+    });
+    await openApp(page);
+    await button(page, 'Copy link to this wheel').click();
+    const field = page.getByLabel('Link to this wheel', { exact: true });
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(/\/#wheel=[\w-]+$/);
+    await expect(field).toHaveJSProperty('readOnly', true);
+    await expectFits(page, ['Copy link to this wheel']);
+    await expectNoAxeViolations(page);
+  });
+
+  test('asks before it changes anything, on start, and keeps no `#` part after the answer', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`./${dinner}`);
+    await expect(heading(page)).toBeFocused();
+    await expect(offer(page).locator('li')).toHaveText([
+      'ramen (weight 3, 75% chance)',
+      'falafel (weight 1, 25% chance)',
+    ]);
+    await expect(labels(page)).toHaveCount(6);
+    // A reload before choosing asks again.
+    await page.reload();
+    await expect(heading(page)).toBeFocused();
+    await button(page, 'Keep mine').click();
+    await expect(offer(page)).toHaveCount(0);
+    await expect(labels(page)).toHaveCount(6);
+    await expect(page).not.toHaveURL(/#/);
+  });
+
+  test('refuses a cut link and a hostile label whole, and clears them at once', async ({
+    page,
+  }) => {
+    await openApp(page);
+    for (const fragment of [
+      dinner.slice(0, -7),
+      linkFragment([{ label: 'fine' }, { label: 'pi\u200Bzza' }]),
+      linkFragment([{ label: 'a' }, { label: 'b', paused: true }]),
+    ]) {
+      await page.goto(`./${fragment}`);
+      await expect(page.locator('.link-refusal')).toContainText("That link couldn't be opened.");
+      await expect(page).not.toHaveURL(/#/);
+      await expect(offer(page)).toHaveCount(0);
+      await expect(labels(page)).toHaveCount(6);
+    }
+    // Markup is only text.
+    await page.goto(`./${linkFragment([{ label: '<img src=x onerror=alert(1)>' }])}`);
+    await expect(offer(page).locator('li')).toContainText('<img src=x onerror=alert(1)>');
+    await expect(offer(page).locator('img')).toHaveCount(0);
+    await expectFits(page, ['Use this wheel', 'Keep mine']);
+  });
+
+  test('pauses its buttons when the link changes, and leaves another `#` part alone', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.goto(`./${dinner}`);
+    await expect(heading(page)).toBeFocused();
+    await page.goto(`./${linkFragment([{ label: 'W'.repeat(40), weight: 10 }])}`);
+    await expect(button(page, 'Keep mine')).toBeDisabled();
+    await expect(button(page, 'Use this wheel')).toBeDisabled();
+    await expect(heading(page)).toBeFocused();
+    await expectFits(page, ['Use this wheel', 'Keep mine']);
+    await expect(button(page, 'Keep mine')).toBeEnabled();
+    await page.goto('./#top');
+    await button(page, 'Keep mine').click();
+    await expect(page).toHaveURL(/#top$/);
   });
 });
