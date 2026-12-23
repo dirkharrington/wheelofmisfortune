@@ -13,6 +13,12 @@
       "x-data-class": "public",
       "description": "Colour theme, each with a light and a dark form. Added by 6.4."
     },
+    "language": {
+      "enum": ["system", "en", "es"],
+      "default": "system",
+      "x-data-class": "public",
+      "description": "ADR 0011. System follows the browser. Added by 8.2, which knows only system and en: es reads as system there and stays stored. All three from 8.3."
+    },
     "spinLength": {
       "enum": ["none", "short", "normal", "long"],
       "default": "normal",
@@ -41,5 +47,8 @@
       "description": "Never shown with reduced motion, whatever is stored. Added by 5.5."
     }
   },
-  "examples": [{ "theme": "dark" }, { "theme": "system", "spinLength": "short", "sound": true, "volume": 30 }]
+  "examples": [
+    { "theme": "dark" },
+    { "theme": "system", "language": "es", "spinLength": "short", "sound": true, "volume": 30 }
+  ]
 }

@@ -1,6 +1,6 @@
 # Wheel of Misfortune module contract
 
-- Contract version: **3.3.0**
+- Contract version: **4.0.0** (3.3.0 is what is built)
 - Scope: the public TypeScript surface that components depend on. Anything not listed is private to its module.
   Changing a signature here is a contract change: bump the version and note it in the PR.
 - Shapes: one file per `localStorage` key, one for files and links, and one option shape that they share.
@@ -16,6 +16,10 @@
 | `contracts/storage.schema.json`, `contracts/saved-wheels.schema.json` | The `:v1` keys. Read only; deleted from 4.6 |
 
 Changes
+- 4.0.0: group 8 (ADR 0011). **Breaking for callers:** `ADD_ERROR_MESSAGES`, `WHEELS_ERROR_MESSAGES` and
+  `PORTABLE_ERROR_MESSAGES` move into the catalogue; `STARTER_WHEELS` becomes `starterWheels`; and `defaultState`, `parseState`,
+  `parseOldState` and `readState` take the sample labels. Additions: `domain/language.ts`, `i18n/`, `Settings.language`,
+  `Platform.languages` and `Platform.setPageLanguage`. Nothing stored, exported or linked breaks.
 - 3.3.0: group 7 (ADR 0010). Additions only: the results key, `domain/results.ts`, `domain/qr.ts`, `dropStaleResults`,
   `sameWheel`, an optional `eliminate` on `SavedWheel` and `WheelsResult`, and a third, optional argument of `replaceOptions`.
   Nothing a caller passes or reads changes type. Three things behave differently: `history` holds up to 100 results instead of
@@ -37,8 +41,9 @@ Changes
   `normalizeLabel` composes to NFC last, so a label it returns is always valid when read back. `Platform` and the shape
   under `wheelofmisfortune:v1` are unchanged.
 
-Every entry is built. A number such as (7.1) names the pull request that built it: `docs/plans/groups-3-to-6.md` for 3.1 to
-6.4, `docs/plans/group-7.md` for 7.1 to 7.3.
+Every entry is built, except those marked (8.1) to (8.3), which come with group 8. A number such as (7.1) names the pull request that
+builds it: `docs/plans/groups-3-to-6.md` for 3.1 to 6.4, `docs/plans/group-7.md` for 7.1 to 7.3, `docs/plans/group-8.md` for 8.1 to
+8.3.
 
 Conventions
 - `...Ms` = milliseconds; `...AtMs` = epoch milliseconds from `Platform.now()`.
@@ -60,7 +65,7 @@ export type AddError = 'empty' | 'input-too-long' | 'label-too-long' | 'duplicat
   | 'several' | 'missing';               // (3.3) edit only: more than one option typed; the option is gone
 export type AddResult = { ok: true; options: readonly WheelOption[] } | { ok: false; error: AddError }; // (3.2a)
 export type EditResult = { ok: true; option: WheelOption } | { ok: false; error: AddError };            // (3.3)
-export const ADD_ERROR_MESSAGES: Readonly<Record<AddError, string>>;
+  // The texts for AddError, WheelsError and PortableError are in the catalogue (8.1)
 export function normalizeLabel(raw: string): string;  // drops control and bidi characters, collapses spaces, trims, then NFC;
   // normalizeLabel(normalizeLabel(x)) === normalizeLabel(x) for every x
 export function codePointLength(text: string): number;
@@ -89,7 +94,6 @@ export interface SavedWheel { readonly name: string; readonly options: readonly 
 export function sameWheel(a: SavedWheel, b: SavedWheel): boolean; // (7.2) name, options and eliminate; absent isn't false
 export type SaveRuleError = 'empty-name' | 'name-too-long' | 'no-options' | 'full';
 export type WheelsError = SaveRuleError | 'exists' | 'missing' | 'spinning' | 'storage';
-export const WHEELS_ERROR_MESSAGES: Readonly<Record<WheelsError, string>>;
 export type SaveCheck = { ok: true; name: string; replaces: SavedWheel | null } | { ok: false; error: SaveRuleError };
 export function isValidName(name: string): boolean;    // already normalised, 1..40 code points, one visible; commas allowed
 export function isShareableName(name: string): boolean; // (4.4) isValidName, and hides nothing, by the rule of isShareableLabel. For files only
@@ -118,8 +122,22 @@ export function encodeQr(text: string, mask?: QrMask): QrCode | null;
   // rules choose; the argument is for the tests.
 export function qrPath(code: QrCode): string;           // SVG path data of the dark modules, moved in by QUIET_ZONE
 
-// src/app/domain/starters.ts (4.3)
-export const STARTER_WHEELS: readonly SavedWheel[];     // dinner, chores, yes or no
+// src/app/domain/starters.ts (4.3; ids, and texts from the catalogue, from 8.1)
+export type StarterId = 'dinner' | 'chores' | 'yes-no';
+export interface StarterWheel { readonly id: StarterId; readonly name: string; readonly options: readonly WheelOption[] }
+export type StarterTexts = Readonly<Record<StarterId, { readonly name: string; readonly options: readonly string[] }>>;
+export function starterWheels(texts: StarterTexts): readonly StarterWheel[]; // in the order of StarterId
+
+// src/app/domain/language.ts (8.2)
+export const LANGUAGES: readonly ['en'];                // ['en', 'es'] from 8.3: only what the app has
+export type Language = (typeof LANGUAGES)[number];
+export type LanguagePreference = 'system' | Language;
+export function chooseLanguage<L extends string>(preference: 'system' | L, preferred: readonly string[], offered: readonly L[], fallback: L): L;
+  // 'system': the first of preferred whose main part is offered, in any case; fallback when there is none
+export function dateLocale(language: string, preferred: readonly string[]): string;
+  // The first of preferred with that main part, otherwise language itself
+export function sortLocale(preference: string, language: string, preferred: readonly string[]): string;
+  // 'system': preferred[0], or language when preferred is empty. Otherwise dateLocale(language, preferred)
 
 // src/app/domain/portable.ts (4.4, links in 4.5): the only reader and writer of portable-wheels.schema.json
 export const MAX_FILE_BYTES = 131_072;
@@ -127,7 +145,6 @@ export const MAX_LINK_CODE_UNITS = 10_000;              // the whole fragment, '
 export const LINK_PREFIX = '#wheel=';
 export const EXPORT_FILE_NAME = 'wheels.json';
 export type PortableError = 'too-large' | 'damaged' | 'not-a-wheel' | 'newer-version' | 'broken-rule';
-export const PORTABLE_ERROR_MESSAGES: Readonly<Record<PortableError, string>>;
 export type ShareError = { error: 'hidden-label' | 'hidden-name'; wheel: string } | { error: 'no-options' };  // wheel = its name, '' for a link
 export function writeFileText(wheels: readonly SavedWheel[]): { ok: true; text: string } | ({ ok: false } & ShareError);
 export function readFileText(text: string): { ok: true; wheels: readonly SavedWheel[] } | { ok: false; error: PortableError };
@@ -167,13 +184,41 @@ export const SPIN_LENGTHS_MS: Readonly<Record<SpinLength, number>>;             
 export interface Settings { readonly theme: ThemePreference;
   readonly spinLength: SpinLength;                                                            // (5.1)
   readonly sound: boolean; readonly volume: number; readonly confetti: boolean;               // (5.5)
-  readonly palette: Palette }                                                                 // (6.4)
+  readonly palette: Palette;                                                                  // (6.4)
+  readonly language: LanguagePreference }                                                     // (8.2) default 'system'
 export const DEFAULT_SETTINGS: Settings;
 
 // src/app/domain/sound.ts (5.5)
 export function spinTones(fromDeg: number, toDeg: number, weights: readonly number[], durationMs: number, volume: number): Tone[];
 export function resultTones(volume: number): Tone[];
 ```
+
+## Texts (ADR 0011)
+
+```ts
+// src/app/i18n/en.ts (8.1): imports types only, so that node --test can load it
+export const EN: { /* every text, or a function that returns one whole sentence */ };
+export type Messages = typeof EN;                       // the samples, the starter wheels and a text for each error included
+
+// src/app/i18n/es.ts (8.3)
+export const ES: Messages;
+
+// src/app/i18n/messages.ts
+export type Say = (t: Messages) => string;              // (8.1) what a signal holds in place of a message
+export const MESSAGES: Readonly<Record<Language, Messages>>;                                  // (8.2)
+
+// src/app/i18n/i18n.ts
+export class I18n {
+  readonly t: Signal<Messages>;                         // (8.1)
+  readonly language: Signal<Language>;                  // (8.2) what is shown, never 'system'
+  readonly dateLocale: Signal<string>;                  // (8.3)
+  readonly sortLocale: Signal<string>;                  // (8.3)
+}
+```
+
+- `I18n` reads `Platform.languages()` once. When `isFramed()` is true it never creates `SettingsStore`, which reads storage.
+- `App` creates it only after `retireOldKeys` and `dropStaleResults`, because it creates `SettingsStore`.
+- No text that a person can see or hear is written outside `src/app/i18n/`. `tests/texts.test.mjs` enforces it.
 
 ## Storage
 
@@ -184,10 +229,11 @@ export const OLD_STORAGE_KEY = 'wheelofmisfortune:v1';             // (3.2a) rea
 export const MAX_HISTORY = 10;                                     // what STORAGE_KEY holds; the app keeps MAX_RESULTS (7.1)
 export interface HistoryEntry { label: string; atMs: number }
 export interface PersistedState { options: WheelOption[]; eliminate: boolean; history: HistoryEntry[] } // (3.2a)
-export function defaultState(): PersistedState;
-export function parseState(raw: string | null): PersistedState;
-export function parseOldState(raw: string | null): PersistedState; // (3.2a) option strings become weight 1, not paused, never parsed
-export function readState(storage: Storage | null): PersistedState | null; // (4.3b) null = a read threw; the defaults when storage is null
+export function defaultState(samples: readonly string[]): PersistedState; // (8.1) samples = the catalogue's; built without the argument so far
+export function parseState(raw: string | null, samples: readonly string[]): PersistedState;   // (8.1) the same
+export function parseOldState(raw: string | null, samples: readonly string[]): PersistedState; // (3.2a) option strings become weight 1, not paused, never parsed; (8.1)
+export function readState(storage: Storage | null, samples: readonly string[]): PersistedState | null; // (4.3b) null = a read threw; the defaults when storage is null; (8.1)
+  // old-keys.ts and dropStaleResults pass []: they never use the options they would get back
   // (7.1) history joins both keys by ADR 0010 point 3. parseState and parseOldState still read one value.
 export function writeState(storage: Storage | null, state: PersistedState): boolean; // false = nothing stored, until 7.1
   // (7.1) STORAGE_KEY with the newest 10, then RESULTS_KEY, which is removed for 10 or fewer. Both are always tried; false =
@@ -212,6 +258,7 @@ export function writeWheels(storage: Storage | null, wheels: readonly SavedWheel
 
 // src/app/storage/old-keys.ts (4.6)
 export function retireOldKeys(storage: Storage | null): void;      // ADR 0006 point 17; on every start, before the stores read
+  // (8.2) Knows every sample ever released, in every language, written out in this file
 
 // src/app/storage/settings-storage.ts (3.2a)
 export const SETTINGS_KEY = 'wheelofmisfortune:settings:v1';
@@ -248,6 +295,8 @@ export interface Platform {
   playTones(tones: readonly Tone[]): (() => void) | null;      // (5.5) returns stop; null = no sound here
   onUpdateReady(listener: () => void): () => void;             // (6.2) a new version is installed; returns unsubscribe
   reload(): boolean;                                           // (6.2)
+  languages(): readonly string[];                              // (8.2) most preferred first, without tags that Intl refuses; may be empty
+  setPageLanguage(language: string): void;                     // (8.2) lang on the root element
 }
 export const PLATFORM: InjectionToken<Platform>;               // root factory: createBrowserPlatform(window, SwUpdate or null)
 export function createBrowserPlatform(win: Window, updates?: Pick<SwUpdate, 'versionUpdates'> | null): Platform; // second argument (6.2)
@@ -283,7 +332,7 @@ export class WheelStore {
   remove(label: string): void;
   setPaused(label: string, paused: boolean): void;       // (3.4)
   move(label: string, by: -1 | 1): void;                 // (3.5)
-  sort(): void;                                          // (3.5) by label, in the browser's language
+  sort(): void;                                          // (3.5) by label, in the browser's language; in I18n.sortLocale (8.3)
   shuffle(): void;                                       // (3.5)
   clear(): void;
   clearHistory(): void;
@@ -332,6 +381,7 @@ export class SavedWheelsStore {
   is reloaded, and the store never calls `writeState`. Without storage it is `'failed'` from the start.
   Otherwise it says how the last write went.
 - An undo doesn't bring back the shown result, and doesn't touch storage any other way than a normal change.
+- (8.1) The samples are those of the language at start. A later change of language never changes the options.
 
 `SavedWheelsStore` rules
 - `save`, `load`, `remove` and `undo` return `'spinning'` and change nothing while the wheel spins. So do `rename`, `move`
