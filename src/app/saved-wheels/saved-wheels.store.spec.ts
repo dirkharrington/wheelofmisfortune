@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SavedWheel } from '../domain/saved-wheel';
 import { PLATFORM } from '../platform/platform';
 import { defaultState } from '../storage/persisted-state';
@@ -351,5 +351,117 @@ describe('SavedWheelsStore', () => {
     expect(saved.unreadable()).toBe(false);
     expect(saved.save('Dinner', false)).toMatchObject({ ok: true });
     expect(names(stored())).toEqual(['Dinner']);
+  });
+
+  describe('rename', () => {
+    it('keeps the place and the options, and a change another tab made', () => {
+      otherTab(wheel('A', 'x'), wheel('B', 'y'));
+      const { saved } = create();
+      otherTab(wheel('A', 'x'), wheel('B', 'other'), wheel('C', 'z'));
+      expect(saved.rename('a', '  Lunch ')).toEqual({ ok: true, action: 'renamed', name: 'Lunch' });
+      expect(stored()).toEqual([wheel('Lunch', 'x'), wheel('B', 'other'), wheel('C', 'z')]);
+      expect(saved.wheels()).toEqual(stored());
+    });
+
+    it('allows a change of case only, and commas', () => {
+      otherTab(wheel('dinner', 'x'));
+      const { saved } = create();
+      expect(saved.rename('dinner', 'Dinner')).toMatchObject({ ok: true });
+      expect(saved.rename('Dinner', 'Fish, chips')).toMatchObject({ ok: true });
+      expect(names(stored())).toEqual(['Fish, chips']);
+    });
+
+    it.each([
+      ['b', 'exists'],
+      [' ', 'empty-name'],
+      ['x'.repeat(41), 'name-too-long'],
+    ])('refuses %j as %s', (input, error) => {
+      otherTab(wheel('A', 'x'), wheel('B', 'y'));
+      const { saved } = create();
+      expect(saved.rename('A', input)).toEqual({ ok: false, error });
+      expect(names(stored())).toEqual(['A', 'B']);
+    });
+
+    it('refuses a name another tab has just taken, and reports a wheel it deleted', () => {
+      otherTab(wheel('A', 'x'));
+      const { saved } = create();
+      otherTab(wheel('A', 'x'), wheel('B', 'y'));
+      expect(saved.rename('A', 'B')).toEqual({ ok: false, error: 'exists' });
+      expect(names(saved.wheels())).toEqual(['A', 'B']);
+      otherTab(wheel('B', 'y'));
+      expect(saved.rename('A', 'C')).toEqual({ ok: false, error: 'missing' });
+      expect(names(saved.wheels())).toEqual(['B']);
+    });
+
+    it('drops the undo, which the same name again keeps', () => {
+      otherTab(wheel('A', 'x'), wheel('B', 'y'));
+      const { saved } = create();
+      saved.remove('B');
+      expect(saved.rename('A', 'A')).toMatchObject({ ok: true });
+      expect(saved.canUndo()).toBe(true);
+      saved.rename('A', 'C');
+      expect(saved.canUndo()).toBe(false);
+    });
+  });
+
+  describe('move', () => {
+    const three = [wheel('A', 'x'), wheel('B', 'y'), wheel('C', 'z')];
+
+    it("shifts one place in the stored list, another tab's wheels included", () => {
+      otherTab(wheel('A', 'x'), wheel('B', 'y'));
+      const { saved } = create();
+      otherTab(...three);
+      expect(saved.move('c', -1)).toEqual({ ok: true, action: 'moved', name: 'C' });
+      expect(names(stored())).toEqual(['A', 'C', 'B']);
+      expect(saved.move('A', 1)).toMatchObject({ ok: true });
+      expect(names(stored())).toEqual(['C', 'A', 'B']);
+      expect(saved.wheels()).toEqual(stored());
+    });
+
+    it('changes nothing at either end, and keeps the undo', () => {
+      otherTab(...three, wheel('D', 'w'));
+      const { saved } = create();
+      saved.remove('D');
+      const writes = vi.spyOn(storage, 'setItem');
+      expect(saved.move('A', -1)).toMatchObject({ ok: true });
+      expect(saved.move('C', 1)).toMatchObject({ ok: true });
+      expect(writes).not.toHaveBeenCalled();
+      expect(saved.canUndo()).toBe(true);
+      saved.move('A', 1);
+      expect(saved.canUndo()).toBe(false);
+    });
+
+    it('reports a wheel another tab deleted', () => {
+      otherTab(...three);
+      const { saved } = create();
+      otherTab();
+      expect(saved.move('B', 1)).toEqual({ ok: false, error: 'missing' });
+      expect(saved.wheels()).toEqual([]);
+    });
+  });
+
+  describe.each([
+    ['rename', (saved: SavedWheelsStore) => saved.rename('A', 'C')],
+    ['move', (saved: SavedWheelsStore) => saved.move('A', 1)],
+  ])('%s', (_, change) => {
+    function withTwo() {
+      otherTab(wheel('A', 'x'), wheel('B', 'y'));
+      return create();
+    }
+
+    it.each(['failReads', 'failWrites'] as const)('changes nothing when %s', (failure) => {
+      const { saved } = withTwo();
+      storage[failure] = true;
+      expect(change(saved)).toEqual({ ok: false, error: 'storage' });
+      storage[failure] = false;
+      expect(names(stored())).toEqual(['A', 'B']);
+    });
+
+    it('waits for the wheel to stop', () => {
+      const { saved, wheels } = withTwo();
+      wheels.spin();
+      expect(change(saved)).toEqual({ ok: false, error: 'spinning' });
+      expect(names(stored())).toEqual(['A', 'B']);
+    });
   });
 });

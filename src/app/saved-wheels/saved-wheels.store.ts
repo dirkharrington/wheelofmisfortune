@@ -5,7 +5,8 @@ import { PLATFORM } from '../platform/platform';
 import { readWheels, writeWheels } from '../storage/wheels-storage';
 import { WheelStore } from '../wheel/wheel.store';
 
-export type WheelsAction = 'saved' | 'replaced' | 'loaded' | 'deleted' | 'load-undone' | 'restored';
+export type WheelsAction =
+  'saved' | 'replaced' | 'loaded' | 'deleted' | 'load-undone' | 'restored' | 'renamed' | 'moved';
 export type WheelsResult =
   { ok: true; action: WheelsAction; name: string } | { ok: false; error: WheelsError };
 
@@ -101,6 +102,45 @@ export class SavedWheelsStore {
     if (!this.write(stored.filter((other) => other !== wheel))) return refused('storage');
     this.undoState.set({ kind: 'delete', wheel });
     return done('deleted', wheel.name);
+  }
+
+  /** Keeps the place and the options. A new name drops the undo, which knows the wheel by its old one. */
+  rename(name: string, input: string): WheelsResult {
+    if (this.wheelStore.spinning()) return refused('spinning');
+    const stored = this.read();
+    if (stored === null) return refused('storage');
+    const wheel = findWheel(stored, name);
+    if (wheel === undefined) return refused('missing');
+    const others = stored.filter((other) => other !== wheel);
+    const check = checkSave(input, wheel.options, others);
+    if (!check.ok) return refused(check.error);
+    if (check.replaces !== null) return refused('exists');
+    if (check.name !== wheel.name) {
+      const renamed = { name: check.name, options: wheel.options };
+      if (!this.write(stored.map((other) => (other === wheel ? renamed : other)))) {
+        return refused('storage');
+      }
+      this.undoState.set(null);
+    }
+    return done('renamed', check.name);
+  }
+
+  /** One place up or down in the stored list. At either end nothing changes. */
+  move(name: string, by: -1 | 1): WheelsResult {
+    if (this.wheelStore.spinning()) return refused('spinning');
+    const stored = this.read();
+    if (stored === null) return refused('storage');
+    const from = stored.findIndex((wheel) => foldKey(wheel.name) === foldKey(name));
+    const wheel = stored[from];
+    if (wheel === undefined) return refused('missing');
+    const to = from + by;
+    if (to >= 0 && to < stored.length) {
+      const next = stored.filter((other) => other !== wheel);
+      next.splice(to, 0, wheel);
+      if (!this.write(next)) return refused('storage');
+      this.undoState.set(null);
+    }
+    return done('moved', wheel.name);
   }
 
   undo(): WheelsResult | null {

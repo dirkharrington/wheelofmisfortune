@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SavedWheel } from '../domain/saved-wheel';
 import { PLATFORM } from '../platform/platform';
 import { defaultState } from '../storage/persisted-state';
@@ -438,4 +438,213 @@ describe('SavedWheels', () => {
     expect(textOf(status)).toBe('Wait for the wheel to stop.');
     expect(readWheels(storage)).toEqual([wheel('Dinner', 'pizza')]);
   });
+
+  describe('rename and move', () => {
+    const stored = () => readWheels(storage)?.map((item) => item.name);
+
+    async function three() {
+      otherTab(wheel('A', 'x'), wheel('B', 'y'), wheel('C', 'z'));
+      const view = await setup();
+      const field = () => view.host.querySelector<HTMLInputElement>('#wom-rename-input');
+      const editStatus = () => textOf(required(view.host.querySelector('#wom-rename-status')));
+      const open = (name: string) => view.click(view.button(`Edit saved wheel ${name}`));
+      const rename = async (value: string) => {
+        required(field()).value = value;
+        required(field()).dispatchEvent(new Event('input'));
+        await view.stable();
+      };
+      const enter = async () => {
+        required(field()?.form ?? null).dispatchEvent(
+          new Event('submit', { cancelable: true, bubbles: true }),
+        );
+        await view.stable();
+      };
+      const text = (label: string) =>
+        [...view.host.querySelectorAll('button')].find((item) => textOf(item) === label) ?? null;
+      document.body.append(view.host);
+      return { ...view, field, editStatus, open, rename, enter, text };
+    }
+
+    afterEach(() => {
+      document.querySelectorAll('body > div').forEach((host) => {
+        host.remove();
+      });
+    });
+
+    it('shows Load, Edit and delete on a row at rest', async () => {
+      const { host } = await three();
+      const row = required(host.querySelector('.saved-item'));
+      expect([...row.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Load A',
+        'Edit saved wheel A',
+        'Delete saved wheel A',
+      ]);
+      expect(host.querySelector('#wom-rename-input')).toBeNull();
+    });
+
+    it('opens with the name selected, previews, renames and returns to Edit', async () => {
+      const { field, editStatus, open, rename, enter, status, names, button } = await three();
+      await open('B');
+      expect(document.activeElement).toBe(field());
+      expect(field()?.value).toBe('B');
+      expect([field()?.selectionStart, field()?.selectionEnd]).toEqual([0, 1]);
+      expect(editStatus()).toBe('Enter saves, Esc cancels.');
+      await rename('Lunch');
+      expect(editStatus()).toBe('Press Enter to rename it to "Lunch".');
+      await enter();
+      expect(names()).toEqual(['A', 'Lunch', 'C']);
+      expect(textOf(status)).toBe('Renamed "B" to "Lunch".');
+      expect(field()).toBeNull();
+      expect(document.activeElement).toBe(button('Edit saved wheel Lunch'));
+    });
+
+    it('says nothing when the name is saved unchanged', async () => {
+      const { open, enter, status, field } = await three();
+      await open('B');
+      await enter();
+      expect(textOf(status)).toBe('');
+      expect(field()).toBeNull();
+    });
+
+    it.each([
+      ['a', 'A wheel with that name is already saved. Nothing was changed.'],
+      [' ', 'Type a name first.'],
+      ['x'.repeat(41), 'A name can be 40 characters at most.'],
+    ])('previews and refuses %j, keeping the text', async (value, message) => {
+      const { field, editStatus, open, rename, enter } = await three();
+      await open('B');
+      await rename(value);
+      expect(editStatus()).toBe(message);
+      expect(field()?.getAttribute('aria-invalid')).toBe('true');
+      await enter();
+      expect(editStatus()).toBe(message);
+      expect(field()?.value).toBe(value);
+      expect(stored()).toEqual(['A', 'B', 'C']);
+    });
+
+    it('shows a failed write in the row until the text changes', async () => {
+      const { editStatus, open, rename, enter } = await three();
+      await open('B');
+      await rename('Lunch');
+      storage.failWrites = true;
+      await enter();
+      expect(editStatus()).toContain('Nothing was changed');
+      await rename('Lunch!');
+      expect(editStatus()).toBe('Press Enter to rename it to "Lunch!".');
+    });
+
+    it('closes and says so when another tab has deleted the wheel', async () => {
+      const { field, open, rename, enter, status, names, input } = await three();
+      await open('B');
+      await rename('Lunch');
+      otherTab(wheel('A', 'x'));
+      await enter();
+      expect(textOf(status)).toBe('That wheel is no longer saved.');
+      expect(names()).toEqual(['A']);
+      expect(field()).toBeNull();
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('cancels with the button or Escape, back to Edit', async () => {
+      const { field, open, rename, click, keydown, text, button, names } = await three();
+      await open('B');
+      await rename('Lunch');
+      await click(text('Cancel'));
+      expect(field()).toBeNull();
+      expect(document.activeElement).toBe(button('Edit saved wheel B'));
+      await open('C');
+      expect(field()?.value).toBe('C');
+      await keydown(required(field()), { key: 'Escape' });
+      expect(field()).toBeNull();
+      expect(document.activeElement).toBe(button('Edit saved wheel C'));
+      expect(names()).toEqual(['A', 'B', 'C']);
+    });
+
+    it('ignores the second click of a double-click on Edit and Cancel, and a held Enter', async () => {
+      const { field, open, secondClick, button, text, keydown } = await three();
+      await secondClick(button('Edit saved wheel A'));
+      expect(field()).toBeNull();
+      expect(
+        (await keydown(button('Edit saved wheel A'), { key: 'Enter', repeat: true }))
+          .defaultPrevented,
+      ).toBe(true);
+      await open('A');
+      await secondClick(text('Cancel'));
+      expect(field()).not.toBeNull();
+      expect(
+        (await keydown(required(field()), { key: 'Enter', repeat: true })).defaultPrevented,
+      ).toBe(true);
+    });
+
+    it('moves, with focus following the button and crossing over at an end', async () => {
+      const { field, open, click, button, status } = await three();
+      await open('B');
+      expect(button('Move up saved wheel B').disabled).toBe(false);
+      await click(button('Move up saved wheel B'));
+      expect(textOf(status)).toBe('Moved "B" to position 1 of 3.');
+      expect(button('Move up saved wheel B').disabled).toBe(true);
+      expect(document.activeElement).toBe(button('Move down saved wheel B'));
+      await click(button('Move down saved wheel B'));
+      expect(document.activeElement).toBe(button('Move down saved wheel B'));
+      await click(button('Move down saved wheel B'));
+      expect(document.activeElement).toBe(button('Move up saved wheel B'));
+      await click(button('Move up saved wheel B'));
+      expect(document.activeElement).toBe(button('Move up saved wheel B'));
+      expect(stored()).toEqual(['A', 'B', 'C']);
+      expect(field()).not.toBeNull();
+    });
+
+    it('keeps the row open when a move fails', async () => {
+      const { field, open, click, button, status } = await three();
+      await open('B');
+      storage.failWrites = true;
+      await click(button('Move up saved wheel B'));
+      expect(textOf(status)).toContain('Nothing was changed');
+      expect(field()).not.toBeNull();
+    });
+
+    it('does not move on to Spin when a second click lands on Load after a move', async () => {
+      const { open, click, secondClick, button, loads } = await three();
+      await open('B');
+      await click(button('Move up saved wheel B'));
+      await secondClick(button('Load A'));
+      expect(loads()).toBe(0);
+    });
+
+    it('returns to the right Load button after an undo while another row is open', async () => {
+      const { open, click, button, undoButton } = await three();
+      await click(button('Load C'));
+      await open('A');
+      await click(undoButton());
+      expect(document.activeElement).toBe(button('Load C'));
+    });
+
+    it('disables Move while spinning, and Save name answers', async () => {
+      const { store, open, rename, enter, editStatus, button, stable } = await three();
+      await open('B');
+      await rename('Lunch');
+      store.spin();
+      await stable();
+      expect(button('Move up saved wheel B').disabled).toBe(true);
+      expect(button('Move down saved wheel B').disabled).toBe(true);
+      await enter();
+      expect(editStatus()).toBe('Wait for the wheel to stop.');
+    });
+  });
+
+  it.each(['submit', 'Escape'])(
+    'empties the name field when typing and %s happen within one frame',
+    async (how) => {
+      const { input, stable } = await setup();
+      input.value = 'Dinner';
+      input.dispatchEvent(new Event('input'));
+      if (how === 'submit') {
+        required(input.form).dispatchEvent(new Event('submit', { cancelable: true }));
+      } else {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      }
+      await stable();
+      expect(input.value).toBe('');
+    },
+  );
 });

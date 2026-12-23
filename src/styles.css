@@ -611,6 +611,21 @@ kbd {
   overflow-wrap: anywhere;
 }
 
+/* A long name takes a line of its own, and the buttons go under it. */
+.saved-item {
+  flex-wrap: wrap;
+}
+
+.saved-name {
+  flex-basis: auto;
+}
+
+.saved-actions {
+  display: flex;
+  gap: var(--wom-space-2);
+  margin-left: auto;
+}
+
 /* The list sits in a component of its own inside the panel, and keeps the panel's spacing. */
 .option-panel {
   display: flex;

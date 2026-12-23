@@ -65,6 +65,11 @@ test.describe('layout', () => {
 
     expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
     await expectTargets(page);
+
+    await page.getByRole('button', { name: `Edit saved wheel ${names[1] ?? ''}` }).click();
+    await expect(page.getByLabel(`New name for ${names[1] ?? ''}`)).toBeFocused();
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
   });
 
   test('fits the Undo rows, with targets of 44 px', async ({ page }) => {

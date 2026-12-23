@@ -19,6 +19,21 @@ async function expectNoViolations(page: Page): Promise<void> {
 
 test.describe('accessibility (axe)', () => {
   for (const theme of ['light', 'dark'] as const) {
+    test(`a saved wheel open for renaming, then refused, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await saveWheel(page, 'Chores');
+      await saveWheel(page, 'Dinner');
+      await page.getByRole('button', { name: 'Edit saved wheel Dinner' }).click();
+      const name = page.getByLabel('New name for Dinner');
+      await expect(name).toBeFocused();
+      await expectNoViolations(page);
+      await name.fill('chores');
+      await name.press('Enter');
+      await expect(name).toHaveAttribute('aria-invalid', 'true');
+      await expectNoViolations(page);
+    });
+
     test(`a pasted list, then a paste that is too long, ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       await openApp(page);
