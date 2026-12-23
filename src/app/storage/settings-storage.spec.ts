@@ -22,6 +22,7 @@ describe('readSettings', () => {
       sound: false,
       volume: 50,
       confetti: false,
+      palette: 'classic',
     });
     expect(readSettings(null)).toEqual({
       theme: 'system',
@@ -29,6 +30,7 @@ describe('readSettings', () => {
       sound: false,
       volume: 50,
       confetti: false,
+      palette: 'classic',
     });
   });
 
@@ -40,6 +42,7 @@ describe('readSettings', () => {
         sound: false,
         volume: 50,
         confetti: false,
+        palette: 'classic',
       });
     }
   });
@@ -51,6 +54,7 @@ describe('readSettings', () => {
       sound: false,
       volume: 50,
       confetti: false,
+      palette: 'classic',
     });
   });
 
@@ -63,6 +67,7 @@ describe('readSettings', () => {
         sound: false,
         volume: 50,
         confetti: false,
+        palette: 'classic',
       });
     },
   );
@@ -74,6 +79,7 @@ describe('readSettings', () => {
       sound: false,
       volume: 50,
       confetti: false,
+      palette: 'classic',
     });
   });
 
@@ -96,6 +102,7 @@ describe('readSettings', () => {
         sound: false,
         volume: 50,
         confetti: false,
+        palette: 'classic',
       });
     },
   );
@@ -128,7 +135,14 @@ describe('readSettings', () => {
     ['volume', ['0', '5', '15', '110', '-10', '"50"', '50.5', '1e999']],
     ['confetti', ['1', '"yes"', '{}']],
   ] as const)('falls back for a bad %s alone', (field, values) => {
-    const good = { theme: 'dark', spinLength: 'long', sound: true, volume: 30, confetti: true };
+    const good = {
+      theme: 'dark',
+      spinLength: 'long',
+      sound: true,
+      volume: 30,
+      confetti: true,
+      palette: 'ocean',
+    };
     for (const value of values) {
       const stored = JSON.stringify({ ...good, [field]: 'VALUE' }).replace('"VALUE"', value);
       expect(readSettings(storageWith(stored))).toEqual({
@@ -146,6 +160,7 @@ describe('readSettings', () => {
       sound: false,
       volume: 50,
       confetti: false,
+      palette: 'classic',
     });
   });
 
@@ -158,6 +173,32 @@ describe('readSettings', () => {
       sound: false,
       volume: 50,
       confetti: false,
+      palette: 'classic',
+    });
+  });
+});
+
+describe('the colour theme', () => {
+  it.each(['classic', 'ocean', 'forest'] as const)('is read and written: %s', (palette) => {
+    const storage = new MemoryStorage();
+    expect(writeSetting(storage, { palette })).toBe(true);
+    expect(readSettings(storage).palette).toBe(palette);
+  });
+
+  it.each(['"neon"', '1', 'null', '["ocean"]'])('falls back alone for %s', (bad) => {
+    const storage = new MemoryStorage();
+    storage.setItem(SETTINGS_KEY, `{"theme":"dark","palette":${bad}}`);
+    expect(readSettings(storage)).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark' });
+  });
+
+  it('keeps the other settings when it is written', () => {
+    const storage = new MemoryStorage();
+    storage.setItem(SETTINGS_KEY, '{"theme":"dark","later":1}');
+    writeSetting(storage, { palette: 'forest' });
+    expect(JSON.parse(storage.getItem(SETTINGS_KEY) ?? '')).toEqual({
+      theme: 'dark',
+      later: 1,
+      palette: 'forest',
     });
   });
 });

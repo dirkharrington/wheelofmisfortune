@@ -6,7 +6,9 @@ import {
   afterNextRender,
   afterRenderEffect,
   computed,
+  effect,
   inject,
+  untracked,
   signal,
   viewChild,
 } from '@angular/core';
@@ -15,12 +17,14 @@ import { Confetti } from '../confetti/confetti';
 import { MAX_OPTIONS } from '../domain/options';
 import { Draws } from '../draws/draws';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
+import { ShortcutsHelp } from '../help/shortcuts-help';
 import { OptionList } from '../options/option-list';
 import { Presenter } from '../presenter/presenter';
 import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from '../repeat-click';
 import { SaveWarning } from '../save-warning/save-warning';
 import { LinkOffer } from '../sharing/link-offer';
 import { ShareLink } from '../sharing/share-link';
+import { UpdatePrompt } from '../update-prompt/update-prompt';
 import { SavedWheels } from '../saved-wheels/saved-wheels';
 import { SettingsStore } from '../settings/settings.store';
 import type { HistoryEntry } from '../storage/persisted-state';
@@ -58,6 +62,8 @@ function isWithin(target: EventTarget | null, selector: string): boolean {
     ShareLink,
     Draws,
     Confetti,
+    ShortcutsHelp,
+    UpdatePrompt,
   ],
   templateUrl: './board.html',
   providers: [Presenter],
@@ -65,6 +71,7 @@ function isWithin(target: EventTarget | null, selector: string): boolean {
   host: {
     class: 'board',
     '(document:keydown)': 'onKeydown($event)',
+    '(document:keyup)': 'onKeyup($event)',
     '(document:mousedown)': 'onMousedown($event)',
     '(document:click)': 'onClick($event)',
   },
@@ -78,6 +85,10 @@ export class Board {
   /** What the focus was last moved for. */
   private presented = false;
   private readonly injector = inject(Injector);
+  private readonly help = viewChild.required<ShortcutsHelp>('help');
+  private readonly helpButton = viewChild.required<ElementRef<HTMLButtonElement>>('helpButton');
+  /** Where focus was when the help opened. */
+  private beforeHelp: Element | null = null;
   private readonly commandBar = viewChild.required<CommandBar>('commandBar');
   private readonly linkOffer = viewChild.required<LinkOffer>('linkOffer');
   private readonly optionList = viewChild.required<OptionList>('optionList');
@@ -89,6 +100,8 @@ export class Board {
     viewChild<ElementRef<HTMLButtonElement>>('clearHistoryButton');
   /** How the last link was answered, for the presenter view. */
   protected readonly linkNews = signal('');
+  /** Where the Space that is down began. */
+  private spaceBegan: EventTarget | null = null;
   private readonly historyOutcome = signal<Status | null>(null);
   private readonly timeFormat = new Intl.DateTimeFormat(undefined, {
     hour: 'numeric',
@@ -102,6 +115,11 @@ export class Board {
     { value: 'system', label: 'System' },
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
+  ] as const;
+  protected readonly palettes = [
+    { value: 'classic', label: 'Classic' },
+    { value: 'ocean', label: 'Ocean' },
+    { value: 'forest', label: 'Forest' },
   ] as const;
   protected readonly spinLengths = [
     { value: 'none', label: 'None' },
@@ -135,10 +153,49 @@ export class Board {
     else this.presentButton().nativeElement.focus();
   });
 
+  /** The browser's exit from full screen is for the help when that is open. */
+  protected readonly helpTakesExit = this.presenter.coverWith(() => this.help().close());
+  /** A link's question is never covered: the help gives way to one that arrives. */
+  protected readonly yieldToLink = effect(() => {
+    if (this.linkOffer().open()) untracked(() => this.help().close());
+  });
+
   /** To Spin, or to a link's question while one is open: from there Space doesn't spin (ADR 0007). */
   private focusStage(): void {
     if (this.linkOffer().open()) this.linkOffer().focus();
     else this.spinButton().nativeElement.focus({ preventScroll: true });
+  }
+
+  /** The line about a link stays until the wheel is spun. */
+  private startSpin(): boolean {
+    const started = this.store.spin();
+    if (started) this.linkNews.set('');
+    return started;
+  }
+
+  protected openHelpFrom(event: MouseEvent): void {
+    // Safari doesn't focus a clicked button, so the button is named rather than whatever has focus.
+    if (!isRepeatClick(event)) this.openHelp(this.helpButton().nativeElement);
+  }
+
+  private openHelp(from: Element): void {
+    if (this.linkOffer().open()) return;
+    this.beforeHelp = from;
+    this.help().open();
+  }
+
+  /** Back to where focus was. If that is gone, to the button that opens the help, or the view's own in the view. */
+  protected onHelpClosed(): void {
+    const before = this.beforeHelp as HTMLElement;
+    if (this.linkOffer().open()) this.linkOffer().focus();
+    else if (before === this.spinExtra().nativeElement && !this.store.spinning()) this.focusStage();
+    else if (before.isConnected && !before.matches(':disabled') && !before.closest('[hidden]')) {
+      // The page itself can't be given focus, only what has it can lose it.
+      if (before === before.ownerDocument.body) this.help().dropFocus();
+      else before.focus();
+    } else {
+      (this.presenter.on() ? this.presentButton() : this.helpButton()).nativeElement.focus();
+    }
   }
 
   protected togglePresenter(event: MouseEvent): void {
@@ -152,7 +209,7 @@ export class Board {
 
   /** With reduced motion a spin ends at once, so the button is ready again before the second click. */
   protected spin(event: MouseEvent): void {
-    if (!isRepeatClick(event) && this.store.spin()) this.holdFocus();
+    if (!isRepeatClick(event) && this.startSpin()) this.holdFocus();
   }
 
   protected skip(event: MouseEvent): void {
@@ -238,6 +295,17 @@ export class Board {
     );
   }
 
+  /** After the update prompt is put off: it had the focus, which mustn't fall to the page. */
+  protected onUpdatePutOff(): void {
+    afterNextRender(
+      () => {
+        if (!this.spinButton().nativeElement.disabled) this.focusStage();
+        else this.commandBar().focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   protected focusBar(): void {
     this.commandBar().focus();
   }
@@ -246,6 +314,12 @@ export class Board {
     const value = (event.target as HTMLSelectElement).value;
     const theme = this.themes.find((choice) => choice.value === value)?.value;
     if (theme) this.settingsStore.set({ theme });
+  }
+
+  protected onPaletteChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const palette = this.palettes.find((choice) => choice.value === value)?.value;
+    if (palette) this.settingsStore.set({ palette });
   }
 
   protected onSpinLengthChange(event: Event): void {
@@ -291,21 +365,42 @@ export class Board {
 
   /**
    * Space spins, unless a field, button or link has focus. "/" focuses the option bar, unless it would be typed
-   * somewhere. A held Space spins once: with no animation it would empty the wheel in misfortune mode. Neither does anything with a modifier held. Esc leaves the presenter view, and has no other meaning here.
+   * somewhere; "?" opens the shortcuts help on the same terms. A held Space spins once: with no animation it would empty
+   * the wheel in misfortune mode. None of them does anything with a modifier held. Esc leaves the presenter view, and has
+   * no other meaning here. While the help is open nothing behind it reacts.
    */
   protected onKeydown(event: KeyboardEvent): void {
+    if (event.key === ' ' && !event.repeat) this.spaceBegan = event.target;
+    if (this.help().isOpen()) {
+      // Not even a scroll of the page behind it.
+      if (event.key === ' ' && !isWithin(event.target, 'button')) event.preventDefault();
+      return;
+    }
     if (event.key === 'Escape') this.presenter.leave();
     // The option bar is hidden while presenting.
-    if (event.key !== ' ' && (event.key !== '/' || this.presenter.on())) return;
+    if (event.key !== ' ' && event.key !== '?' && (event.key !== '/' || this.presenter.on()))
+      return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (isWithin(event.target, event.key === ' ' ? INTERACTIVE : TYPING)) return;
     // With a link's question open, Space only scrolls: what it would spin may be about to change (ADR 0007).
     if (event.key === ' ' && this.linkOffer().open()) return;
     event.preventDefault();
     if (event.key === ' ') {
-      if (!event.repeat) this.store.spin();
-    } else {
+      if (!event.repeat) this.startSpin();
+    } else if (event.key === '/') {
       this.commandBar().focus();
+    } else if (!event.repeat) {
+      this.openHelp(event.target as Element);
     }
+  }
+
+  /**
+   * A button is pressed when Space is released on it. Focus can move to one while Space is down, as to Spin when the
+   * wheel stops, and a press that began elsewhere must not count: it would spin again.
+   */
+  protected onKeyup(event: KeyboardEvent): void {
+    if (event.key !== ' ') return;
+    if (event.target !== this.spaceBegan) event.preventDefault();
+    this.spaceBegan = null;
   }
 }

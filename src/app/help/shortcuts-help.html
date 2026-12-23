@@ -1,0 +1,43 @@
+<!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -->
+<dialog
+  #dialog
+  class="help"
+  aria-labelledby="wom-help-title"
+  (close)="onClose()"
+  (keydown)="onKeydown($event)"
+>
+  <!-- Close comes first: it gets the focus, and a list longer than the window would open at its end. -->
+  <div class="help-head">
+    <h2 id="wom-help-title" class="help-title">Keyboard shortcuts</h2>
+    <button
+      #closeButton
+      type="button"
+      class="button button-secondary help-close"
+      (click)="close()"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Close
+    </button>
+  </div>
+  <table class="help-table">
+    <thead class="visually-hidden">
+      <tr>
+        <th scope="col">Key</th>
+        <th scope="col">What it does</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (shortcut of shortcuts; track $index) {
+      <tr>
+        <th scope="row">
+          <kbd>{{ shortcut.key }}</kbd>
+          @if (shortcut.where) {
+          <span class="help-where">{{ shortcut.where }}</span>
+          }
+        </th>
+        <td>{{ shortcut.action }}</td>
+      </tr>
+      }
+    </tbody>
+  </table>
+</dialog>

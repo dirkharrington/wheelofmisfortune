@@ -32,29 +32,42 @@ offline, remembers your wheel, and needs no account.
   undone. It lasts until the next change to the options (or the next result), or a reload.
 - **Misfortune mode.** Optionally remove the winner after each spin, until nobody is left to blame.
 - **Recent results.** The last 10 winners, newest first.
-- **Light, Dark or System theme.**
+- **Light, Dark or System theme,** in Classic, Ocean or Forest colours.
+- **High contrast.** With forced colours (Windows contrast themes) the wheel takes your system's colours, and when you
+  ask for more contrast or force colours, each slice and its row in the list carry the same number.
 - **Offline and installable.** Once loaded, it works with no network and can be installed as an app.
+- **Updates when you say.** When a new version has been installed, a prompt offers to reload, and says what a reload
+  loses. **Later** puts it off; your next visit gets the new version anyway.
 - **Private by design.** No backend, no account, no analytics. The app sends nothing anywhere: what you type stays in
   your browser until you share it. A saved file is a copy that anyone who gets it can read.
 - **Wheel files.** Export your saved wheels to `wheels.json`, and import them in another browser. You see what will be
   added or replaced before anything changes.
 - **Wheel links.** Copy a link to the wheel on screen. Whoever opens it sees every option and its odds, and chooses
   before anything changes. Anyone with the link can read the options.
+- **Shortcuts help.** Press <kbd>?</kbd>, or the **?** button, for every key the app knows.
 - **Keyboard first,** and usable on phones down to 360 px wide. Reduced motion skips the spin animation.
 
 ## Keyboard
 
-| Key                                       | Action               |
-| ----------------------------------------- | -------------------- |
-| <kbd>/</kbd>                              | Focus the option bar |
-| <kbd>Enter</kbd> (in the bar)             | Add the option(s)    |
-| <kbd>Esc</kbd> (in the bar)               | Clear the bar        |
-| <kbd>Enter</kbd> (editing an option)      | Save the change      |
-| <kbd>Esc</kbd> (editing an option)        | Cancel the change    |
-| <kbd>Enter</kbd> (in the name field)      | Save or replace      |
-| <kbd>Esc</kbd> (in the name field)        | Clear the name       |
-| <kbd>Space</kbd> (outside fields/buttons) | Spin                 |
-| <kbd>Esc</kbd> (in the presenter view)    | Leave the view       |
+| Key                                           | Action               |
+| --------------------------------------------- | -------------------- |
+| <kbd>?</kbd>                                  | Show these shortcuts |
+| <kbd>/</kbd>                                  | Focus the option bar |
+| <kbd>Space</kbd> (outside fields and buttons) | Spin                 |
+| <kbd>Enter</kbd> (in the bar)                 | Add the option(s)    |
+| <kbd>Esc</kbd> (in the bar)                   | Clear the bar        |
+| <kbd>Enter</kbd> (editing an option)          | Save the change      |
+| <kbd>Esc</kbd> (editing an option)            | Cancel the change    |
+| <kbd>Enter</kbd> (in the name field)          | Save or replace      |
+| <kbd>Esc</kbd> (in the name field)            | Clear the name       |
+| <kbd>Enter</kbd> (renaming a saved wheel)     | Save the new name    |
+| <kbd>Esc</kbd> (renaming a saved wheel)       | Cancel the rename    |
+| <kbd>Esc</kbd> (in the import preview)        | Cancel the import    |
+| <kbd>Esc</kbd> (in the presenter view)        | Leave the view       |
+| <kbd>Esc</kbd> (in this list)                 | Close it             |
+
+"This list" is the shortcuts help, opened by <kbd>?</kbd> or the **?** button at the top. It works in the presenter view
+too. While a shared link's question is open it stays closed, so that it never covers the question.
 
 ## Development
 

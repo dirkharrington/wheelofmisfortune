@@ -6,6 +6,8 @@ import { resultTones } from '../domain/sound';
 import { PLATFORM } from '../platform/platform';
 import { readState } from '../storage/persisted-state';
 import { readSettings } from '../storage/settings-storage';
+import { SHORTCUTS } from '../help/shortcuts';
+import { fakeDialogs } from '../testing/dialog';
 import { FakePlatform, type MemoryStorage } from '../testing/fake-platform';
 import { labelsOf, opts } from '../testing/options';
 import { required, textOf } from '../testing/dom';
@@ -69,6 +71,347 @@ describe('Board', () => {
   beforeEach(() => {
     platform = new FakePlatform();
     document.body.replaceChildren();
+    fakeDialogs();
+  });
+
+  describe('shortcuts help', () => {
+    async function app() {
+      const all = await setup();
+      const button = all.find('.help-button') as HTMLButtonElement;
+      const dialog = all.find('dialog') as HTMLDialogElement;
+      const close = all.find('.help-close') as HTMLButtonElement;
+      const press = async (
+        key: string,
+        target: EventTarget = document.activeElement ?? document.body,
+        more: KeyboardEventInit = {},
+      ) => {
+        const event = new KeyboardEvent('keydown', {
+          key,
+          bubbles: true,
+          cancelable: true,
+          ...more,
+        });
+        target.dispatchEvent(event);
+        await all.fixture.whenStable();
+        return event.defaultPrevented;
+      };
+      return { ...all, button, dialog, close, press };
+    }
+
+    it('opens on "?" and lists every shortcut', async () => {
+      const { dialog, close, press } = await app();
+      expect(dialog.open).toBe(false);
+      expect(await press('?')).toBe(true);
+      expect(dialog.open).toBe(true);
+      expect(document.activeElement).toBe(close);
+      expect([...dialog.querySelectorAll('tbody tr')].map((row) => textOf(row))).toEqual(
+        SHORTCUTS.map(({ key, where, action }) => `${key}${where}${action}`),
+      );
+    });
+
+    it('opens by its button and gives focus back to it, however focus got there', async () => {
+      const { button, dialog, close, click } = await app();
+      await click(button);
+      expect(dialog.open).toBe(true);
+      await click(close);
+      expect(dialog.open).toBe(false);
+      expect(document.activeElement).toBe(button);
+      await click(button, 2);
+      expect(dialog.open).toBe(false);
+    });
+
+    it('gives focus back to where it was', async () => {
+      const { find, press } = await app();
+      const present = find('.present-button');
+      present.focus();
+      await press('?');
+      await press('Escape');
+      expect(document.activeElement).toBe(present);
+    });
+
+    it('leaves nothing hidden with the focus when nothing had it, so Space spins', async () => {
+      const { press, store } = await app();
+      await press('?');
+      await press('Escape');
+      expect(document.activeElement).toBe(document.body);
+      await press(' ', document.activeElement as HTMLElement);
+      expect(store.spinning()).toBe(true);
+    });
+
+    it('goes to its button when what had focus is gone', async () => {
+      const { find, button, press, store, fixture } = await app();
+      const remove = find('.icon-button');
+      remove.focus();
+      await press('?');
+      store.clear();
+      await fixture.whenStable();
+      await press('Escape');
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('leaves "?" typed in a field as text, and ignores it with a modifier or held', async () => {
+      const { find, dialog, press } = await app();
+      for (const selector of ['#wom-option-input', '.theme-picker select']) {
+        expect(await press('?', find(selector))).toBe(false);
+      }
+      for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+        await press('?', document.body, { [modifier]: true });
+      }
+      await press('?', document.body, { repeat: true });
+      expect(dialog.open).toBe(false);
+    });
+
+    it('lets nothing behind it react to Space or "/", and keeps Tab in it', async () => {
+      const { close, store, find, press } = await app();
+      await press('?');
+      expect(await press(' ', document.body)).toBe(true);
+      expect(await press(' ', close)).toBe(false);
+      expect(await press('/', document.body)).toBe(false);
+      expect(await press('?', document.body)).toBe(false);
+      expect(store.spinning()).toBe(false);
+      expect(document.activeElement).not.toBe(find('#wom-option-input'));
+      (document.activeElement as HTMLElement).blur();
+      expect(await press('Tab', close)).toBe(true);
+      expect(document.activeElement).toBe(close);
+      expect(await press('a', close)).toBe(false);
+    });
+
+    it('returns to Spin when the spin it was opened in is over', async () => {
+      const { spin, click, press, finish } = await app();
+      await click(spin);
+      await press('?');
+      await finish();
+      await press('Escape');
+      expect(document.activeElement).toBe(spin);
+    });
+
+    it('follows the browser when it closes it by itself, and not a late word of it', async () => {
+      const { dialog, button, press, click, fixture } = await app();
+      await click(button);
+      dialog.close();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(button);
+      await press('?');
+      dialog.dispatchEvent(new Event('close'));
+      expect(await press('/', document.body)).toBe(false);
+      expect(dialog.open).toBe(true);
+    });
+
+    it("stays closed while a link's question is open, and gives way to one that arrives", async () => {
+      const { dialog, button, press, fixture, find } = await app();
+      await press('?');
+      const link = writeLink(opts('x', 'y'));
+      platform.changeFragment(link.ok ? link.fragment : '');
+      await fixture.whenStable();
+      expect(dialog.open).toBe(false);
+      expect(document.activeElement).toBe(find('#wom-offer-title'));
+      expect(button.disabled).toBe(true);
+      await press('?', document.body);
+      expect(dialog.open).toBe(false);
+    });
+
+    it('closes on Esc in the presenter view and leaves the view alone', async () => {
+      const { find, click, press, dialog } = await app();
+      const present = find('.present-button');
+      await click(present);
+      await press('?');
+      expect(dialog.open).toBe(true);
+      await press('Escape');
+      expect(dialog.open).toBe(false);
+      expect(find('.side').hidden).toBe(true);
+    });
+
+    it('takes the exit when the browser leaves full screen with it open, and keeps the view', async () => {
+      const { find, click, press, dialog, fixture, spin } = await app();
+      await click(find('.present-button'));
+      spin.focus();
+      await press('?');
+      platform.browserLeavesFullScreen();
+      await fixture.whenStable();
+      expect(dialog.open).toBe(false);
+      expect(find('.side').hidden).toBe(true);
+      expect(document.activeElement).toBe(spin);
+      await press('Escape');
+      expect(find('.side').hidden).toBe(false);
+    });
+
+    it('goes to the presenter button when what had focus in the view is gone', async () => {
+      const { find, click, press, spin, store, fixture } = await app();
+      const present = find('.present-button');
+      await click(present);
+      spin.focus();
+      await press('?');
+      store.clear();
+      await fixture.whenStable();
+      await press('Escape');
+      expect(document.activeElement).toBe(present);
+    });
+  });
+
+  describe('update prompt', () => {
+    it("never covers a link's question, and starts its pause again after it", async () => {
+      const { card, reload, later, click, finish, find, fixture } = await updated();
+      await finish();
+      expect(reload().disabled).toBe(false);
+      const link = writeLink(opts('x', 'y'));
+      platform.changeFragment(link.ok ? link.fragment : '');
+      await fixture.whenStable();
+      expect(card()).toBeNull();
+      expect(document.activeElement).toBe(find('#wom-offer-title'));
+      // The question's own pause, which runs from when it was asked.
+      await finish();
+      await click(find('.link-offer .button-ghost, .link-offer .button-secondary'));
+      expect(card()).not.toBeNull();
+      expect(later().disabled).toBe(true);
+    });
+
+    it('waits while the shortcuts help is open', async () => {
+      const { card, reload, finish, click, find } = await updated();
+      await finish();
+      await click(find('.help-button'));
+      expect(card()).toBeNull();
+      await click(find('.help-close'));
+      expect(card()).not.toBeNull();
+      expect(reload().disabled).toBe(true);
+    });
+
+    async function updated() {
+      const app = await setup();
+      platform.updateReady();
+      await app.fixture.whenStable();
+      const card = () => app.host.querySelector('.update-card');
+      const reload = () => app.find('.update-reload') as HTMLButtonElement;
+      const later = () => app.find('.update-later') as HTMLButtonElement;
+      const news = () => textOf(app.find('.update-news'));
+      return { ...app, card, reload, later, news };
+    }
+
+    it('shows when a version is ready, reads itself out, and takes no focus', async () => {
+      const { card, news, reload, later, finish, find } = await updated();
+      expect(textOf(required(card()))).toContain('Reloading loses Undo');
+      expect(news()).toContain('A new version of Wheel of Misfortune is ready. Reloading loses');
+      expect(document.activeElement).toBe(document.body);
+      expect([reload().disabled, later().disabled]).toEqual([true, true]);
+      await finish();
+      expect([reload().disabled, later().disabled]).toEqual([false, false]);
+      expect(platform.reloads).toBe(0);
+      expect(find('.update-news').closest('[hidden]')).toBeNull();
+    });
+
+    it('reloads on a click and on nothing else, and says when that fails', async () => {
+      const { click, reload, finish, find } = await updated();
+      await finish();
+      await click(reload(), 2);
+      expect(platform.reloads).toBe(0);
+      await click(reload());
+      expect(platform.reloads).toBe(1);
+      expect(textOf(find('.update-failed'))).toBe('');
+      platform.reloadFails = true;
+      await click(reload());
+      expect(textOf(find('.update-failed'))).toBe(
+        "This browser didn't reload. Reload the page yourself.",
+      );
+    });
+
+    it('never reloads during a spin', async () => {
+      const { click, reload, finish, spin, card } = await updated();
+      await finish();
+      await click(spin);
+      expect(reload().disabled).toBe(true);
+      expect(textOf(required(card()))).toContain('once the wheel has stopped');
+      // Even if something gets a click to it.
+      reload().disabled = false;
+      await click(reload());
+      expect(platform.reloads).toBe(0);
+      await finish();
+      expect(reload().disabled).toBe(false);
+    });
+
+    it('hides on Later until the next version, and moves focus on to Spin', async () => {
+      const { click, later, card, news, finish, fixture, spin } = await updated();
+      await finish();
+      await click(later(), 2);
+      expect(card()).not.toBeNull();
+      later().focus();
+      await click(later());
+      expect(card()).toBeNull();
+      expect(news()).toBe('');
+      expect(document.activeElement).toBe(spin);
+      expect(platform.reloads).toBe(0);
+      platform.updateReady();
+      await fixture.whenStable();
+      expect(card()).not.toBeNull();
+    });
+
+    it('leaves focus where it is when Later is clicked without taking it, and uses the bar otherwise', async () => {
+      const { click, later, finish, find, store, fixture } = await updated();
+      await finish();
+      const bar = find('#wom-option-input');
+      bar.focus();
+      await click(later());
+      expect(document.activeElement).toBe(bar);
+      platform.updateReady();
+      await fixture.whenStable();
+      await finish();
+      store.clear();
+      bar.blur();
+      await click(later());
+      expect(document.activeElement).toBe(bar);
+    });
+
+    it('waits while the presenter view is on, and is read out once', async () => {
+      const { find, click, news, card, fixture, finish } = await setup().then(async (app) => {
+        await app.click(app.find('.present-button'));
+        platform.updateReady();
+        await app.fixture.whenStable();
+        return {
+          ...app,
+          card: () => app.host.querySelector('.update-card'),
+          news: () => textOf(app.find('.update-news')),
+        };
+      });
+      expect(card()).toBeNull();
+      expect(news()).toBe('');
+      await click(find('.present-button'));
+      await fixture.whenStable();
+      expect(card()).not.toBeNull();
+      const said = news();
+      expect(said).not.toBe('');
+      await click(find('.present-button'));
+      expect(card()).toBeNull();
+      expect(news()).toBe(said);
+      await click(find('.present-button'));
+      expect(card()).not.toBeNull();
+      expect(news()).toBe(said);
+      await finish();
+    });
+
+    it('says when a reload would lose everything', async () => {
+      (platform.storage as MemoryStorage).failWrites = true;
+      const { card, store, fixture } = await updated();
+      store.add('curry');
+      await fixture.whenStable();
+      expect(textOf(required(card()))).toContain("Your changes aren't being saved");
+    });
+
+    it('stops listening with the board', async () => {
+      const { fixture } = await updated();
+      expect(platform.updateListenerCount).toBe(1);
+      fixture.destroy();
+      expect(platform.updateListenerCount).toBe(0);
+    });
+  });
+
+  it("numbers each row as its slice is numbered, leaving out what isn't on the wheel", async () => {
+    const { host, store, fixture } = await setup();
+    store.setPaused(required(store.options()[1] ?? null).label, true);
+    await fixture.whenStable();
+    const rows = [...host.querySelectorAll('.option-list .swatch')].map((swatch) =>
+      swatch.getAttribute('data-number'),
+    );
+    expect(rows).toEqual(['1', null, '2', '3', '4', '5']);
+    const slices = [...host.querySelectorAll('.slice-number')].map(textOf);
+    expect(slices).toEqual(['1.', '2.', '3.', '4.', '5.']);
   });
 
   describe('spin length', () => {
@@ -298,6 +641,29 @@ describe('Board', () => {
     expect(store.options()).toHaveLength(before - 1);
   });
 
+  it('lets a Space press count only on the button where it began', async () => {
+    const { find, spin, extra } = await setup();
+    const press = (target: HTMLElement, type: 'keydown' | 'keyup', repeat = false) => {
+      const event = new KeyboardEvent(type, { key: ' ', repeat, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    press(extra, 'keydown');
+    // Focus has moved to Spin, which gets the repeats and the release.
+    press(spin, 'keydown', true);
+    expect(press(spin, 'keyup')).toBe(true);
+    const present = find('.present-button');
+    press(spin, 'keydown');
+    expect(press(present, 'keyup')).toBe(true);
+    press(spin, 'keydown');
+    expect(press(spin, 'keyup')).toBe(false);
+    // A release with no press before it counts for nothing either.
+    expect(press(spin, 'keyup')).toBe(true);
+    const enter = new KeyboardEvent('keyup', { key: 'Enter', bubbles: true, cancelable: true });
+    spin.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
+  });
+
   describe('presenter view', () => {
     async function presenting(before?: (app: Awaited<ReturnType<typeof setup>>) => void) {
       const app = await setup();
@@ -431,6 +797,24 @@ describe('Board', () => {
       await click(present);
       expect(news()).toBe('');
     });
+
+    it.each(['Space', 'the button'])(
+      "drops the line about a link's answer on a spin by %s",
+      async (way) => {
+        const { find, fixture, click, finish, press, spin } = await presenting();
+        const link = writeLink(opts('x', 'y'));
+        platform.changeFragment(link.ok ? link.fragment : '');
+        await fixture.whenStable();
+        await finish();
+        await click(find('.link-offer .button-ghost'));
+        if (way === 'Space') await press(' ');
+        else await click(spin);
+        // Another press while the wheel turns starts nothing.
+        await press(' ');
+        await finish();
+        expect(textOf(find('.stage-news'))).toBe('');
+      },
+    );
 
     it('keeps focus off the hidden bar when a link is answered and the wheel cannot spin', async () => {
       const { find, fixture, click, finish, present } = await presenting(({ store }) => {

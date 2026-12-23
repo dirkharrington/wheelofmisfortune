@@ -91,6 +91,24 @@ describe('App', () => {
       expect(host.getAttribute('data-theme')).toBe('light');
     });
 
+    it('uses and saves the chosen colour theme, and ignores one there is not', async () => {
+      const { fixture, host } = await setup();
+      const select = required(host.querySelector<HTMLSelectElement>('.palette-picker select'));
+      expect([...select.options].map(textOf)).toEqual(['Classic', 'Ocean', 'Forest']);
+      expect(host.getAttribute('data-palette')).toBe('classic');
+      const choose = async (value: string) => {
+        select.value = value;
+        select.dispatchEvent(new Event('change'));
+        await fixture.whenStable();
+      };
+      await choose('ocean');
+      expect(host.getAttribute('data-palette')).toBe('ocean');
+      expect(TestBed.inject(SettingsStore).settings().palette).toBe('ocean');
+      select.append(new Option('neon'));
+      await choose('neon');
+      expect(host.getAttribute('data-palette')).toBe('ocean');
+    });
+
     it('ignores a value that is not a theme', async () => {
       const { fixture, host } = await setup();
       const select = required(host.querySelector('select'));

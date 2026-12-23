@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
+import type { VersionEvent } from '@angular/service-worker';
+import { Subject } from 'rxjs';
 import { PLATFORM, browserServiceWorkerScript, createBrowserPlatform } from './platform';
 
 interface FakeWindowOptions {
@@ -463,5 +465,38 @@ describe('playTones', () => {
       throw new Error('no more');
     });
     expect(platform.playTones(tones)).toBeNull();
+  });
+});
+
+describe('updates', () => {
+  const versions = ['VERSION_DETECTED', 'VERSION_INSTALLATION_FAILED', 'NO_NEW_VERSION_DETECTED'];
+
+  it('reports only a version that is ready, until unsubscribed', () => {
+    const versionUpdates = new Subject<VersionEvent>();
+    const listener = vi.fn();
+    const stop = createBrowserPlatform(window, { versionUpdates }).onUpdateReady(listener);
+    for (const type of versions) versionUpdates.next({ type } as VersionEvent);
+    expect(listener).not.toHaveBeenCalled();
+    versionUpdates.next({ type: 'VERSION_READY' } as VersionEvent);
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
+    versionUpdates.next({ type: 'VERSION_READY' } as VersionEvent);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('has nothing to report without a service worker', () => {
+    const stop = createBrowserPlatform(window).onUpdateReady(vi.fn());
+    expect(stop).not.toThrow();
+  });
+
+  it('loads the page again, and says when it cannot', () => {
+    const reload = vi.fn();
+    const win = { location: { reload } } as unknown as Window;
+    expect(createBrowserPlatform(win).reload()).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+    reload.mockImplementation(() => {
+      throw new Error('refused');
+    });
+    expect(createBrowserPlatform(win).reload()).toBe(false);
   });
 });

@@ -18,10 +18,17 @@ export class Wheel {
 
   protected readonly radius = WHEEL_RADIUS;
   protected readonly slices = computed(() => {
-    return buildSlices(this.options()).map((slice) => ({
-      ...slice,
-      fontSize: fitFontSize(slice, labelFontSize(slice.sweepDeg)),
-    }));
+    return buildSlices(this.options()).map((slice) => {
+      const max = labelFontSize(slice.sweepDeg);
+      // In high contrast the slices have no colour, so each label starts with its row's number (styles.css).
+      const number = `${String(slice.index + 1)}. `;
+      return {
+        ...slice,
+        number,
+        fontSize: fitFontSize(slice, max),
+        numberedSize: fitFontSize({ ...slice, shortLabel: number + slice.shortLabel }, max),
+      };
+    });
   });
   protected readonly transform = computed(() => `rotate(${String(this.rotation())}deg)`);
   protected readonly description = computed(() => {

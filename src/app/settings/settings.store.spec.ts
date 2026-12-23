@@ -26,6 +26,7 @@ describe('SettingsStore', () => {
       sound: false,
       volume: 50,
       confetti: false,
+      palette: 'classic',
     });
     expect(storage.getItem(SETTINGS_KEY)).toBeNull();
   });
@@ -39,6 +40,7 @@ describe('SettingsStore', () => {
       sound: false,
       volume: 50,
       confetti: false,
+      palette: 'classic',
     });
     expect(readSettings(storage)).toEqual({
       theme: 'dark',
@@ -46,6 +48,7 @@ describe('SettingsStore', () => {
       sound: false,
       volume: 50,
       confetti: false,
+      palette: 'classic',
     });
   });
 
@@ -59,6 +62,7 @@ describe('SettingsStore', () => {
       sound: false,
       volume: 50,
       confetti: false,
+      palette: 'classic',
     });
   });
 });

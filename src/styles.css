@@ -1,8 +1,8 @@
 /*
  * Every style in the app (ADR 0002: components carry none, so the CSP needs no 'unsafe-inline').
  * Colours, spacing and type come only from the tokens below; tests/policy.test.mjs fails on a colour literal anywhere
- * else. Light tokens are the default; [data-theme='dark'] on the app host switches them.
- * Slice colours keep white labels at a contrast of at least 4.5:1 in both themes.
+ * else. Light tokens are the default; [data-theme='dark'] on the app host switches them, and [data-palette] picks another
+ * colour theme. Slice colours keep white labels at a contrast of at least 4.5:1 in every one.
  */
 
 :root,
@@ -22,6 +22,7 @@
   --wom-pointer: #1f1b16;
   --wom-rim: #1f1b16;
   --wom-shadow: 0 1px 2px rgb(31 27 22 / 8%), 0 8px 24px rgb(31 27 22 / 8%);
+  --wom-backdrop: rgb(31 27 22 / 50%);
   color-scheme: light;
 }
 
@@ -41,7 +42,111 @@
   --wom-pointer: #f3ede4;
   --wom-rim: #f3ede4;
   --wom-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 30%);
+  --wom-backdrop: rgb(0 0 0 / 65%);
   color-scheme: dark;
+}
+
+/* The other colour themes. Each has every colour token classic has; tests/policy.test.mjs checks their contrast. */
+[data-palette='ocean'] {
+  --wom-slice-0: #1576d1;
+  --wom-slice-1: #00312c;
+  --wom-slice-2: #612286;
+  --wom-slice-3: #00321d;
+  --wom-slice-4: #1f5574;
+  --wom-slice-5: #866b2e;
+  --wom-slice-6: #3a1e2e;
+  --wom-slice-7: #2f5966;
+  --wom-slice-text: #ffffff;
+  --wom-slice-stroke: #ffffff;
+}
+
+[data-palette='ocean'][data-theme='light'] {
+  --wom-bg: #eef5f7;
+  --wom-surface: #ffffff;
+  --wom-surface-sunken: #e2eef2;
+  --wom-text: #0f2029;
+  --wom-text-muted: #46606b;
+  --wom-border: #c2d6dd;
+  --wom-accent: #005a7a;
+  --wom-accent-hover: #00465f;
+  --wom-on-accent: #ffffff;
+  --wom-focus: #5b2bb5;
+  --wom-error: #9b2226;
+  --wom-hub: #0f2029;
+  --wom-pointer: #0f2029;
+  --wom-rim: #0f2029;
+  --wom-shadow: 0 1px 2px rgb(15 32 41 / 8%), 0 8px 24px rgb(15 32 41 / 8%);
+  --wom-backdrop: rgb(15 32 41 / 50%);
+}
+
+[data-palette='ocean'][data-theme='dark'] {
+  --wom-bg: #0c1519;
+  --wom-surface: #142127;
+  --wom-surface-sunken: #101b20;
+  --wom-text: #e6f1f4;
+  --wom-text-muted: #9fbac4;
+  --wom-border: #2c434c;
+  --wom-accent: #6fd0ee;
+  --wom-accent-hover: #9fe0f5;
+  --wom-on-accent: #05222c;
+  --wom-focus: #d8b4ff;
+  --wom-error: #ff9c94;
+  --wom-hub: #e6f1f4;
+  --wom-pointer: #e6f1f4;
+  --wom-rim: #e6f1f4;
+  --wom-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 30%);
+  --wom-backdrop: rgb(0 0 0 / 65%);
+}
+
+[data-palette='forest'] {
+  --wom-slice-0: #0b3022;
+  --wom-slice-1: #8a7056;
+  --wom-slice-2: #48510b;
+  --wom-slice-3: #bf4e70;
+  --wom-slice-4: #5c4f09;
+  --wom-slice-5: #1e7f80;
+  --wom-slice-6: #c44c13;
+  --wom-slice-7: #732d77;
+  --wom-slice-text: #ffffff;
+  --wom-slice-stroke: #ffffff;
+}
+
+[data-palette='forest'][data-theme='light'] {
+  --wom-bg: #f2f4ec;
+  --wom-surface: #ffffff;
+  --wom-surface-sunken: #e8ecdf;
+  --wom-text: #182116;
+  --wom-text-muted: #505c4a;
+  --wom-border: #cbd4c1;
+  --wom-accent: #2f5d2a;
+  --wom-accent-hover: #22461f;
+  --wom-on-accent: #ffffff;
+  --wom-focus: #1d4e89;
+  --wom-error: #9b2226;
+  --wom-hub: #182116;
+  --wom-pointer: #182116;
+  --wom-rim: #182116;
+  --wom-shadow: 0 1px 2px rgb(24 33 22 / 8%), 0 8px 24px rgb(24 33 22 / 8%);
+  --wom-backdrop: rgb(24 33 22 / 50%);
+}
+
+[data-palette='forest'][data-theme='dark'] {
+  --wom-bg: #10150f;
+  --wom-surface: #1a2118;
+  --wom-surface-sunken: #151b13;
+  --wom-text: #edf3e8;
+  --wom-text-muted: #adbba4;
+  --wom-border: #323e2e;
+  --wom-accent: #9bd17f;
+  --wom-accent-hover: #b8e0a3;
+  --wom-on-accent: #0e1f08;
+  --wom-focus: #ffd27a;
+  --wom-error: #ff9c8f;
+  --wom-hub: #edf3e8;
+  --wom-pointer: #edf3e8;
+  --wom-rim: #edf3e8;
+  --wom-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 30%);
+  --wom-backdrop: rgb(0 0 0 / 65%);
 }
 
 :root {
@@ -190,6 +295,17 @@ kbd {
   font-size: var(--wom-text-sm);
 }
 
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wom-space-3);
+}
+
+.help-button {
+  padding: 0;
+}
+
 .theme-picker,
 .spin-length,
 .volume {
@@ -198,6 +314,19 @@ kbd {
   gap: var(--wom-space-2);
   color: var(--wom-text-muted);
   font-size: var(--wom-text-sm);
+}
+
+/* On a narrow phone the names go above the fields, so that both and the button stay on one line. */
+@media (max-width: 30rem) {
+  .topbar-actions {
+    align-items: flex-end;
+  }
+
+  .topbar-actions .theme-picker {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
 }
 
 .select {
@@ -485,10 +614,16 @@ kbd {
 }
 
 .slice-label {
+  --wom-numbered-size: 6px;
   fill: var(--wom-slice-text);
   font-family: var(--wom-font);
   font-weight: var(--wom-weight-bold);
   pointer-events: none;
+}
+
+/* For high contrast only, at the end of this file. */
+.slice-number {
+  display: none;
 }
 
 .wheel-hub {
@@ -541,6 +676,103 @@ kbd {
   .confetti {
     display: none;
   }
+}
+
+/* ---- Shortcuts help ---- */
+
+.help {
+  width: min(32rem, 100% - 2 * var(--wom-space-4));
+  max-height: calc(100% - 2 * var(--wom-space-4));
+  overflow-y: auto;
+  padding: 0 var(--wom-space-5) var(--wom-space-5);
+  border: 1px solid var(--wom-border);
+  border-radius: var(--wom-radius-md);
+  background: var(--wom-surface);
+  color: var(--wom-text);
+}
+
+.help[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.help::backdrop {
+  background: var(--wom-backdrop);
+}
+
+/* Room for the whole list: the rows mustn't be squeezed to fit, the dialog scrolls. */
+.help > * {
+  flex: none;
+}
+
+/* Stays in sight while the list scrolls. */
+.help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wom-space-3);
+  position: sticky;
+  top: 0;
+  padding: var(--wom-space-4) 0;
+  background: var(--wom-surface);
+}
+
+.help-title {
+  font-size: var(--wom-text-lg);
+  font-weight: var(--wom-weight-bold);
+}
+
+.help-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.help-table th,
+.help-table td {
+  padding: var(--wom-space-2) var(--wom-space-2) var(--wom-space-2) 0;
+  border-bottom: 1px solid var(--wom-border);
+  font-weight: var(--wom-weight-regular);
+  text-align: left;
+  vertical-align: top;
+}
+
+.help-where {
+  display: block;
+  color: var(--wom-text-muted);
+  font-size: var(--wom-text-sm);
+}
+
+/* ---- Update prompt: over the page, so that nothing moves when it arrives ---- */
+
+.update-slot {
+  display: flex;
+  justify-content: flex-end;
+  position: fixed;
+  z-index: 2;
+  right: var(--wom-space-4);
+  bottom: var(--wom-space-4);
+  left: var(--wom-space-4);
+  pointer-events: none;
+}
+
+.update-card {
+  max-width: 26rem;
+  max-height: 70vh;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+
+.update-failed:empty {
+  position: absolute;
+}
+
+/* What the prompt lies over can still be scrolled out from under it, also by moving focus there. */
+html:has(.update-card) {
+  scroll-padding-bottom: 20rem;
+}
+
+.board:has(.update-card) .footer {
+  padding-bottom: 20rem;
 }
 
 /* ---- Buttons ---- */
@@ -772,6 +1004,11 @@ kbd {
   height: 0.875rem;
   flex: none;
   border-radius: var(--wom-radius-pill);
+}
+
+/* The newer themes have slice colours close to their dark surfaces, so there a ring marks out the swatch. */
+[data-theme='dark']:not([data-palette='classic']) .swatch[data-color] {
+  box-shadow: 0 0 0 1px var(--wom-text-muted);
 }
 
 .option-text,
@@ -1073,4 +1310,110 @@ kbd {
 .undo-status + .option-list,
 .undo-status + .history-list {
   margin-top: calc(var(--wom-space-2) * -1);
+}
+
+/*
+ * ---- High contrast ----
+ * Colour can't be relied on, so each slice's label starts with a number, and its row in the list shows the same one.
+ */
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  .slice-number {
+    display: inline;
+  }
+
+  .slice-label {
+    font-size: var(--wom-numbered-size);
+  }
+
+  .slice {
+    stroke-width: 1.5;
+  }
+
+  .swatch[data-number] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid var(--wom-text);
+    background: var(--wom-surface);
+    color: var(--wom-text);
+    font-size: var(--wom-text-sm);
+    font-weight: var(--wom-weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .swatch[data-number]::before {
+    content: attr(data-number);
+  }
+
+  .command-bar-input[aria-invalid='true'] {
+    border-width: 2px;
+    border-style: dashed;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .app[data-theme] {
+    --wom-border: var(--wom-text-muted);
+  }
+
+  :focus-visible {
+    outline-width: 4px;
+  }
+}
+
+/*
+ * Forced colours leave SVG drawings as they were and turn backgrounds into the page's own, which would leave the wheel
+ * in the app's colours and lose the swatches and the confetti. Everything here uses the system's colours.
+ */
+@media (forced-colors: active) {
+  .slice[data-color],
+  .slice-empty {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .slice-label,
+  .wheel-hub,
+  .wheel-pointer,
+  .brand-mark-rim {
+    fill: CanvasText;
+  }
+
+  .wheel-pointer {
+    stroke: Canvas;
+  }
+
+  .confetti-piece[data-color] {
+    background: CanvasText;
+  }
+
+  /* A row of its own colour would be the page's: the number is what ties it to its slice. */
+  .swatch[data-number] {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  /* The filled button is told apart by its border; its own colours would not be kept. */
+  .button-primary,
+  .button-primary:hover:not(:disabled) {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  /* Gives the unframed × an edge, which forced colours draw. */
+  .icon-button {
+    border: 1px solid transparent;
+  }
+
+  .button:disabled,
+  .icon-button:disabled {
+    border-color: GrayText;
+    color: GrayText;
+    opacity: 1;
+  }
 }

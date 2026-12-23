@@ -23,6 +23,7 @@ import { retireOldKeys } from './storage/old-keys';
   host: {
     class: 'app',
     '[attr.data-theme]': 'resolvedTheme()',
+    '[attr.data-palette]': 'palette()',
   },
 })
 export class App {
@@ -38,6 +39,8 @@ export class App {
     if (theme !== 'system') return theme;
     return this.systemDark() ? 'dark' : 'light';
   });
+
+  protected readonly palette = computed(() => this.settingsStore?.settings().palette ?? 'classic');
 
   /** The old keys are dealt with before anything reads storage (ADR 0006). */
   private start(): SettingsStore {
