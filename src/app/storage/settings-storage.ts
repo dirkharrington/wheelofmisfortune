@@ -2,6 +2,7 @@ import { isRecord } from '../domain/options';
 import {
   DEFAULT_SETTINGS,
   SPIN_LENGTHS_MS,
+  type Palette,
   type Settings,
   type SpinLength,
   type ThemePreference,
@@ -14,6 +15,10 @@ export const MAX_STORED_LENGTH = 4096;
 
 export function isTheme(value: unknown): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark';
+}
+
+function isPalette(value: unknown): value is Palette {
+  return value === 'classic' || value === 'ocean' || value === 'forest';
 }
 
 function isSpinLength(value: unknown): value is SpinLength {
@@ -47,7 +52,7 @@ export function readSettings(storage: Storage | null): Settings {
     const raw = storage.getItem(SETTINGS_KEY);
     const stored = parseObject(raw, MAX_STORED_LENGTH);
     const theme = raw === null ? oldTheme(storage) : stored['theme'];
-    const { spinLength, sound, volume, confetti } = stored as Partial<
+    const { spinLength, sound, volume, confetti, palette } = stored as Partial<
       Record<keyof Settings, unknown>
     >;
     // Each field on its own, so one bad value doesn't lose the others.
@@ -57,6 +62,7 @@ export function readSettings(storage: Storage | null): Settings {
       sound: typeof sound === 'boolean' ? sound : DEFAULT_SETTINGS.sound,
       volume: isVolume(volume) ? volume : DEFAULT_SETTINGS.volume,
       confetti: typeof confetti === 'boolean' ? confetti : DEFAULT_SETTINGS.confetti,
+      palette: isPalette(palette) ? palette : DEFAULT_SETTINGS.palette,
     };
   } catch {
     return DEFAULT_SETTINGS;

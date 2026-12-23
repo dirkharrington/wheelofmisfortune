@@ -1,5 +1,8 @@
 export type ThemePreference = 'system' | 'light' | 'dark';
 
+/** A colour theme, with a light and a dark form (styles.css). */
+export type Palette = 'classic' | 'ocean' | 'forest';
+
 export type SpinLength = 'none' | 'short' | 'normal' | 'long';
 
 /** How long a spin animates (ms). Reduced motion means 0 whatever is chosen. */
@@ -18,6 +21,7 @@ export interface Settings {
   /** Per cent: 10 to 100 in tens. */
   readonly volume: number;
   readonly confetti: boolean;
+  readonly palette: Palette;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -26,4 +30,5 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: false,
   volume: 50,
   confetti: false,
+  palette: 'classic',
 };

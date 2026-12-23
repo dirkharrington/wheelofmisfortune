@@ -1,8 +1,8 @@
 /*
  * Every style in the app (ADR 0002: components carry none, so the CSP needs no 'unsafe-inline').
  * Colours, spacing and type come only from the tokens below; tests/policy.test.mjs fails on a colour literal anywhere
- * else. Light tokens are the default; [data-theme='dark'] on the app host switches them.
- * Slice colours keep white labels at a contrast of at least 4.5:1 in both themes.
+ * else. Light tokens are the default; [data-theme='dark'] on the app host switches them, and [data-palette] picks another
+ * colour theme. Slice colours keep white labels at a contrast of at least 4.5:1 in every one.
  */
 
 :root,
@@ -44,6 +44,109 @@
   --wom-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 30%);
   --wom-backdrop: rgb(0 0 0 / 65%);
   color-scheme: dark;
+}
+
+/* The other colour themes. Each has every colour token classic has; tests/policy.test.mjs checks their contrast. */
+[data-palette='ocean'] {
+  --wom-slice-0: #1576d1;
+  --wom-slice-1: #00312c;
+  --wom-slice-2: #612286;
+  --wom-slice-3: #00321d;
+  --wom-slice-4: #1f5574;
+  --wom-slice-5: #866b2e;
+  --wom-slice-6: #3a1e2e;
+  --wom-slice-7: #2f5966;
+  --wom-slice-text: #ffffff;
+  --wom-slice-stroke: #ffffff;
+}
+
+[data-palette='ocean'][data-theme='light'] {
+  --wom-bg: #eef5f7;
+  --wom-surface: #ffffff;
+  --wom-surface-sunken: #e2eef2;
+  --wom-text: #0f2029;
+  --wom-text-muted: #46606b;
+  --wom-border: #c2d6dd;
+  --wom-accent: #005a7a;
+  --wom-accent-hover: #00465f;
+  --wom-on-accent: #ffffff;
+  --wom-focus: #5b2bb5;
+  --wom-error: #9b2226;
+  --wom-hub: #0f2029;
+  --wom-pointer: #0f2029;
+  --wom-rim: #0f2029;
+  --wom-shadow: 0 1px 2px rgb(15 32 41 / 8%), 0 8px 24px rgb(15 32 41 / 8%);
+  --wom-backdrop: rgb(15 32 41 / 50%);
+}
+
+[data-palette='ocean'][data-theme='dark'] {
+  --wom-bg: #0c1519;
+  --wom-surface: #142127;
+  --wom-surface-sunken: #101b20;
+  --wom-text: #e6f1f4;
+  --wom-text-muted: #9fbac4;
+  --wom-border: #2c434c;
+  --wom-accent: #6fd0ee;
+  --wom-accent-hover: #9fe0f5;
+  --wom-on-accent: #05222c;
+  --wom-focus: #d8b4ff;
+  --wom-error: #ff9c94;
+  --wom-hub: #e6f1f4;
+  --wom-pointer: #e6f1f4;
+  --wom-rim: #e6f1f4;
+  --wom-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 30%);
+  --wom-backdrop: rgb(0 0 0 / 65%);
+}
+
+[data-palette='forest'] {
+  --wom-slice-0: #0b3022;
+  --wom-slice-1: #8a7056;
+  --wom-slice-2: #48510b;
+  --wom-slice-3: #bf4e70;
+  --wom-slice-4: #5c4f09;
+  --wom-slice-5: #1e7f80;
+  --wom-slice-6: #c44c13;
+  --wom-slice-7: #732d77;
+  --wom-slice-text: #ffffff;
+  --wom-slice-stroke: #ffffff;
+}
+
+[data-palette='forest'][data-theme='light'] {
+  --wom-bg: #f2f4ec;
+  --wom-surface: #ffffff;
+  --wom-surface-sunken: #e8ecdf;
+  --wom-text: #182116;
+  --wom-text-muted: #505c4a;
+  --wom-border: #cbd4c1;
+  --wom-accent: #2f5d2a;
+  --wom-accent-hover: #22461f;
+  --wom-on-accent: #ffffff;
+  --wom-focus: #1d4e89;
+  --wom-error: #9b2226;
+  --wom-hub: #182116;
+  --wom-pointer: #182116;
+  --wom-rim: #182116;
+  --wom-shadow: 0 1px 2px rgb(24 33 22 / 8%), 0 8px 24px rgb(24 33 22 / 8%);
+  --wom-backdrop: rgb(24 33 22 / 50%);
+}
+
+[data-palette='forest'][data-theme='dark'] {
+  --wom-bg: #10150f;
+  --wom-surface: #1a2118;
+  --wom-surface-sunken: #151b13;
+  --wom-text: #edf3e8;
+  --wom-text-muted: #adbba4;
+  --wom-border: #323e2e;
+  --wom-accent: #9bd17f;
+  --wom-accent-hover: #b8e0a3;
+  --wom-on-accent: #0e1f08;
+  --wom-focus: #ffd27a;
+  --wom-error: #ff9c8f;
+  --wom-hub: #edf3e8;
+  --wom-pointer: #edf3e8;
+  --wom-rim: #edf3e8;
+  --wom-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 30%);
+  --wom-backdrop: rgb(0 0 0 / 65%);
 }
 
 :root {
@@ -211,6 +314,19 @@ kbd {
   gap: var(--wom-space-2);
   color: var(--wom-text-muted);
   font-size: var(--wom-text-sm);
+}
+
+/* On a narrow phone the names go above the fields, so that both and the button stay on one line. */
+@media (max-width: 30rem) {
+  .topbar-actions {
+    align-items: flex-end;
+  }
+
+  .topbar-actions .theme-picker {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
 }
 
 .select {
@@ -881,6 +997,11 @@ html:has(.update-card) {
   height: 0.875rem;
   flex: none;
   border-radius: var(--wom-radius-pill);
+}
+
+/* The newer themes have slice colours close to their dark surfaces, so there a ring marks out the swatch. */
+[data-theme='dark']:not([data-palette='classic']) .swatch[data-color] {
+  box-shadow: 0 0 0 1px var(--wom-text-muted);
 }
 
 .option-text,

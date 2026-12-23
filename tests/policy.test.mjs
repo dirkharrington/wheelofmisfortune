@@ -103,20 +103,148 @@ function luminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-test('slice labels meet WCAG AA contrast on every slice colour (axe cannot see the SVG fill)', () => {
-  const css = read(join(repo, 'src/styles.css'));
-  const token = (name) => {
-    const values = [...css.matchAll(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})\\b`, 'gi'))].map(
-      (m) => m[1],
-    );
-    assert.equal(values.length, 1, `--${name} should be defined once, as #rrggbb`);
-    return values[0];
+const PALETTES = ['classic', 'ocean', 'forest'];
+const THEMES = ['light', 'dark'];
+
+/** The colour tokens of each palette in each theme, as the cascade in styles.css would settle them. */
+function colourTokens() {
+  const css = read(join(repo, 'src/styles.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = new Map();
+  for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const tokens = [...body.matchAll(/--(wom-[a-z0-9-]+):\s*(#[0-9a-f]{6})\s*;/gi)];
+    if (tokens.length === 0) continue;
+    const name = selector.replace(/\s+/g, '');
+    assert.ok(!rules.has(name), `${name} sets colours twice`);
+    rules.set(name, Object.fromEntries(tokens.map(([, token, value]) => [token, value])));
+  }
+  const rule = (name) => {
+    assert.ok(rules.has(name), `no colours for ${name}`);
+    return rules.get(name);
   };
-  const text = luminance(token('wom-slice-text'));
-  for (let i = 0; i < 8; i++) {
-    const fill = luminance(token(`wom-slice-${i}`));
-    const ratio = (Math.max(text, fill) + 0.05) / (Math.min(text, fill) + 0.05);
-    assert.ok(ratio >= 4.5, `--wom-slice-${i} gives the labels ${ratio.toFixed(2)}:1, below 4.5:1`);
+  const classic = {
+    light: { ...rule(':root'), ...rule(":root,[data-theme='light']") },
+    dark: { ...rule(':root'), ...rule("[data-theme='dark']") },
+  };
+  const all = PALETTES.flatMap((palette) =>
+    THEMES.map((theme) => {
+      const own =
+        palette === 'classic'
+          ? classic[theme]
+          : {
+              ...rule(`[data-palette='${palette}']`),
+              ...rule(`[data-palette='${palette}'][data-theme='${theme}']`),
+            };
+      // A missing token would quietly show classic's colour.
+      assert.deepEqual(
+        Object.keys(own).sort(),
+        Object.keys(classic.light).sort(),
+        `${palette} ${theme} lacks a colour token, or has one of its own`,
+      );
+      return { name: `${palette} ${theme}`, palette, tokens: own };
+    }),
+  );
+  // Nothing else sets a colour: each rule with one is one of those above.
+  assert.equal(rules.size, 3 + (PALETTES.length - 1) * 3, [...rules.keys()].join(' '));
+  return all;
+}
+
+const ratio = (a, b) => {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+};
+
+test('the palettes the test knows are the ones the app has', () => {
+  const settings = read(join(repo, 'src/app/domain/settings.ts'));
+  const names = /export type Palette = ([^;]+);/.exec(settings)?.[1].match(/[a-z]+/g);
+  assert.deepEqual(names, PALETTES);
+});
+
+test('every palette, light and dark, meets WCAG AA contrast (axe cannot see the SVG fills)', () => {
+  const surfaces = ['bg', 'surface', 'surface-sunken'];
+  const slices = Array.from({ length: 8 }, (_, i) => `slice-${i}`);
+  const needed = [
+    // Text, muted text and errors; links and the result are in the accent colour.
+    ...['text', 'text-muted', 'error', 'accent'].map((ink) => [ink, surfaces, 4.5]),
+    // The filled button. The others have the text colour on a surface.
+    ['on-accent', ['accent', 'accent-hover'], 4.5],
+    ['focus', surfaces, 3],
+    ['pointer', ['bg', 'surface'], 3],
+    ['hub', ['bg'], 3],
+    ['rim', ['bg'], 3],
+    ['slice-text', slices, 4.5],
+    ['slice-stroke', slices, 3],
+  ];
+  for (const { name, tokens } of colourTokens()) {
+    for (const [ink, grounds, least] of needed) {
+      for (const ground of grounds) {
+        const found = ratio(tokens[`wom-${ink}`], tokens[`wom-${ground}`]);
+        assert.ok(found >= least, `${name}: ${ink} on ${ground} is ${found.toFixed(2)}:1`);
+      }
+    }
+  }
+});
+
+/** A colour as someone with that kind of colour blindness sees it (Machado 2009), in OKLab. */
+function seen(hex, matrix) {
+  const rgb = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const [r, g, b] = matrix.map((row) =>
+    Math.min(1, Math.max(0, row[0] * rgb[0] + row[1] * rgb[1] + row[2] * rgb[2])),
+  );
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+const VISION = {
+  usual: [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ],
+  protanopia: [
+    [0.152286, 1.052583, -0.204868],
+    [0.114503, 0.786281, 0.099216],
+    [-0.003882, -0.048116, 1.051998],
+  ],
+  deuteranopia: [
+    [0.367322, 0.860646, -0.227968],
+    [0.280085, 0.672501, 0.047413],
+    [-0.01182, 0.04294, 0.968881],
+  ],
+  tritanopia: [
+    [1.255528, -0.076749, -0.178779],
+    [-0.078411, 0.930809, 0.147602],
+    [0.004733, 0.691367, 0.3039],
+  ],
+};
+
+test('neighbouring slices are told apart, also with colour blindness', () => {
+  // Which colours can touch, for any number of slices (domain/wheel-geometry.ts): each and the next, any of them and the
+  // first where the wheel closes, and the second one standing in there for the first.
+  const pairs = [[1, 7]];
+  for (let i = 1; i < 8; i++) pairs.push([i - 1, i], [0, i]);
+  for (const { name, palette, tokens } of colourTokens()) {
+    // Classic is kept as it has always been; its closest pair is what eight dark colours picked by eye came to, and the
+    // white line between slices does the telling apart there. The newer ones were picked for this.
+    const least = palette === 'classic' ? 0.01 : 0.12;
+    for (const [vision, matrix] of Object.entries(VISION)) {
+      for (const [a, b] of pairs) {
+        const [x, y] = [a, b].map((i) => seen(tokens[`wom-slice-${i}`], matrix));
+        const apart = Math.hypot(...x.map((value, i) => value - y[i]));
+        assert.ok(
+          apart >= least,
+          `${name}, ${vision}: slices ${a} and ${b} are ${apart.toFixed(3)}`,
+        );
+      }
+    }
   }
 });
 

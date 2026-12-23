@@ -32,7 +32,7 @@ offline, remembers your wheel, and needs no account.
   undone. It lasts until the next change to the options (or the next result), or a reload.
 - **Misfortune mode.** Optionally remove the winner after each spin, until nobody is left to blame.
 - **Recent results.** The last 10 winners, newest first.
-- **Light, Dark or System theme.**
+- **Light, Dark or System theme,** in Classic, Ocean or Forest colours.
 - **High contrast.** With forced colours (Windows contrast themes) the wheel takes your system's colours, and when you
   ask for more contrast or force colours, each slice and its row in the list carry the same number.
 - **Offline and installable.** Once loaded, it works with no network and can be installed as an app.

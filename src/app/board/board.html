@@ -26,6 +26,19 @@
         }
       </select>
     </label>
+    <label class="theme-picker palette-picker">
+      <span class="theme-picker-label">Colours</span>
+      <select class="select" (change)="onPaletteChange($event)">
+        @for (palette of palettes; track palette.value) {
+        <option
+          [value]="palette.value"
+          [selected]="settingsStore.settings().palette === palette.value"
+        >
+          {{ palette.label }}
+        </option>
+        }
+      </select>
+    </label>
     <button
       #helpButton
       type="button"

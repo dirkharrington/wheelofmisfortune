@@ -116,6 +116,11 @@ export class Board {
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ] as const;
+  protected readonly palettes = [
+    { value: 'classic', label: 'Classic' },
+    { value: 'ocean', label: 'Ocean' },
+    { value: 'forest', label: 'Forest' },
+  ] as const;
   protected readonly spinLengths = [
     { value: 'none', label: 'None' },
     { value: 'short', label: 'Short' },
@@ -308,6 +313,12 @@ export class Board {
     const value = (event.target as HTMLSelectElement).value;
     const theme = this.themes.find((choice) => choice.value === value)?.value;
     if (theme) this.settingsStore.set({ theme });
+  }
+
+  protected onPaletteChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const palette = this.palettes.find((choice) => choice.value === value)?.value;
+    if (palette) this.settingsStore.set({ palette });
   }
 
   protected onSpinLengthChange(event: Event): void {
