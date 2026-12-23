@@ -1,15 +1,15 @@
 import { test as base, expect, type Page } from '@playwright/test';
 
 /**
- * Every test fails on a CSP violation or an uncaught page error (ADR 0002). Each test starts on a fresh page with
- * empty storage (Playwright gives every test its own browser context).
+ * Every test fails on a CSP or Trusted Types violation, a failed service worker registration or an uncaught page error
+ * (ADR 0002). Each test starts on a fresh page with empty storage (Playwright gives every test its own browser context).
  */
 export const test = base.extend<{ guard: undefined }>({
   guard: [
     async ({ page }, use) => {
       const problems: string[] = [];
       page.on('console', (message) => {
-        if (/Content Security Policy|Refused to/i.test(message.text()))
+        if (/Content Security Policy|Refused to|requires 'Trusted|NG05604/i.test(message.text()))
           problems.push(message.text());
       });
       page.on('pageerror', (error) => problems.push(error.message));

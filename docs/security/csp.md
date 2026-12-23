@@ -9,7 +9,7 @@ equals it exactly; `tests/policy.test.mjs` checks the same against `src/index.pr
 block in the file. A change here needs the same change in `src/index.prod.html` and a review by devsecops.
 
 ```text
-default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'; upgrade-insecure-requests
+default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types angular wom-service-worker; upgrade-insecure-requests
 ```
 
 ## Why each directive
@@ -27,6 +27,8 @@ default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-sr
 | `base-uri 'self'` | Angular needs `<base href="/wheelofmisfortune/">` for the Pages sub-path, so `'none'` (chronograph's value) can't be used. `'self'` still stops an injected `<base>` pointing elsewhere. |
 | `form-action 'none'` | The option bar is a `<form>` for Enter-to-submit, but the app cancels the submit; nothing is ever posted. |
 | `object-src 'none'` | No plugins. |
+| `require-trusted-types-for 'script'` | Browsers with Trusted Types refuse plain text wherever it could run as script or be parsed as HTML (`innerHTML`, a script's address), so a slip like that fails instead of running. Older browsers ignore it. |
+| `trusted-types angular wom-service-worker` | The only two policies that may exist. `angular` is the framework's own, for its compiled templates; `angular#unsafe-bypass` is left out on purpose. `wom-service-worker` (`src/app/platform/service-worker-script.ts`) always answers `ngsw-worker.js`: Angular registers its service worker with plain text, which would be refused, and offline use would stop without a visible error. |
 | `upgrade-insecure-requests` | Any `http:` subresource URL is fetched as `https:`. |
 
 `frame-ancestors` can't be set from a meta element, so clickjacking protection depends on the host, and
