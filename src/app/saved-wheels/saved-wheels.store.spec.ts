@@ -766,6 +766,26 @@ describe('SavedWheelsStore', () => {
       expect(wheels.options()).toEqual(defaults);
     });
 
+    it('keeps a mode set by hand after loads that ended where they began', () => {
+      const { saved, load, toggle, wheels } = start(on('A', 'a'), off('Off', 'a'));
+      load('A');
+      load('Off');
+      toggle(true);
+      expect(saved.undo()).toStrictEqual({ ok: true, action: 'load-undone', name: 'Off' });
+      expect(wheels.eliminate()).toBe(true);
+      expect(wheels.options()).toEqual(defaults);
+    });
+
+    it('does not put back options from before an edit that came between two loads', () => {
+      const { saved, load, wheels } = start(wheel('A', 'a'), on('Edited', 'a', 'b'));
+      load('A');
+      wheels.add('b');
+      const edited = wheels.options();
+      expect(load('Edited')).toMatchObject({ eliminate: true });
+      expect(saved.undo()).toMatchObject({ eliminate: false });
+      expect(wheels.options()).toBe(edited);
+    });
+
     it('goes back to the mode between two loads that changed only the mode', () => {
       const { saved, load, wheels } = start(same('On', true), same('Off', false));
       load('On');

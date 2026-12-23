@@ -250,17 +250,20 @@ export class SavedWheels {
       this.focusAfterRender(() => this.importButton());
       return;
     }
-    let text = `Restored "${result.name}".`;
-    if (result.action === 'load-undone') {
-      const said: string[] = [];
-      // An undo of the mode alone leaves the options where they are.
-      if (this.wheelStore.options() !== options) said.push('Your earlier options are back.');
-      if (result.eliminate !== undefined) {
-        said.push(`Misfortune mode is ${result.eliminate ? 'on' : 'off'} again.`);
-      }
-      text = said.join(' ');
+    const { eliminate } = result;
+    // An undo of the mode alone leaves the options where they are.
+    const back = this.wheelStore.options() === options ? '' : 'Your earlier options are back.';
+    if (result.action !== 'load-undone') {
+      this.outcome.set({ text: `Restored "${result.name}".`, error: false });
+    } else if (eliminate === undefined) {
+      this.outcome.set({ text: back, error: false });
+    } else {
+      this.outcome.set({
+        text: `${back} Misfortune mode is ${eliminate ? 'on' : 'off'} again.`.trim(),
+        error: false,
+        mode: { is: eliminate, otherwise: back },
+      });
     }
-    this.outcome.set({ text, error: false });
     this.focusAfterRender(() => this.loadButton(result.name));
   }
 

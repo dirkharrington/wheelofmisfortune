@@ -36,10 +36,12 @@ export function parseResults(raw: string | null): HistoryEntry[] {
     return [];
   }
   if (!isRecord(value) || !Array.isArray(value['results'])) return [];
-  return value['results']
-    .filter(isHistoryEntry)
-    .slice(0, MAX_RESULTS)
-    .map((entry) => ({ label: entry.label, atMs: entry.atMs }));
+  const results: HistoryEntry[] = [];
+  for (const entry of value['results'] as unknown[]) {
+    if (results.length === MAX_RESULTS) break;
+    if (isHistoryEntry(entry)) results.push({ label: entry.label, atMs: entry.atMs });
+  }
+  return results;
 }
 
 /**

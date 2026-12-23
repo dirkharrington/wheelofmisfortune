@@ -334,7 +334,10 @@ export function encodeQr(text: string, mask?: QrMask): QrCode | null {
     const lengthBits = version < 10 ? 8 : 16;
     const total = totalCodewords(version);
     return { version, lengthBits, total, ec, count, capacity: total - ec * count };
-  }).find(({ lengthBits, capacity }) => 4 + lengthBits + bytes.length * 8 <= capacity * 8);
+  }).find(
+    ({ lengthBits, capacity }) =>
+      bytes.length <= MAX_QR_BYTES && 4 + lengthBits + bytes.length * 8 <= capacity * 8,
+  );
   if (fits === undefined) return null;
 
   const data = dataCodewords(bytes, fits.lengthBits, fits.capacity);

@@ -98,6 +98,18 @@ export default tseslint.config(
           'matchMedia',
         ].map((name) => ({ name, message: 'Reach the browser through PLATFORM (platform.ts).' })),
       ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              // Anchored, so that our own domain/qr is allowed.
+              regex: '^qr(/|$)|/node_modules/',
+              message: 'The qr package is for specs and e2e only (ADR 0010).',
+            },
+          ],
+        },
+      ],
     },
   },
   {
