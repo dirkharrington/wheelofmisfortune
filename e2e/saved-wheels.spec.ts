@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  clearAll,
   WHEELS_KEY,
   expect,
   openApp,
@@ -26,7 +27,7 @@ test.describe('saved wheels', () => {
     await expect(field(page)).toHaveValue('');
     await expect(field(page)).toBeFocused();
 
-    await button(page, 'Clear all').click();
+    await clearAll(page);
     await page.reload();
     await expect(savedNames(page)).toHaveText(['Chores']);
     await button(page, 'Load Chores').click();
@@ -45,6 +46,9 @@ test.describe('saved wheels', () => {
     await field(page).fill('Chores');
     await button(page, 'Save').tap();
     await button(page, 'Clear all').tap();
+    await expect(
+      page.locator('wom-option-list').getByRole('button', { name: 'Undo' }),
+    ).toBeFocused();
     await button(page, 'Load Chores').tap();
     await expect(optionItems(page)).toHaveCount(6);
     await button(page, 'Delete saved wheel Chores').tap();
@@ -236,7 +240,7 @@ test.describe('saved wheels', () => {
     await expect(status(page)).toHaveText('You can keep 10 wheels at most. Delete one first.');
     await expect(savedNames(page)).toHaveCount(10);
 
-    await button(page, 'Clear all').click();
+    await clearAll(page);
     await saveWheel(page, 'Nothing');
     await expect(status(page)).toHaveText('Add an option to the wheel before saving it.');
   });

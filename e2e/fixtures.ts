@@ -73,5 +73,5 @@ export function savedNames(page: Page) {
 /** Clears the options and waits for focus to reach Undo, so what is typed next doesn't race it. */
 export async function clearAll(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Clear all' }).click();
-  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+  await expect(page.locator('wom-option-list').getByRole('button', { name: 'Undo' })).toBeFocused();
 }

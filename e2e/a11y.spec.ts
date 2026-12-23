@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, openApp, result, saveWheel, test } from './fixtures';
+import { clearAll, expect, openApp, result, saveWheel, test } from './fixtures';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -74,7 +74,7 @@ test.describe('accessibility (axe)', () => {
 
   test('empty wheel', async ({ page }) => {
     await openApp(page);
-    await page.getByRole('button', { name: 'Clear all' }).click();
+    await clearAll(page);
     await expectNoViolations(page);
   });
 
@@ -84,7 +84,7 @@ test.describe('accessibility (axe)', () => {
       await openApp(page);
       await page.getByRole('button', { name: 'Spin' }).click();
       await page.getByRole('button', { name: 'Clear history' }).click();
-      await page.getByRole('button', { name: 'Clear all' }).click();
+      await clearAll(page);
       await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(2);
       await expectNoViolations(page);
     });
