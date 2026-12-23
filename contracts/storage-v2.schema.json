@@ -23,7 +23,7 @@
       "type": "array",
       "maxItems": 10,
       "x-data-class": "public",
-      "description": "Most recent first.",
+      "description": "Most recent first. From 7.1 on, the newest 10 of up to 100 results; the rest are in wheelofmisfortune:results:v1 (results.schema.json). Never more than 10: earlier releases drop a longer list whole.",
       "items": {
         "type": "object",
         "additionalProperties": false,

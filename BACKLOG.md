@@ -1,18 +1,25 @@
 # Backlog
 
 Features not built yet, grouped so that each group is one stack of pull requests, one security review and one deploy.
-Groups 1 to 6 are done: safety net, design, better options, lists and sharing, draws and show, look and access. What is
-left is under "Later" and isn't grouped or designed yet.
+Groups 1 to 6 are done: safety net, design, better options, lists and sharing, draws and show, look and access. Group 7 is
+designed and comes next. What is under "Later" isn't grouped or designed yet.
 
 **Size:** S = a few files. M = one area with new tests. L = several areas. Each row is one pull request, stacked in the
 order shown. The riskiest is last where possible, so it can be dropped without touching the rest.
 
+## Group 7: Results and sharing
+
+Design: `docs/adr/0010-results-saved-mode-and-qr-code.md`. Tasks and checks: `docs/plans/group-7.md`.
+
+| PR | Feature | Size | Done when |
+|---|---|---|---|
+| 7.1 | Keep the last 100 results, with a count per option | M | Counts match the kept results, old results carry over, and Clear history and its Undo cover all |
+| 7.2 | Save misfortune mode with a wheel | M | Loading sets the saved mode and says so; Undo puts back the options and the mode |
+| 7.3 | QR code for a shared link | M | Another decoder reads every code back to the same link, it works offline, and a phone scans the largest |
+
 ## Later
 
 - Translations (L). They touch every string, so they would clash with every other group. Last and alone, with an ADR.
-- A QR code for a shared link.
-- Longer history with a count per option.
-- Saving misfortune mode with a wheel.
 - Hash-pinned Chromium download for the e2e jobs, as in chronograph, if the threat model needs it.
 
 **Not planned:** accounts, cloud sync and live shared wheels. The app has no backend by design.

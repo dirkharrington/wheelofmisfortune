@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:wheelofmisfortune:results:1",
+  "title": "localStorage key wheelofmisfortune:results:v1",
+  "description": "ADR 0010, added by 7.1. The last 100 results, written only while there are more than 10; otherwise the key is removed. The newest 10 are also in wheelofmisfortune:v2, which wins when the two differ. Readers skip a damaged entry, ignore properties they don't know and stop at 100.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["results"],
+  "properties": {
+    "results": {
+      "type": "array",
+      "minItems": 11,
+      "maxItems": 100,
+      "x-data-class": "public",
+      "description": "Most recent first.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "atMs"],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "x-data-class": "public",
+            "description": "The option's name when it won. The same rules as a stored option's label."
+          },
+          "atMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8640000000000000,
+            "x-data-class": "public",
+            "description": "Epoch milliseconds from Platform.now(). The maximum is the last moment a Date can hold."
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "results": [
+        { "label": "dishes", "atMs": 1700000011000 },
+        { "label": "trash", "atMs": 1700000010000 },
+        { "label": "dishes", "atMs": 1700000009000 },
+        { "label": "laundry", "atMs": 1700000008000 },
+        { "label": "trash", "atMs": 1700000007000 },
+        { "label": "dishes", "atMs": 1700000006000 },
+        { "label": "laundry", "atMs": 1700000005000 },
+        { "label": "dishes", "atMs": 1700000004000 },
+        { "label": "trash", "atMs": 1700000003000 },
+        { "label": "laundry", "atMs": 1700000002000 },
+        { "label": "dishes", "atMs": 1700000001000 }
+      ]
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 - Status: **Accepted** (2026-12-22, by the user)
 - Date: 2026-12-22
 - Builds on: ADR 0006 (option model). Replaces the last line of ADR 0004 ("never leave the device")
+- ADR 0010 adds the QR code, with a limit of 1,273 characters instead of the 2,900 in the last consequence
 
 ## Context
 
