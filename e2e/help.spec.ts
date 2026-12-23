@@ -40,9 +40,17 @@ test.describe('shortcuts help', () => {
     await expect(button).toBeFocused();
   });
 
-  test('closes on Esc in the presenter view, which stays', async ({ page }) => {
+  test('closes on Esc in the presenter view, which stays', async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
     await openApp(page);
     await page.getByRole('button', { name: 'Presenter view' }).click();
+    // An Esc while the browser is still on its way to full screen would be about that. iPhones have none (ADR 0009).
+    if (browserName !== 'webkit' || !isMobile) {
+      await page.waitForFunction(() => document.fullscreenElement !== null);
+    }
     const spin = page.getByRole('button', { name: 'Spin', exact: true });
     await expect(spin).toBeFocused();
     await page.keyboard.press('?');

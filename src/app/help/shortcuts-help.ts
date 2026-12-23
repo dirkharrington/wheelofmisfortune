@@ -40,6 +40,8 @@ export class ShortcutsHelp {
     if (!this.state()) return false;
     this.state.set(false);
     this.dialog().nativeElement.close();
+    // With nothing to give the focus back to, Safari leaves it on this hidden button, where Space does nothing.
+    this.closeButton().nativeElement.blur();
     this.closed.emit();
     return true;
   }

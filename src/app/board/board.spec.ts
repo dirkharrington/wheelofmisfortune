@@ -129,6 +129,15 @@ describe('Board', () => {
       expect(document.activeElement).toBe(present);
     });
 
+    it('leaves nothing hidden with the focus when nothing had it, so Space spins', async () => {
+      const { press, store } = await app();
+      await press('?');
+      await press('Escape');
+      expect(document.activeElement).toBe(document.body);
+      await press(' ', document.activeElement as HTMLElement);
+      expect(store.spinning()).toBe(true);
+    });
+
     it('goes to its button when what had focus is gone', async () => {
       const { find, button, press, store, fixture } = await app();
       const remove = find('.icon-button');
