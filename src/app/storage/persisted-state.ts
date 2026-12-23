@@ -108,15 +108,16 @@ export function readState(storage: Storage | null): PersistedState | null {
   }
 }
 
+/** The stored form of the state. */
+export function serializeState({ options, eliminate, history }: PersistedState): string {
+  return JSON.stringify({ options: options.map(writeOption), eliminate, history });
+}
+
 /** Never throws. Returns false when nothing could be stored (no storage, quota, blocked). */
 export function writeState(storage: Storage | null, state: PersistedState): boolean {
   if (storage === null) return false;
-  const { options, eliminate, history } = state;
   try {
-    storage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ options: options.map(writeOption), eliminate, history }),
-    );
+    storage.setItem(STORAGE_KEY, serializeState(state));
     return true;
   } catch {
     return false;

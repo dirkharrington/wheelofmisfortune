@@ -1047,7 +1047,35 @@ describe('App', () => {
     });
   });
 
+  describe('old storage', () => {
+    it('moves over before the stores read, and goes on the next start', async () => {
+      platform.storage?.setItem(
+        'wheelofmisfortune:v1',
+        JSON.stringify({ options: ['old'], eliminate: false, history: [], theme: 'dark' }),
+      );
+      const { host, store } = await setup();
+      expect(labelsOf(store.options())).toEqual(['old']);
+      expect(host.getAttribute('data-theme')).toBe('dark');
+      expect(platform.storage?.getItem('wheelofmisfortune:v1')).not.toBeNull();
+      TestBed.resetTestingModule();
+      const next = await setup();
+      expect(labelsOf(next.store.options())).toEqual(['old']);
+      expect(next.host.getAttribute('data-theme')).toBe('dark');
+      expect(platform.storage?.getItem('wheelofmisfortune:v1')).toBeNull();
+    });
+  });
+
   describe('inside a frame', () => {
+    it('leaves old storage as it is', async () => {
+      platform.framed = true;
+      platform.storage?.setItem('wheelofmisfortune:v1', '{"options":["a"],"theme":"dark"}');
+      const fixture = TestBed.configureTestingModule({
+        providers: [...appConfig.providers, { provide: PLATFORM, useValue: platform }],
+      }).createComponent(App);
+      await fixture.whenStable();
+      expect(platform.storage?.length).toBe(1);
+    });
+
     it('offers nothing and leaves a link where it is', async () => {
       platform.framed = true;
       platform.fragment = `${LINK_PREFIX}abc`;

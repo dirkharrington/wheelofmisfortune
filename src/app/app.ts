@@ -9,6 +9,7 @@ import {
 import { Board } from './board/board';
 import { PLATFORM } from './platform/platform';
 import { SettingsStore } from './settings/settings.store';
+import { retireOldKeys } from './storage/old-keys';
 
 /**
  * The root. Inside another site's frame it shows only the name and a way out, and creates nothing that reads storage or
@@ -28,7 +29,7 @@ export class App {
   private readonly platform = inject(PLATFORM);
   protected readonly framed = this.platform.isFramed();
   /** Null when framed: the saved theme is in storage, which a framed page leaves alone. */
-  private readonly settingsStore = this.framed ? null : inject(SettingsStore);
+  private readonly settingsStore = this.framed ? null : this.start();
   private readonly systemDark = signal(this.platform.prefersDark());
 
   /** The theme in effect: the saved preference, or the system's when that is "system". */
@@ -37,6 +38,12 @@ export class App {
     if (theme !== 'system') return theme;
     return this.systemDark() ? 'dark' : 'light';
   });
+
+  /** The old keys are dealt with before anything reads storage (ADR 0006). */
+  private start(): SettingsStore {
+    retireOldKeys(this.platform.storage);
+    return inject(SettingsStore);
+  }
 
   constructor() {
     const unsubscribe = this.platform.onColorSchemeChange(() => {

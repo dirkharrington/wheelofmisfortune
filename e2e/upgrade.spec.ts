@@ -32,35 +32,44 @@ async function openUpgraded(page: Page): Promise<void> {
   await page.reload();
 }
 
+const keys = (page: Page) => page.evaluate(() => Object.keys(localStorage).sort());
+
+const NEW_KEYS = [
+  'wheelofmisfortune:settings:v1',
+  'wheelofmisfortune:v2',
+  'wheelofmisfortune:wheels:v2',
+];
+
+async function expectOldData(page: Page): Promise<void> {
+  await expect(labels(page)).toHaveText(['dishes x2', 'trash', 'laundry']);
+  await expect(page.getByLabel(/^Misfortune mode/)).toBeChecked();
+  await expect(page.locator('.history-label')).toHaveText(['trash']);
+  await expect(savedNames(page)).toHaveText(['Chores']);
+  await expect(page.locator('wom-root')).toHaveAttribute('data-theme', 'dark');
+}
+
 test.describe('upgrade from the earlier storage', () => {
-  test('shows the old data, and writes nothing on start', async ({ page }) => {
+  test('copies the old data on the first start and removes it on the second', async ({ page }) => {
     await openUpgraded(page);
-    await expect(labels(page)).toHaveText(['dishes x2', 'trash', 'laundry']);
-    await expect(page.getByLabel(/^Misfortune mode/)).toBeChecked();
-    await expect(page.locator('.history-label')).toHaveText(['trash']);
-    await expect(savedNames(page)).toHaveText(['Chores']);
-    await expect(page.locator('wom-root')).toHaveAttribute('data-theme', 'dark');
-    expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual(
-      Object.keys(OLD).sort(),
-    );
+    await expectOldData(page);
+    expect(await keys(page)).toEqual([...Object.keys(OLD), ...NEW_KEYS].sort());
+    await page.reload();
+    await expectOldData(page);
+    expect(await keys(page)).toEqual(NEW_KEYS);
   });
 
-  test('keeps the new data when an old tab writes afterwards', async ({ page }) => {
+  test('keeps the new data when an old tab writes in between', async ({ page }) => {
     await openUpgraded(page);
     await page.getByRole('button', { name: 'Remove laundry' }).click();
     await saveWheel(page, 'Today');
     await page.getByLabel('Theme').selectOption('light');
 
-    expect(await stored(page, 'wheelofmisfortune:v2')).toBe(
+    const state =
       '{"options":[{"label":"dishes x2"},{"label":"trash"}],"eliminate":true,' +
-        '"history":[{"label":"trash","atMs":1700000000000}]}',
-    );
-    expect(await stored(page, 'wheelofmisfortune:wheels:v2')).toBe(
+      '"history":[{"label":"trash","atMs":1700000000000}]}';
+    const wheels =
       '{"wheels":[{"name":"Chores","options":[{"label":"mop"},{"label":"sweep x3"}]},' +
-        '{"name":"Today","options":[{"label":"dishes x2"},{"label":"trash"}]}]}',
-    );
-    expect(await stored(page, 'wheelofmisfortune:settings:v1')).toBe('{"theme":"light"}');
-    for (const [key, value] of Object.entries(OLD)) expect(await stored(page, key)).toBe(value);
+      '{"name":"Today","options":[{"label":"dishes x2"},{"label":"trash"}]}]}';
 
     // A tab still running the earlier release saves its own state.
     await store(page, {
@@ -77,5 +86,22 @@ test.describe('upgrade from the earlier storage', () => {
     await expect(savedNames(page)).toHaveText(['Chores', 'Today']);
     await expect(page.locator('wom-root')).toHaveAttribute('data-theme', 'light');
     await expect(optionItems(page)).toHaveCount(2);
+    expect(await keys(page)).toEqual(NEW_KEYS);
+    expect(await stored(page, 'wheelofmisfortune:v2')).toBe(state);
+    expect(await stored(page, 'wheelofmisfortune:wheels:v2')).toBe(wheels);
+    expect(await stored(page, 'wheelofmisfortune:settings:v1')).toBe('{"theme":"light"}');
+  });
+
+  test('keeps an old list that the sample options may have replaced', async ({ page }) => {
+    await openApp(page);
+    const old = OLD['wheelofmisfortune:v1'];
+    await store(page, {
+      'wheelofmisfortune:v1': old,
+      'wheelofmisfortune:v2': '{"options":[{"label":"Walk the dog"}]}',
+      'wheelofmisfortune:settings:v1': '{}',
+    });
+    await page.reload();
+    await expect(labels(page)).toHaveText(['Walk the dog']);
+    expect(await stored(page, 'wheelofmisfortune:v1')).toBe(old);
   });
 });

@@ -4,9 +4,9 @@ import { OLD_STORAGE_KEY } from './persisted-state';
 
 export const SETTINGS_KEY = 'wheelofmisfortune:settings:v1';
 /** A longer value isn't ours; it is replaced (ADR 0006). */
-const MAX_STORED_LENGTH = 4096;
+export const MAX_STORED_LENGTH = 4096;
 
-function isTheme(value: unknown): value is ThemePreference {
+export function isTheme(value: unknown): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark';
 }
 
