@@ -200,6 +200,7 @@ export function dropStaleResults(storage: Storage | null): void;   // (7.1) ADR 
 export const RESULTS_KEY = 'wheelofmisfortune:results:v1';
 export function parseResults(raw: string | null): HistoryEntry[];  // first 100 valid entries, skips the rest; [] when raw isn't a list of results; never throws
 export function joinResults(recent: readonly HistoryEntry[] | null, stored: readonly HistoryEntry[]): HistoryEntry[];
+  // Joins after the last occurrence in stored of the oldest recent entry found there.
   // recent = the history in the value readState reads (STORAGE_KEY, or OLD_STORAGE_KEY while that is absent), null when missing
   // or damaged
 
@@ -346,9 +347,9 @@ export class SavedWheelsStore {
   undo of a load is kept, and any other pending undo is dropped.
 - (7.2) `save` stores `WheelStore.eliminate()` with the wheel. `load` also sets `eliminate`, if the wheel has one:
   - Options and mode both the same, or the options the same and no stored mode: nothing changes, as above.
-  - Only the mode differs: `setEliminate` alone. The options stay the same array and the result stays. A pending undo of an
-    earlier load is kept and now covers both loads: it puts back that load's options, and the mode from before the first of
-    them that changed it.
+  - Only the mode differs: `setEliminate` alone. The options stay the same array and the result stays. If the pending
+    undo is of a load that changed the options, it is kept and now covers both loads: it puts back those options, and the mode
+    from before the first of the two that changed it. Any other pending undo is replaced by the undo of this load.
   - The undo puts back the options, and the mode only if a load it covers changed it and it is still what the last load set. When the mode
     was all that changed, the undo lapses as soon as the mode does.
 - (7.2) `rename`, `move`, and the undos of a delete and a replace keep `eliminate`. The undos of a replace and an import compare

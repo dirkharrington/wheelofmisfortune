@@ -55,7 +55,7 @@ alone. Each `.ts` file brings its `.spec.ts`. Nothing runs in parallel: one buil
 
 | Test | Proves |
 |---|---|
-| `results-storage.spec.ts` | Every row of the table in ADR 0010 point 3. When the entry that matches the last of the 10 is damaged, the 90 behind it are still joined. A damaged entry is skipped, the 101st is cut, and text that isn't a list gives none |
+| `results-storage.spec.ts` | Every row of the table in ADR 0010 point 3. When the entry that matches the last of the 10 is damaged, the 90 behind it are still joined. With two equal entries at the join, joining again adds nothing. A damaged entry is skipped, the 101st is cut, and text that isn't a list gives none |
 | `persisted-state.spec.ts` | The exact JSON of both keys at 10, 11 and 100 results, and that `:v2` never has more than 10. Each key failing alone gives false, and the other is still written. A throw on either read gives null. `dropStaleResults` removes a key that adds nothing, and keeps one when `:v2`'s history is damaged |
 | `wheel.store.spec.ts` | 101 spins keep 100. Clear removes the results key and empties `:v2`; Undo brings all 100 back to both; the next result ends the undo |
 | `results.spec.ts` in `domain/` | `Dishes` and `dishes` count together under the newer spelling; the order of equal counts |
@@ -74,7 +74,7 @@ alone. Each `.ts` file brings its `.spec.ts`. Nothing runs in parallel: one buil
 |---|---|
 | `wheels-storage.spec.ts` | `eliminate` true and false survive the round trip; absent stays absent; `"yes"` reads as absent and keeps the wheel |
 | `saved-wheel.spec.ts` | `planImport` keeps the mode of a replaced wheel, and calls a wheel that differs only in mode unchanged. `sameWheel` tells absent from false |
-| `saved-wheels.store.spec.ts` | A load sets both with one write. Only the mode differs: the result and the options undo stay, and Undo turns it back. A mode set by hand after a load survives its Undo. After a load that changed only the options and one that changed only the mode, one Undo puts back both. Loading the same wheel twice keeps the way back to the first options. Rename, move, delete and replace, and their undos, keep the mode. A mode changed in another tab stops the undo of a replace and of an import |
+| `saved-wheels.store.spec.ts` | A load sets both with one write. Only the mode differs: the result and the options undo stay, and Undo turns it back. A mode set by hand after a load survives its Undo. After a load that changed only the options and one that changed only the mode, one Undo puts back both. After two that changed only the mode, Undo puts back the mode between them. Loading the same wheel twice keeps the way back to the first options. Rename, move, delete and replace, and their undos, keep the mode. A mode changed in another tab stops the undo of a replace and of an import |
 | `saved-wheels.spec.ts` | Each message below, with and without a change of mode |
 | `portable.spec.ts` | A wheel with a mode exports the same text as one without |
 | `option-list.spec.ts`, `app.spec.ts` | A starter wheel and a link leave the mode alone |

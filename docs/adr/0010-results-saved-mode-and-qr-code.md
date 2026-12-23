@@ -26,12 +26,13 @@ link as a QR code (7.3). The first two touch stored data that an older version m
 | `history` in `:v2` | Results shown |
 |---|---|
 | Fewer than 10 | Those. The list is complete |
-| 10, and at least one of them is also in the results key | Those 10, then everything after the oldest one found there, 100 at most |
+| 10, and at least one of them is also in the results key | Those 10, then everything there after the last occurrence of the oldest one found, 100 at most |
 | 10, and none of them is there | Those 10 |
 | Missing or damaged | The results key as it is |
 
    Entries are the same when name and time are equal. Nothing is sorted by time, so a changed clock does no harm. Any of the 10
-   will do as the match, so that one damaged entry in the results key can't cost the 90 behind it. While `:v2` is absent, the
+   will do as the match, so that one damaged entry in the results key can't cost the 90 behind it. The last
+   occurrence counts, because joining at an earlier one of two equal entries would add a copy with every reload. While `:v2` is absent, the
    `history` in `:v1` takes its place, as for the rest of the state.
 
 4. When it is unclear whether older results were cleared or only pushed out, they are dropped. Bringing back something a
@@ -81,8 +82,8 @@ this adds none.
     can undo this.` A wheel saved with the mode on says so in the list, before it is loaded.
 16. When only the mode differs, loading changes only the mode, keeps the shown result, and can be undone. "Changes nothing"
     now means that options and mode are both the same.
-17. Undoing a load puts back the options, and the mode if the load changed it and nobody has changed it since. A mode the person
-    set after the load stays. Changing the mode doesn't end the undo, unless the mode was all there was to put back.
+17. Undoing a load puts back the options, and the mode if the load changed it and it is still what the load set. Another mode,
+    set by the person after the load, stays. Changing the mode doesn't end the undo, unless the mode was all there was to put back.
 18. Replace stores the mode too, and its Undo restores the old wheel with the mode it had, or without one. Rename, move, delete
     and their undos carry it along. "Still what this tab wrote" now compares the mode as well.
 19. Files and links leave the mode out, as ADR 0007 point 2 says, and the format stays at version 1.
