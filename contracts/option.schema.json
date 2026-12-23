@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:wheelofmisfortune:option:1",
+  "title": "One option, as stored and as shared",
+  "description": "ADR 0006. The one shape used by storage-v2, saved-wheels-v2 and portable-wheels. Writers leave out weight when it is 1 and paused when it is false. Readers ignore properties they don't know; a known property with a bad value makes the option invalid.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["label"],
+  "properties": {
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[^,]+$",
+      "x-data-class": "public",
+      "description": "Normalised, 1 to 40 code points (maxLength is in UTF-16 units). Never parsed for a weight: 'dishes x2' here is a label."
+    },
+    "weight": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "default": 1,
+      "x-data-class": "public"
+    },
+    "paused": {
+      "type": "boolean",
+      "default": false,
+      "x-data-class": "public",
+      "description": "In the list but not on the wheel."
+    }
+  },
+  "examples": [
+    { "label": "pizza" },
+    { "label": "dishes", "weight": 2 },
+    { "label": "Walk the dog", "weight": 3, "paused": true }
+  ]
+}

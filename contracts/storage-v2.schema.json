@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:wheelofmisfortune:storage:2",
+  "title": "localStorage key wheelofmisfortune:v2",
+  "description": "ADR 0006. The current wheel and its results. Readers validate field by field and fall back to defaults (ADR 0004). When the key is absent, readers use wheelofmisfortune:v1 (storage.schema.json). The theme is in settings.schema.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["options", "eliminate", "history"],
+  "properties": {
+    "options": {
+      "type": "array",
+      "maxItems": 24,
+      "x-data-class": "public",
+      "items": { "$ref": "urn:wheelofmisfortune:option:1" },
+      "description": "In list order, paused options included. No two labels are equal when compared without case."
+    },
+    "eliminate": {
+      "type": "boolean",
+      "x-data-class": "public",
+      "description": "Misfortune mode: remove the winner after each spin."
+    },
+    "history": {
+      "type": "array",
+      "maxItems": 10,
+      "x-data-class": "public",
+      "description": "Most recent first.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "atMs"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1, "maxLength": 80, "x-data-class": "public" },
+          "atMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "x-data-class": "public",
+            "description": "Epoch milliseconds from Platform.now()."
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "options": [{ "label": "dishes", "weight": 2 }, { "label": "trash" }, { "label": "laundry", "paused": true }],
+      "eliminate": false,
+      "history": [{ "label": "dishes", "atMs": 1700000000000 }]
+    }
+  ]
+}

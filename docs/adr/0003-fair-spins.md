@@ -2,6 +2,7 @@
 
 - Status: **Accepted** (2026-12-21, by the user)
 - Date: 2026-12-21
+- Extended by ADR 0006: weighted draws
 
 ## Context
 

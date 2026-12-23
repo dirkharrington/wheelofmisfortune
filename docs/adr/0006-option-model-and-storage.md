@@ -1,0 +1,118 @@
+# ADR 0006: Option model, weighted draws and storage
+
+- Status: **Accepted** (2026-12-22, by the user)
+- Date: 2026-12-22
+- Extends: ADR 0003 (weighted draws). Replaces parts of ADR 0004 (keys and shapes) and ADR 0005 (points 1 and 3, the
+  saved-wheels key)
+
+## Context
+
+Group 3 adds weights and paused options, and groups 5 and 6 add settings. Today an option is a plain string everywhere.
+The reader for `wheelofmisfortune:v1` puts back the default list if any option isn't a string, so a tab still running
+today's version would wipe a list stored as objects. The reader for saved wheels ignores a `weight`, so that tab would
+strip the weights from every saved wheel on its next save or delete.
+
+## Decision
+
+### Option model
+
+1. One type everywhere: `WheelOption { label, weight, paused }`. In memory all three are always set. Stored and exported
+   forms leave out `weight` when it is 1 and `paused` when it is false (`contracts/option.schema.json`).
+2. A weight is a whole number from 1 to 10. With 24 options the thinnest slice is then 360 / 231 = 1.6 degrees, still
+   visible, and the landing point stays clear of its borders.
+3. Only text a person types is parsed for a weight: a final space, `x` or `×`, and digits, as in `dishes x2`. The `x` is
+   lower case and needs the space, so `iPhone X10` and `boxx2` are plain labels. Stored, imported and linked labels are
+   never parsed, so an existing option called `dishes x2` keeps its name and gets weight 1.
+4. Only the last ` xN` counts. A label that really ends in `x2` is typed `Model x2 x1`. The edit field shows it that way
+   too, so opening and saving an option never changes it.
+5. A number outside 1 to 10 is refused with a message, not turned into a label: the odds must not differ from what the
+   person meant.
+6. Duplicates are compared by label only, without case, and paused options count. `dishes, dishes x2` is refused. Paused
+   options also count towards the 24.
+7. A paused option stays in the list, has no slice and can't win. Spinning needs two options that aren't paused.
+
+### Weighted draw
+
+8. Draw one uniform number below the sum of the weights with `randomIndex` (exact rejection sampling, ADR 0003), then
+   walk the list until the running sum passes it. An option's chance is exactly its weight divided by the total. With
+   every weight at 1 this is the same draw as today.
+9. Slices use the same running sum: each one's angle is 360 × weight / total. `targetRotation` and `indexAtPointer` take
+   the weights. Tests check that every possible draw below the total gives each option exactly its weight in wins, and
+   that the pointer lands on the drawn winner at both ends of the jitter.
+
+### Storage
+
+10. Three new keys. The `:v1` keys are never written or deleted again by the new version.
+
+| Key | Holds | Read when it is absent |
+|---|---|---|
+| `wheelofmisfortune:v2` | Options, misfortune mode, last 10 results | `wheelofmisfortune:v1`, each string becoming an option with weight 1 |
+| `wheelofmisfortune:wheels:v2` | Saved wheels | `wheelofmisfortune:wheels:v1` |
+| `wheelofmisfortune:settings:v1` | Theme and every setting from groups 5 and 6 | The theme in `wheelofmisfortune:v1`, defaults for the rest |
+
+11. A new key is written with the first change to what it holds, not on start. Only an absent key falls back to `:v1`; a
+    damaged one follows the rules of ADR 0004 and 0005, so an old list can't come back by surprise.
+12. The rules for a damaged value stay: a bad option resets the current list, or skips that one saved wheel.
+13. Pull request 3.2a reads and writes the whole option shape, `paused` included, before the interface offers it. No
+    released version then writes these keys without knowing every field.
+
+### Settings
+
+14. Changing a setting reads the stored object, changes that one field and writes it back **with any field it doesn't
+    know**. A tab from an earlier release therefore keeps settings added later, and two tabs don't undo each other's.
+    The first write also stores the theme carried over from `:v1`. A stored value over 4,096 characters, or one that isn't
+    an object, is replaced.
+15. An unknown or invalid value reads as that field's default and is left in storage until the person changes it.
+
+| Setting | Values | Default |
+|---|---|---|
+| `theme` | `system`, `light`, `dark` | `system` |
+| `palette` (6.4) | `classic`, `ocean`, `forest` | `classic` |
+| `spinLength` (5.1) | `none`, `short`, `normal`, `long` (0, 2, 4.2 and 8 seconds) | `normal`, today's time |
+| `sound` (5.5) | on, off. Off is mute and keeps the volume | off |
+| `volume` (5.5) | 10 to 100 in steps of 10 | 50 |
+| `confetti` (5.5) | on, off | off |
+
+Reduced motion always means no animation and no confetti, whatever is stored.
+
+## An older version open beside the new one
+
+The service worker gives every newly opened or reloaded page the newest version it has installed. So the first visit
+after a release still runs the old version, and after that only a tab that was never reloaded does.
+
+| Situation | Current wheel | Saved wheels |
+|---|---|---|
+| Before the new version's first change | Both use `:v1`. The last tab to write wins, as today | Both use `:v1`, and each save reads first, as today |
+| After it | The old tab keeps working on `:v1`. Neither tab can damage the other's data | The same |
+| **What is lost** | **Changes made in the old tab from then on don't reach the new version** | **A wheel saved, replaced or deleted in the old tab from then on is not saved, replaced or deleted in the new version** |
+| The old tab reloads | It becomes the new version and shows `:v2` | The same |
+| The release is rolled back | The old version shows the list as it was before the upgrade. `:v2` is kept for the next release | The same |
+
+The app shows no message in the "lost" row. The old code is already shipped. The new version could notice, because the
+browser sends a `storage` event to other tabs when `:v1` changes, but that needs a new `Platform` method and a message for
+a case that ends with one reload. Nothing is erased; the old tab's data stays under `:v1`, but no screen shows it. The
+release note must say "close or reload other tabs".
+
+Two tabs that both run the new version behave as today: the last to write wins for the current wheel, and saved wheels
+read before each write.
+
+## Options considered
+
+| Question | Chosen | Rejected |
+|---|---|---|
+| Weight syntax | `dishes x2`, `x1` as the way out | Quotes or a backslash: a second syntax to teach. A number field for each option: slower than typing |
+| Range | 1 to 10 | 1 to 99: slices under a fifth of a degree, which can't be seen. Fractions or percentages: rounding, and no exact draw |
+| Repeated option | Refuse | Add the weights up: a typo would change the odds silently |
+| Draw | One number below the total | Repeat an option in the list: the same odds, but N slices. Floating-point weights: not exact |
+| Current wheel | New key | Same key, objects: an old tab resets the list to the defaults, then saves that. Same key, weights in a second field: an old tab drops the field on its next spin |
+| Saved wheels | New key | Same key (ADR 0005's first idea): one save in an old tab strips every wheel's weights without a word |
+| Old data | Leave it | Delete `:v1` after the move: a rollback would show an empty app. Merge it later: deleted wheels would come back |
+| Settings | Own key, unknown fields kept | With the wheel: every spin in another tab would put old settings back |
+
+## Consequences
+
+- The module contract goes to 2.0.0, because options change type in most signatures.
+- After the move, Clear all doesn't clear the old copy under `:v1`. Clearing the site's data does.
+- A wider range or a new option field later needs another key, or a tab without it would reset or skip those lists.
+- "Saving misfortune mode with a wheel" (Later) also needs a new saved-wheels key or an accepted loss. Nothing else in
+  "Later" is blocked.

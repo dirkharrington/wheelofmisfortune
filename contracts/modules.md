@@ -1,87 +1,178 @@
 # Wheel of Misfortune module contract
 
-- Contract version: **1.1.0**
+- Contract version: **2.0.0**
 - Scope: the public TypeScript surface that components depend on. Anything not listed is private to its module.
   Changing a signature here is a contract change: bump the version and note it in the PR.
-- Persisted shapes, one file per `localStorage` key: `contracts/storage.schema.json` (`wheelofmisfortune:v1`) and
-  `contracts/saved-wheels.schema.json` (`wheelofmisfortune:wheels:v1`).
+- Shapes: one file per `localStorage` key, one for files and links, and one option shape that they share.
+
+| File | What |
+|---|---|
+| `contracts/option.schema.json` | One option, stored or shared |
+| `contracts/storage-v2.schema.json` | `wheelofmisfortune:v2` |
+| `contracts/saved-wheels-v2.schema.json` | `wheelofmisfortune:wheels:v2` |
+| `contracts/settings.schema.json` | `wheelofmisfortune:settings:v1` |
+| `contracts/portable-wheels.schema.json` | A file or a link |
+| `contracts/storage.schema.json`, `contracts/saved-wheels.schema.json` | The `:v1` keys, read only |
 
 Changes
+- 2.0.0: groups 3 to 6 (ADRs 0006 to 0009). **Breaking:** options are `WheelOption` objects in every signature that had
+  strings; `buildSlices`, `labelFontSize`, `targetRotation` and `indexAtPointer` take weights or angles; the theme moves
+  from `WheelStore` to `SettingsStore`; `SPIN_MS` becomes `SPIN_LENGTHS_MS`; `clearHistory` is ignored while spinning; and
+  there are new storage keys. Everything else is an addition.
 - 1.1.0: saved wheels (ADR 0005). Additions only: `domain/saved-wheel.ts`, `storage/wheels-storage.ts`,
   `SavedWheelsStore`, `WheelStore.replaceOptions`, and the exports `isRecord` and `readOptions`. One fix:
   `normalizeLabel` composes to NFC last, so a label it returns is always valid when read back. `Platform` and the shape
   under `wheelofmisfortune:v1` are unchanged.
 
+This version is ahead of the code. A number such as (3.2a) names the pull request that builds an entry
+(`docs/plans/groups-3-to-6.md`); until then the code has the 1.1.0 form or none. An entry with no number exists today.
+
 Conventions
 - `...Ms` = milliseconds; `...AtMs` = epoch milliseconds from `Platform.now()`.
 - Every browser API is reached through `Platform` (injected with the `PLATFORM` token).
-- No module throws for expected conditions.
+- No module throws for expected conditions, and no promise rejects.
+
+## Domain (pure)
 
 ```ts
-// src/app/domain/options.ts (pure)
-export const MAX_OPTIONS = 24;
+// src/app/domain/options.ts
+export const MAX_OPTIONS = 24;           // paused options count
 export const MAX_LABEL_LENGTH = 40;      // code points, after normalisation
-export const MAX_INPUT_CODE_UNITS = 400; // the option bar's whole input
-export type AddError = 'empty' | 'input-too-long' | 'label-too-long' | 'duplicate' | 'too-many' | 'spinning';
-export type AddResult = { ok: true; labels: readonly string[] } | { ok: false; error: AddError };
+export const MAX_WEIGHT = 10;            // (3.2b)
+export const MAX_INPUT_CODE_UNITS = 400; // a name or the edit field
+export const MAX_LIST_CODE_UNITS = 2400; // (4.1) the option bar's whole input; 24 of the longest options fit
+export interface WheelOption { readonly label: string; readonly weight: number; readonly paused: boolean } // (3.2a)
+export type AddError = 'empty' | 'input-too-long' | 'label-too-long' | 'duplicate' | 'too-many' | 'spinning'
+  | 'weight-range'                       // (3.2b)
+  | 'several' | 'missing';               // (3.3) edit only: more than one option typed; the option is gone
+export type AddResult = { ok: true; options: readonly WheelOption[] } | { ok: false; error: AddError }; // (3.2a)
+export type EditResult = { ok: true; option: WheelOption } | { ok: false; error: AddError };            // (3.3)
 export const ADD_ERROR_MESSAGES: Readonly<Record<AddError, string>>;
 export function normalizeLabel(raw: string): string;  // drops control and bidi characters, collapses spaces, trims, then NFC;
   // normalizeLabel(normalizeLabel(x)) === normalizeLabel(x) for every x
 export function codePointLength(text: string): number;
 export function foldKey(label: string): string;       // duplicate key (lower case)
 export function isValidLabel(label: string): boolean; // already normalised, 1..40 code points, no comma
-export function parseOptions(input: string, existing: readonly string[]): AddResult; // comma-separated
+export function hasVisibleCharacter(text: string): boolean;                                   // (4.4) moved from saved-wheel.ts
+export function parseOptions(input: string, existing: readonly WheelOption[]): AddResult;
+  // Comma-separated, and one per line from 4.1. New options aren't paused.
+export function parseEdit(input: string, current: WheelOption, existing: readonly WheelOption[]): EditResult; // (3.3)
+  // Keeps `paused`. No weight typed means 1. `current` itself is no duplicate.
+export function formatOption(option: WheelOption): string;                                    // (3.2b)
+  // What to type to get this option: 'pizza', 'dishes x2', 'Model x2 x1'. parseEdit(formatOption(o), o, ...) gives o back.
+export function activeOptions(options: readonly WheelOption[]): readonly WheelOption[];       // (3.2a) without the paused ones
+export function sameOptions(a: readonly WheelOption[], b: readonly WheelOption[]): boolean;   // (3.2a) every field, in order
+export function isRecord(value: unknown): value is Record<string, unknown>;                   // (3.2a) moved from persisted-state.ts
+export function readOptions(value: unknown): WheelOption[] | null; // (3.2a) moved; from option objects; null when any rule is broken
+export function writeOption(option: WheelOption): { label: string; weight?: number; paused?: true }; // (3.2a) option.schema.json
 
-// src/app/domain/saved-wheel.ts (pure)
+// src/app/domain/saved-wheel.ts
 export const MAX_WHEELS = 10;
 export const MAX_NAME_LENGTH = MAX_LABEL_LENGTH;       // code points, after normalizeLabel
-export interface SavedWheel { readonly name: string; readonly options: readonly string[] }
+export interface SavedWheel { readonly name: string; readonly options: readonly WheelOption[] } // (3.2a)
 export type SaveRuleError = 'empty-name' | 'name-too-long' | 'no-options' | 'full';
 export type WheelsError = SaveRuleError | 'exists' | 'missing' | 'spinning' | 'storage';
 export const WHEELS_ERROR_MESSAGES: Readonly<Record<WheelsError, string>>;
 export type SaveCheck = { ok: true; name: string; replaces: SavedWheel | null } | { ok: false; error: SaveRuleError };
 export function isValidName(name: string): boolean;    // already normalised, 1..40 code points, one visible; commas allowed
-export function checkSave(input: string, options: readonly string[], wheels: readonly SavedWheel[]): SaveCheck;
+export function checkSave(input: string, options: readonly WheelOption[], wheels: readonly SavedWheel[]): SaveCheck;
   // Errors in the order of SaveRuleError. Input over MAX_INPUT_CODE_UNITS is 'name-too-long' before it is normalised.
   // A name with no visible character is 'empty-name'. Names are compared by foldKey. 'full' applies only to a new name.
+export type ImportPlan = { ok: true; wheels: readonly SavedWheel[]; added: readonly string[]; replaced: readonly string[];
+  unchanged: readonly string[] } | { ok: false; error: 'full' };                              // (4.4) wheels = the list afterwards
+export function planImport(incoming: readonly SavedWheel[], stored: readonly SavedWheel[]): ImportPlan; // (4.4)
 
-// src/app/domain/random.ts (pure)
+// src/app/domain/starters.ts (4.3)
+export const STARTER_WHEELS: readonly SavedWheel[];     // dinner, chores, yes or no
+
+// src/app/domain/portable.ts (4.4, links in 4.5): the only reader and writer of portable-wheels.schema.json
+export const MAX_FILE_BYTES = 131_072;
+export const MAX_LINK_CODE_UNITS = 10_000;              // the whole fragment, '#wheel=' included
+export const LINK_PREFIX = '#wheel=';
+export const EXPORT_FILE_NAME = 'wheels.json';
+export type PortableError = 'too-large' | 'damaged' | 'not-a-wheel' | 'newer-version' | 'broken-rule';
+export const PORTABLE_ERROR_MESSAGES: Readonly<Record<PortableError, string>>;
+export function writeFileText(wheels: readonly SavedWheel[]): string;
+export function readFileText(text: string): { ok: true; wheels: readonly SavedWheel[] } | { ok: false; error: PortableError };
+export function writeLink(options: readonly WheelOption[]): string;                           // the fragment; leaves out paused options
+export function readLink(fragment: string): { ok: true; options: readonly WheelOption[] } | { ok: false; error: PortableError } | null;
+  // null = not one of our links, so leave the address alone. Checks the length first.
+
+// src/app/domain/random.ts
 export type FillRandom = (array: Uint32Array) => Uint32Array;
 export function randomIndex(n: number, fill: FillRandom): number;    // uniform in [0, n); 0 when n < 2
 export function randomFraction(fill: FillRandom): number;            // uniform in [0, 1), 1/1000 steps
+export function drawWeighted(weights: readonly number[], fill: FillRandom): number;           // (3.2b) index; one randomIndex(total) draw
+export function shuffled(n: number, fill: FillRandom): number[];                              // (3.5) 0..n-1, every order equally likely
+export function drawMany(weights: readonly number[], count: number, fill: FillRandom): number[];
+  // (5.2) indexes in the order drawn, none twice; each draw is drawWeighted over those left
+export function splitTeams(n: number, teams: number, fill: FillRandom): number[][];           // (5.3) ignores weights; sizes differ by at most 1
 
-// src/app/domain/wheel-geometry.ts (pure)
+// src/app/domain/wheel-geometry.ts
 export const WHEEL_RADIUS = 96;
 export const SEGMENT_COLORS = 8;
 export interface Slice { index: number; label: string; shortLabel: string; path: string;
-  labelX: number; labelY: number; labelRotation: number; colorIndex: number }
-export function buildSlices(options: readonly string[]): Slice[];
-export function labelFontSize(count: number): number;
+  labelX: number; labelY: number; labelRotation: number; colorIndex: number;
+  sweepDeg: number }                                                                          // (3.2b)
+export function buildSlices(options: readonly WheelOption[]): Slice[];                        // (3.2a) pass active options only; (3.2b) angle by weight
+export function labelFontSize(sweepDeg: number): number; // (3.2b) as today from 15 degrees up, smaller below, 0 (no label) under 10
 export function shortLabel(label: string, max?: number): string;
 export function mod(value: number, modulus: number): number;
-export function targetRotation(currentDeg: number, winner: number, count: number, jitter: number, turns: number): number;
-export function indexAtPointer(rotationDeg: number, count: number): number;
+export function targetRotation(currentDeg: number, winner: number, weights: readonly number[], jitter: number, turns: number): number; // (3.2b)
+export function indexAtPointer(rotationDeg: number, weights: readonly number[]): number;      // (3.2b)
 
+// src/app/domain/settings.ts (3.2a)
+export type ThemePreference = 'system' | 'light' | 'dark';                                    // moved from persisted-state.ts
+export type Palette = 'classic' | 'ocean' | 'forest';                                         // (6.4)
+export type SpinLength = 'none' | 'short' | 'normal' | 'long';                                // (5.1)
+export const SPIN_LENGTHS_MS: Readonly<Record<SpinLength, number>>;                           // (5.1) 0, 2000, 4200, 8000
+export interface Settings { readonly theme: ThemePreference;
+  readonly spinLength: SpinLength;                                                            // (5.1)
+  readonly sound: boolean; readonly volume: number; readonly confetti: boolean;               // (5.5)
+  readonly palette: Palette }                                                                 // (6.4)
+export const DEFAULT_SETTINGS: Settings;
+
+// src/app/domain/sound.ts (5.5)
+export function spinTones(fromDeg: number, toDeg: number, weights: readonly number[], durationMs: number, volume: number): Tone[];
+export function resultTones(volume: number): Tone[];
+```
+
+## Storage
+
+```ts
 // src/app/storage/persisted-state.ts
-export const STORAGE_KEY = 'wheelofmisfortune:v1';
+export const STORAGE_KEY = 'wheelofmisfortune:v2';                 // (3.2a)
+export const OLD_STORAGE_KEY = 'wheelofmisfortune:v1';             // (3.2a) read only when STORAGE_KEY is absent
 export const MAX_HISTORY = 10;
-export type ThemePreference = 'system' | 'light' | 'dark';
 export interface HistoryEntry { label: string; atMs: number }
-export interface PersistedState { options: string[]; eliminate: boolean; history: HistoryEntry[]; theme: ThemePreference }
+export interface PersistedState { options: WheelOption[]; eliminate: boolean; history: HistoryEntry[] } // (3.2a)
 export function defaultState(): PersistedState;
 export function parseState(raw: string | null): PersistedState;
+export function parseOldState(raw: string | null): PersistedState; // (3.2a) option strings become weight 1, not paused, never parsed
 export function readState(storage: Storage | null): PersistedState;
 export function writeState(storage: Storage | null, state: PersistedState): boolean;
-export function isRecord(value: unknown): value is Record<string, unknown>;
-export function readOptions(value: unknown): string[] | null; // valid labels, or null when the list breaks any rule
 
 // src/app/storage/wheels-storage.ts
-export const WHEELS_KEY = 'wheelofmisfortune:wheels:v1';
+export const WHEELS_KEY = 'wheelofmisfortune:wheels:v2';           // (3.2a)
+export const OLD_WHEELS_KEY = 'wheelofmisfortune:wheels:v1';       // (3.2a) read only when WHEELS_KEY is absent; the same reader fits both
 export function parseWheels(raw: string | null): SavedWheel[];              // first 10 valid wheels, skips the rest and repeated names; [] when raw isn't a list of wheels; never throws
 export function readWheels(storage: Storage | null): SavedWheel[] | null;   // null = storage can't be read; [] = none saved
 export function writeWheels(storage: Storage | null, wheels: readonly SavedWheel[]): boolean; // false = nothing stored
 
+// src/app/storage/settings-storage.ts (3.2a)
+export const SETTINGS_KEY = 'wheelofmisfortune:settings:v1';
+export function readSettings(storage: Storage | null): Settings;   // the theme from OLD_STORAGE_KEY when the key is absent
+export function writeSetting(storage: Storage | null, change: Partial<Settings>): boolean;
+  // Reads, changes those fields, writes the rest back untouched. Writes nothing after a failed read.
+  // The first write also stores the theme from OLD_STORAGE_KEY, unless the change sets one; it would be lost otherwise.
+```
+
+## Platform
+
+```ts
 // src/app/platform/platform.ts
+export interface Tone { atMs: number; durationMs: number; frequencyHz: number; gain: number }  // (5.5) atMs from now, gain 0..1
+export type FileText = { ok: true; text: string } | { ok: false; error: 'too-large' | 'unreadable' }; // (4.4)
 export interface Platform {
   storage: Storage | null;
   fillRandom: FillRandom;
@@ -90,35 +181,70 @@ export interface Platform {
   prefersReducedMotion(): boolean;
   prefersDark(): boolean;
   onColorSchemeChange(listener: () => void): () => void;       // returns unsubscribe
+  isFramed(): boolean;                                         // (4.0) window.top is another window
+  saveTextFile(name: string, text: string): boolean;           // (4.4) true = handed to the browser
+  readTextFile(file: Blob, maxBytes: number): Promise<FileText>; // (4.4) size first, then strict UTF-8; 'unreadable' covers bad UTF-8
+  copyText(text: string): Promise<boolean>;                    // (4.5) call from a click or key handler
+  pageAddress(): string;                                       // (4.5) origin and path, no query or fragment
+  readFragment(): string;                                      // (4.5) with its '#'; '' when there is none
+  clearFragment(): boolean;                                    // (4.5) adds no history entry, reloads nothing
+  onFragmentChange(listener: () => void): () => void;          // (4.5) returns unsubscribe; clearFragment doesn't trigger it
+  setFullScreen(on: boolean): Promise<boolean>;                // (5.4) false = not supported or refused
+  onFullScreenChange(listener: (on: boolean) => void): () => void; // (5.4) returns unsubscribe
+  playTones(tones: readonly Tone[]): (() => void) | null;      // (5.5) returns stop; null = no sound here
+  onUpdateReady(listener: () => void): () => void;             // (6.2) a new version is installed; returns unsubscribe
+  reload(): boolean;                                           // (6.2)
 }
-export const PLATFORM: InjectionToken<Platform>;               // root factory: createBrowserPlatform(window)
-export function createBrowserPlatform(win: Window): Platform;
+export const PLATFORM: InjectionToken<Platform>;               // root factory: createBrowserPlatform(window, SwUpdate or null)
+export function createBrowserPlatform(win: Window, updates?: Pick<SwUpdate, 'versionUpdates'> | null): Platform; // second argument (6.2)
+export function browserServiceWorkerScript(): string;          // (4.0) for app.config.ts, which runs before injection
+```
+
+## Stores
+
+```ts
+// src/app/settings/settings.store.ts (3.2a)
+export class SettingsStore {
+  readonly settings: Signal<Settings>;
+  set(change: Partial<Settings>): void;                  // shown at once, and stored when storage allows
+}
 
 // src/app/wheel/wheel.store.ts
-export const SPIN_MS = 4200;
 export const EXTRA_TURNS = 5;
 export class WheelStore {
-  readonly options: Signal<readonly string[]>;
+  readonly options: Signal<readonly WheelOption[]>;      // (3.2a) the whole list
+  readonly active: Signal<readonly WheelOption[]>;       // (3.2a) what is on the wheel
   readonly eliminate: Signal<boolean>;
   readonly history: Signal<readonly HistoryEntry[]>;
-  readonly theme: Signal<ThemePreference>;
   readonly rotation: Signal<number>;
   readonly spinDurationMs: Signal<number>;
   readonly spinning: Signal<boolean>;
   readonly result: Signal<string | null>;
-  readonly canSpin: Signal<boolean>;                     // not spinning and at least 2 options
+  readonly canSpin: Signal<boolean>;                     // not spinning and at least 2 active options
+  readonly canUndoOptions: Signal<boolean>;              // (3.1)
+  readonly canUndoHistory: Signal<boolean>;              // (3.1)
   add(input: string): AddResult;
-  remove(label: string): void;                           // ignored while spinning
-  clear(): void;                                         // ignored while spinning
+  edit(label: string, input: string): EditResult;        // (3.3) keeps its place
+  remove(label: string): void;
+  setPaused(label: string, paused: boolean): void;       // (3.4)
+  move(label: string, by: -1 | 1): void;                 // (3.5)
+  sort(): void;                                          // (3.5) by label, in the browser's language
+  shuffle(): void;                                       // (3.5)
+  clear(): void;
   clearHistory(): void;
-  replaceOptions(options: readonly string[]): boolean;   // clears the result; false (no change) while spinning
+  replaceOptions(options: readonly WheelOption[], undoable?: boolean): boolean; // clears the result; false (no change) while spinning;
+                                                         // (3.1) undoable, default false, fills the options undo
+  undoOptions(): boolean;                                // (3.1) false when there is nothing to undo or the wheel spins
+  undoHistory(): boolean;                                // (3.1) the same
   setEliminate(value: boolean): void;
-  setTheme(theme: ThemePreference): void;
   spin(): boolean;                                       // false when canSpin() is false
+  skipSpin(): boolean;                                   // (5.1) shows the winner already drawn; false when not spinning
 }
 
 // src/app/saved-wheels/saved-wheels.store.ts
-export type WheelsAction = 'saved' | 'replaced' | 'loaded' | 'deleted' | 'load-undone' | 'restored';
+export type WheelsAction = 'saved' | 'replaced' | 'loaded' | 'deleted' | 'load-undone' | 'restored'
+  | 'renamed' | 'moved'                                  // (4.2)
+  | 'imported' | 'import-undone';                        // (4.4) name is ''
 export type WheelsResult = { ok: true; action: WheelsAction; name: string } | { ok: false; error: WheelsError };
 export class SavedWheelsStore {
   readonly wheels: Signal<readonly SavedWheel[]>;
@@ -127,22 +253,49 @@ export class SavedWheelsStore {
   save(input: string, replace: boolean): WheelsResult;   // the current options; 'exists' if the name is taken and !replace
   load(name: string): WheelsResult;
   remove(name: string): WheelsResult;
+  rename(name: string, input: string): WheelsResult;     // (4.2)
+  move(name: string, by: -1 | 1): WheelsResult;          // (4.2)
+  exportText(): { ok: true; text: string } | { ok: false; error: WheelsError }; // (4.4) reads storage first; 'missing' when none is saved
+  planImport(incoming: readonly SavedWheel[]): ImportPlan | { ok: false; error: 'storage' }; // (4.4) for the preview; reads storage first
+  importWheels(incoming: readonly SavedWheel[], mayReplace: readonly string[]): WheelsResult; // (4.4) mayReplace = the names the preview showed
   undo(): WheelsResult | null;                           // null when canUndo() is false
 }
 ```
 
+`WheelStore` rules
+- Every change to the options or the history is ignored, or refused with `'spinning'`, while the wheel spins.
+- The winner is `drawWeighted` over the weights of `active()`. Misfortune mode removes the winning option whatever its weight.
+- `remove`, `clear`, `sort`, `shuffle` and an undoable `replaceOptions` keep the list from before, in memory, as the one
+  options undo. It lapses as soon as the options change in any other way, a load or misfortune mode included, and with a
+  reload. `undoOptions` puts that list back as a new array, so an older undo never comes back to life.
+- `clearHistory` keeps the old results as the one history undo. It lapses with the next result and with a reload.
+- An undo doesn't bring back the shown result, and doesn't touch storage any other way than a normal change.
+
 `SavedWheelsStore` rules
-- `save`, `load`, `remove` and `undo` return `'spinning'` and change nothing while the wheel spins.
-- `save`, `load`, `remove`, and an `undo` that restores a saved wheel, read storage first and work on what they read, never
-  on `wheels()`. `wheels()` then shows the stored list, even when the action is refused.
+- `save`, `load`, `remove` and `undo` return `'spinning'` and change nothing while the wheel spins. So do `rename`, `move`
+  and `importWheels`.
+- `save`, `load`, `remove`, `rename`, `move`, `importWheels`, and an `undo` that restores a saved wheel, read storage first
+  and work on what they read, never on `wheels()`. `wheels()` then shows the stored list, even when the action is refused.
 - When storage can't be read or written they return `'storage'`, change nothing and never write after a failed read.
 - Names are looked up by `foldKey`. `'missing'` means the wheel is no longer stored.
-- `load` changes the options and clears the result. It leaves `eliminate`, `rotation`, `history` and `theme` alone. If the
-  wheel already holds exactly those options in that order, it succeeds and changes nothing: a pending undo of a load is
-  kept, and any other pending undo is dropped.
+- `load` changes the options and clears the result. It leaves `eliminate`, `rotation`, `history` and the settings alone. If
+  the wheel already holds exactly those options in that order (`sameOptions`), it succeeds and changes nothing: a pending
+  undo of a load is kept, and any other pending undo is dropped.
 - A new wheel goes at the end of the list; a replaced one keeps its place and takes the name as typed.
+- `rename` follows the name rules of `save` and keeps the place and options. A name that another wheel has is `'exists'`;
+  changing only the case of its own name is fine.
+- `move` shifts the wheel by one place in the stored list. At either end it succeeds and changes nothing.
+- `importWheels` runs `planImport` again on the stored list. It returns `'exists'` if that would replace a name that isn't in
+  `mayReplace`, and `'full'` if the list would pass 10.
 - Undoing a replace puts the old name and options back over that wheel, but only if the stored wheel still has the name and
-  options this tab wrote. If another tab changed it, the answer is `'exists'`; if it is gone, `'missing'`. Undoing a delete saves the wheel again as a new one,
-  at the end, so it can be refused with `'exists'` or `'full'`.
-- One undo is kept, in memory, for the last load, replace or delete. Another successful change replaces or drops it, a
-  failed action keeps it, and the undo of a load lapses as soon as the options change.
+  options this tab wrote. If another tab changed it, the answer is `'exists'`; if it is gone, `'missing'`. Undoing a delete
+  saves the wheel again as a new one, at the end, so it can be refused with `'exists'` or `'full'`. Undoing an import puts
+  the whole earlier list back, but only while the stored list is exactly what the import wrote; otherwise `'exists'`.
+- One undo is kept, in memory, for the last load, replace, delete or import. Another successful change replaces or drops it
+  (a rename or a move drops it), a failed action keeps it, and the undo of a load lapses as soon as the options change.
+
+Links (4.5)
+- The app calls `readLink(readFragment())` on start and in `onFragmentChange`. `null`: nothing happens. An error: the message
+  is shown and `clearFragment()` runs at once. A wheel: it is offered, and `clearFragment()` runs after either answer.
+- Accepting calls `replaceOptions(options, true)`. While the wheel spins the accept button is disabled.
+- A second link that arrives while one is offered takes its place.

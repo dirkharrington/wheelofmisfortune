@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "wheelofmisfortune/saved-wheels/v1",
   "title": "localStorage key wheelofmisfortune:wheels:v1",
-  "description": "ADR 0005. This schema documents the shape writers produce. Readers check each wheel on its own, skip one that breaks a rule, and ignore properties they don't know.",
+  "description": "Read only from contract 2.0.0 (ADR 0006): read when wheelofmisfortune:wheels:v2 is absent, never written. ADR 0005. This schema documents the shape writers produce. Readers check each wheel on its own, skip one that breaks a rule, and ignore properties they don't know.",
   "type": "object",
   "additionalProperties": false,
   "required": ["wheels"],

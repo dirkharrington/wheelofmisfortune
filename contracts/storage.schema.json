@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "wheelofmisfortune/storage/v1",
   "title": "localStorage key wheelofmisfortune:v1",
-  "description": "ADR 0004. Readers validate field by field and fall back to defaults; this schema documents the shape writers produce.",
+  "description": "Read only from contract 2.0.0 (ADR 0006): read when wheelofmisfortune:v2 or the settings key is absent, never written. ADR 0004. Readers validate field by field and fall back to defaults; this schema documents the shape writers produce.",
   "type": "object",
   "additionalProperties": false,
   "required": ["options", "eliminate", "history", "theme"],

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:wheelofmisfortune:settings:1",
+  "title": "localStorage key wheelofmisfortune:settings:v1",
+  "description": "ADR 0006. A missing, unknown or invalid value reads as its default. A writer changes one field and keeps every other stored field, known or not, so an earlier release doesn't drop a later one's settings. A stored value over 4096 characters, or one that isn't an object, is replaced. When the key is absent, the theme comes from wheelofmisfortune:v1, and the first write stores it here.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "theme": { "enum": ["system", "light", "dark"], "default": "system", "x-data-class": "public" },
+    "palette": {
+      "enum": ["classic", "ocean", "forest"],
+      "default": "classic",
+      "x-data-class": "public",
+      "description": "Colour theme, each with a light and a dark form. Added by 6.4."
+    },
+    "spinLength": {
+      "enum": ["none", "short", "normal", "long"],
+      "default": "normal",
+      "x-data-class": "public",
+      "description": "0, 2000, 4200 and 8000 ms. Added by 5.1."
+    },
+    "sound": {
+      "type": "boolean",
+      "default": false,
+      "x-data-class": "public",
+      "description": "False is mute; the volume is kept. Added by 5.5."
+    },
+    "volume": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 100,
+      "multipleOf": 10,
+      "default": 50,
+      "x-data-class": "public",
+      "description": "Per cent. Added by 5.5."
+    },
+    "confetti": {
+      "type": "boolean",
+      "default": false,
+      "x-data-class": "public",
+      "description": "Never shown with reduced motion, whatever is stored. Added by 5.5."
+    }
+  },
+  "examples": [{ "theme": "dark" }, { "theme": "system", "spinLength": "short", "sound": true, "volume": 30 }]
+}
