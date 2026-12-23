@@ -13,11 +13,12 @@ No contract change, so no builder agent. Files: `.github/workflows/`, `tests/`, 
 
 | PR | Feature | Size | Done when |
 |---|---|---|---|
-| 1.1 | Double-click leftovers: Spin (with reduced motion it spins twice) and the misfortune mode box (a double-click on × can land on it) | S | A double-click on either acts once; e2e covers both |
-| 1.2 | Trojan Source scan: hidden text-direction characters in the source, as in chronograph | S | A check fails on a planted one |
-| 1.3 | Live-site check after each deploy, as in chronograph's `check-pages.sh`: compare the deployed index, manifest and `ngsw-worker.js` with the build | S | The deploy run fails if they differ |
-| 1.4 | Firefox and WebKit e2e on a schedule | M | A weekly run covers both; pull request checks take no longer than before |
-| 1.5 | Trusted Types (`require-trusted-types-for 'script'`) | M | The app and Angular's service-worker registration work under it; if they can't, drop it and record why |
+| 1.1 | Test fonts survive a slow package mirror. All four download attempts in `ci.yml` (10, 15, 30 and 60 s) can run out, which blocked a deploy on 2026-12-22 | S | A slow mirror no longer fails the browser jobs, a hung one still ends in a clear error, and a normal run takes no longer than before |
+| 1.2 | Double-click leftovers: Spin (with reduced motion it spins twice) and the misfortune mode box (a double-click on × can land on it) | S | A double-click on either acts once; e2e covers both |
+| 1.3 | Trojan Source scan: hidden text-direction characters in the source, as in chronograph | S | A check fails on a planted one |
+| 1.4 | Live-site check after each deploy, as in chronograph's `check-pages.sh`: compare the deployed index, manifest and `ngsw-worker.js` with the build | S | The deploy run fails if they differ |
+| 1.5 | Firefox and WebKit e2e on a schedule | M | A weekly run covers both; pull request checks take no longer than before |
+| 1.6 | Trusted Types (`require-trusted-types-for 'script'`) | M | The app and Angular's service-worker registration work under it; if they can't, drop it and record why |
 
 ## Group 2: Design pass
 
