@@ -1,16 +1,15 @@
 # Backlog
 
 Features not built yet, grouped so that each group is one stack of pull requests, one security review and one deploy.
-Work on one group at a time, in this order: 3, 4, then 5 and 6 in either order. Groups 1
-(safety net) and 2 (design) are done: `docs/plans/groups-3-to-6.md` has the design, files and checks for every row below.
+Work on one group at a time, in this order: 4, then 5 and 6 in either order. Groups 1
+(safety net), 2 (design) and 3 (better options) are done: `docs/plans/groups-3-to-6.md` has the design, files and checks for every row below.
 
 **Size:** S = a few files. M = one area with new tests. L = several areas. Each row is one pull request, stacked in the
 order shown. The riskiest is last where possible, so it can be dropped without touching the rest.
 
 ## Group 4: Lists and sharing
 
-Files: `src/app/saved-wheels/`,
-`src/app/domain/saved-wheel.ts`, `src/app/storage/wheels-storage.ts`, `src/app/command-bar/`.
+Files: `src/app/saved-wheels/`, `src/app/domain/saved-wheel.ts`, `src/app/storage/wheels-storage.ts`, `src/app/command-bar/`.
 
 | PR | Feature | Size | Done when |
 |---|---|---|---|
@@ -67,7 +66,7 @@ build, and most reviews logged between 0.09 M and 0.73 M.
 - Deploy once and update the wiki once per stack.
 - Every pull request passes `npm run check` on its own, so it is a safe place to stop. Resume from `.team/progress.md`.
 
-Groups 5 and 6 both change `app.ts`, `app.html` and `styles.css`, as does group 3 in part, so don't run them at the same
+Groups 5 and 6 both change `app.ts`, `app.html` and `styles.css`; so don't run them at the same
 time.
 
 ## Stacking rules
