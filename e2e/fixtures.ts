@@ -1,13 +1,21 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import decodeQR from 'qr/decode.js';
 
+/** How many screenshots scanCode took of each page. */
+const screenshots = new WeakMap<Page, number>();
+
+/** What WebKit says when the policy refuses the empty style that Playwright adds there for each screenshot. */
+const SCREENSHOT_STYLE =
+  "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.";
+
 /**
  * Every test fails on a CSP or Trusted Types violation, a failed service worker registration or an uncaught page error
  * (ADR 0002). Each test starts on a fresh page with empty storage (Playwright gives every test its own browser context).
+ * In WebKit, each screenshot by scanCode may leave one refused style; one more is the app's own, and fails.
  */
 export const test = base.extend<{ guard: undefined }>({
   guard: [
-    async ({ page }, use) => {
+    async ({ page, browserName }, use) => {
       const problems: string[] = [];
       page.on('console', (message) => {
         if (/Content Security Policy|Refused to|requires 'Trusted|NG05604/i.test(message.text()))
@@ -15,7 +23,11 @@ export const test = base.extend<{ guard: undefined }>({
       });
       page.on('pageerror', (error) => problems.push(error.message));
       await use(undefined);
-      expect(problems).toEqual([]);
+      const allowed = browserName === 'webkit' ? (screenshots.get(page) ?? 0) : 0;
+      let refused = 0;
+      expect(problems.filter((text) => text !== SCREENSHOT_STYLE || ++refused > allowed)).toEqual(
+        [],
+      );
     },
     { auto: true },
   ],
@@ -134,16 +146,15 @@ export const LONG_RESULTS = Array.from(
 );
 
 /**
- * What a scanner reads in the code on screen: a screenshot of it, its pixels read back through a canvas on a blank page,
- * decoded here by another author's decoder.
+ * What a scanner reads in the code on screen: a screenshot of it, decoded here by another author's decoder. The page
+ * reads the pixels itself, because a second tab would put this one in the background.
  */
 export async function scanCode(page: Page): Promise<string> {
+  screenshots.set(page, (screenshots.get(page) ?? 0) + 1);
   const picture = await page.locator('.qr-code').screenshot();
-  const blank = await page.context().newPage();
-  const { width, height, data } = await blank.evaluate(async (base64) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${base64}`;
-    await image.decode();
+  const { width, height, data } = await page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
     const canvas = document.createElement('canvas');
     canvas.width = image.width;
     canvas.height = image.height;
@@ -152,7 +163,6 @@ export async function scanCode(page: Page): Promise<string> {
     const pixels = context?.getImageData(0, 0, image.width, image.height).data;
     return { width: image.width, height: image.height, data: Array.from(pixels ?? []) };
   }, picture.toString('base64'));
-  await blank.close();
   return decodeQR({ width, height, data: Uint8Array.from(data) });
 }
 
