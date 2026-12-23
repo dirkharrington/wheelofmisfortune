@@ -1,24 +1,11 @@
 # Backlog
 
 Features not built yet, grouped so that each group is one stack of pull requests, one security review and one deploy.
-Work on one group at a time, in this order: 1, 2, 3, 4, then 5 and 6 in either order.
+Work on one group at a time, in this order: 2, 3, 4, then 5 and 6 in either order. Group 1
+(safety net) is built.
 
 **Size:** S = a few files. M = one area with new tests. L = several areas. Each row is one pull request, stacked in the
 order shown. The riskiest is last where possible, so it can be dropped without touching the rest.
-
-## Group 1: Safety net
-
-No contract change, so no builder agent. Files: `.github/workflows/`, `tests/`, `scripts/`, `docs/security/`,
-`src/app/app.ts` and `src/app/app.html`.
-
-| PR | Feature | Size | Done when |
-|---|---|---|---|
-| 1.1 | Test fonts survive a slow package mirror. All four download attempts in `ci.yml` (10, 15, 30 and 60 s) can run out, which blocked a deploy on 2026-12-22 | S | A slow mirror no longer fails the browser jobs, a hung one still ends in a clear error, and a normal run takes no longer than before |
-| 1.2 | Double-click leftovers: Spin (with reduced motion it spins twice) and the misfortune mode box (a double-click on × can land on it) | S | A double-click on either acts once; e2e covers both |
-| 1.3 | Trojan Source scan: hidden text-direction characters in the source, as in chronograph | S | A check fails on a planted one |
-| 1.4 | Live-site check after each deploy, as in chronograph's `check-pages.sh`: compare the deployed index, manifest and `ngsw-worker.js` with the build | S | The deploy run fails if they differ |
-| 1.5 | Firefox and WebKit e2e on a schedule | M | A weekly run covers both; pull request checks take no longer than before |
-| 1.6 | Trusted Types (`require-trusted-types-for 'script'`) | M | The app and Angular's service-worker registration work under it; if they can't, drop it and record why |
 
 ## Group 2: Design pass
 
@@ -117,7 +104,7 @@ time.
 5. To land a stack, first get CI green on every pull request, a devsecops PASS and clean scan on the top commit, and the
    owner's OK. Then point every pull request at `main` and merge the top one with
    `gh pr merge <number> --merge --match-head-commit <sha>`. GitHub should then mark the others as merged, because `main`
-   contains their commits. This is untested here, so check it on group 1.
+   contains their commits.
 6. Delete the branches only after every pull request shows as merged.
 
 A blocking finding holds the whole stack. To release the part below it, review and merge at a lower pull request,
