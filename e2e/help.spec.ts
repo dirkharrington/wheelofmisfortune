@@ -3,11 +3,15 @@ import { expect, linkFragment, openApp, result, test } from './fixtures';
 test.describe('shortcuts help', () => {
   test('opens on "?", holds the keyboard, and gives it back', async ({ page }) => {
     await openApp(page);
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 600 });
     const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     const close = help.getByRole('button', { name: 'Close' });
     await page.locator('body').press('?');
     await expect(close).toBeFocused();
     await expect(help.getByRole('row')).toHaveCount(15);
+    // It opens at its start, however short the window is.
+    await expect(help.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInViewport();
+    await expect(help.getByText('Show these shortcuts')).toBeInViewport({ ratio: 1 });
     for (let i = 0; i < 3; i += 1) {
       await page.keyboard.press('Tab');
       await expect(close).toBeFocused();

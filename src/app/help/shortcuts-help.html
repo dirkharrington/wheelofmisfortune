@@ -6,7 +6,19 @@
   (close)="onClose()"
   (keydown)="onKeydown($event)"
 >
-  <h2 id="wom-help-title" class="help-title">Keyboard shortcuts</h2>
+  <!-- Close comes first: it gets the focus, and a list longer than the window would open at its end. -->
+  <div class="help-head">
+    <h2 id="wom-help-title" class="help-title">Keyboard shortcuts</h2>
+    <button
+      #closeButton
+      type="button"
+      class="button button-secondary help-close"
+      (click)="close()"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Close
+    </button>
+  </div>
   <table class="help-table">
     <thead class="visually-hidden">
       <tr>
@@ -28,13 +40,4 @@
       }
     </tbody>
   </table>
-  <button
-    #closeButton
-    type="button"
-    class="button button-secondary help-close"
-    (click)="close()"
-    (keydown)="ignoreKeyRepeat($event)"
-  >
-    Close
-  </button>
 </dialog>

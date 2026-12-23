@@ -684,7 +684,7 @@ kbd {
   width: min(32rem, 100% - 2 * var(--wom-space-4));
   max-height: calc(100% - 2 * var(--wom-space-4));
   overflow-y: auto;
-  padding: var(--wom-space-5);
+  padding: 0 var(--wom-space-5) var(--wom-space-5);
   border: 1px solid var(--wom-border);
   border-radius: var(--wom-radius-md);
   background: var(--wom-surface);
@@ -694,7 +694,6 @@ kbd {
 .help[open] {
   display: flex;
   flex-direction: column;
-  gap: var(--wom-space-4);
 }
 
 .help::backdrop {
@@ -704,6 +703,18 @@ kbd {
 /* Room for the whole list: the rows mustn't be squeezed to fit, the dialog scrolls. */
 .help > * {
   flex: none;
+}
+
+/* Stays in sight while the list scrolls. */
+.help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wom-space-3);
+  position: sticky;
+  top: 0;
+  padding: var(--wom-space-4) 0;
+  background: var(--wom-surface);
 }
 
 .help-title {
@@ -729,10 +740,6 @@ kbd {
   display: block;
   color: var(--wom-text-muted);
   font-size: var(--wom-text-sm);
-}
-
-.help-close {
-  align-self: flex-end;
 }
 
 /* ---- Update prompt: over the page, so that nothing moves when it arrives ---- */
