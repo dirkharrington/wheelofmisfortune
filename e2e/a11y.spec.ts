@@ -54,6 +54,26 @@ test.describe('accessibility (axe)', () => {
       });
     }
 
+    test(`a file to import, previewed and then refused, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      const choose = (text: string) =>
+        page.locator('input[type="file"]').setInputFiles({
+          name: 'wheels.json',
+          mimeType: 'application/json',
+          buffer: Buffer.from(text),
+        });
+      await choose(
+        '{"format":"wheelofmisfortune","version":1,"wheels":[{"name":"Dinner","options":' +
+          '[{"label":"pizza","weight":3},{"label":"sushi","paused":true}]}]}',
+      );
+      await expect(page.getByRole('heading', { name: 'Import these wheels?' })).toBeFocused();
+      await expectNoViolations(page);
+      await choose('{}');
+      await expect(page.locator('.file-status')).toContainText("Couldn't import that file.");
+      await expectNoViolations(page);
+    });
+
     test(`a starter wheel loaded with Undo showing, ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       await openApp(page);

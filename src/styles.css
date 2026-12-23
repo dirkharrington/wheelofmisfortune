@@ -688,6 +688,43 @@ kbd {
   flex-wrap: nowrap;
 }
 
+.wheel-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wom-space-2);
+}
+
+.import-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wom-space-3);
+  padding: var(--wom-space-3);
+  border: 1px solid var(--wom-border);
+  border-radius: var(--wom-radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.import-title {
+  margin: 0;
+  font-size: var(--wom-text-md);
+  font-weight: var(--wom-weight-bold);
+}
+
+.import-name {
+  font-weight: var(--wom-weight-bold);
+}
+
+.import-options {
+  margin: 0;
+  padding-left: var(--wom-space-5);
+}
+
+.import-note {
+  color: var(--wom-text-muted);
+  font-size: var(--wom-text-sm);
+}
+
 .save-warning {
   color: var(--wom-error);
   font-weight: var(--wom-weight-bold);

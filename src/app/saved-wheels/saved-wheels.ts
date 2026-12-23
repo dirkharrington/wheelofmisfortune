@@ -14,6 +14,13 @@ import {
 } from '@angular/core';
 import { MAX_INPUT_CODE_UNITS, foldKey, normalizeLabel } from '../domain/options';
 import {
+  EXPORT_FILE_NAME,
+  MAX_FILE_BYTES,
+  PORTABLE_ERROR_MESSAGES,
+  type PortableError,
+  readFileText,
+} from '../domain/portable';
+import {
   MAX_WHEELS,
   type SavedWheel,
   WHEELS_ERROR_MESSAGES,
@@ -21,8 +28,10 @@ import {
   checkSave,
 } from '../domain/saved-wheel';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
+import { PLATFORM } from '../platform/platform';
 import { ignoreRepeatClick, isRepeatClick } from '../repeat-click';
 import { WheelStore } from '../wheel/wheel.store';
+import { ImportPreview, type PreviewItem } from './import-preview';
 import { SavedWheelsStore } from './saved-wheels.store';
 
 interface Status {
@@ -36,9 +45,26 @@ interface Status {
   load?: boolean;
 }
 
-/** The "Saved wheels" panel: name the current wheel, then load, rename, move or delete the saved ones. */
+/** A file's wheels, and what importing them would do, waiting for a yes. */
+interface Preview {
+  incoming: readonly SavedWheel[];
+  items: readonly PreviewItem[];
+  unchanged: readonly string[];
+  /** The stored wheels shown as replaced. */
+  replacing: readonly SavedWheel[];
+}
+
+function count(n: number): string {
+  return n === 1 ? '1 wheel' : `${String(n)} wheels`;
+}
+
+/**
+ * The "Saved wheels" panel: name the current wheel, then load, rename, move or delete the saved ones, and save them all
+ * to a file or bring them back from one.
+ */
 @Component({
   selector: 'wom-saved-wheels',
+  imports: [ImportPreview],
   templateUrl: './saved-wheels.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -49,6 +75,13 @@ export class SavedWheels {
   protected readonly store = inject(SavedWheelsStore);
   private readonly wheelStore = inject(WheelStore);
   private readonly injector = inject(Injector);
+  private readonly platform = inject(PLATFORM);
+  private readonly importButton = viewChild.required<ElementRef<HTMLButtonElement>>('importButton');
+  private readonly importPreview = viewChild<ImportPreview>('importPreview');
+  /** Counts the files chosen, so that a slow read of an earlier one is dropped. */
+  private chosen = 0;
+  /** The pending undo takes back an import. */
+  private undoesImport = false;
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
   private readonly undoButton = viewChild<ElementRef<HTMLButtonElement>>('undoButton');
   private readonly loadButtons = viewChildren<ElementRef<HTMLButtonElement>>('loadButton');
@@ -81,6 +114,10 @@ export class SavedWheels {
   protected readonly draft = signal('');
   /** Why the last rename was refused; cleared as soon as the user types, or the list it was said about changes. */
   private readonly refusal = signal<{ text: string; of: readonly SavedWheel[] } | null>(null);
+
+  protected readonly preview = signal<Preview | null>(null);
+  /** What the last export or import said, beside their buttons. */
+  protected readonly fileStatus = signal({ text: '', error: false });
 
   /** True when the typed name is already saved, so Save reads Replace. */
   protected readonly replacing = computed(() => this.indexOf(normalizeLabel(this.value())) >= 0);
@@ -120,6 +157,7 @@ export class SavedWheels {
       return;
     }
     this.empty();
+    this.undoesImport = false;
     this.outcome.set(
       result.action === 'replaced'
         ? { text: `Replaced "${result.name}". You can undo this.`, error: false, offersUndo: true }
@@ -140,6 +178,7 @@ export class SavedWheels {
       return;
     }
     const undoable = this.store.canUndo();
+    this.undoesImport = false;
     const offer = undoable ? ' You can undo this.' : '';
     this.outcome.set({
       text: `Loaded "${result.name}".${offer}`,
@@ -163,6 +202,7 @@ export class SavedWheels {
       this.fail(result.error);
       return;
     }
+    this.undoesImport = false;
     this.outcome.set({
       text: `Deleted "${result.name}". You can undo this.`,
       error: false,
@@ -177,7 +217,17 @@ export class SavedWheels {
     const result = this.store.undo();
     if (result === null) return;
     if (!result.ok) {
-      this.fail(result.error);
+      if (result.error === 'exists' && this.undoesImport) {
+        const text =
+          "Your saved wheels have changed since the import, so it can't be undone. Nothing was changed.";
+        this.outcome.set({ text, error: true });
+      } else this.fail(result.error);
+      return;
+    }
+    if (result.action === 'import-undone') {
+      const text = 'Import undone. Your saved wheels are as they were.';
+      this.outcome.set({ text, error: false });
+      this.focusAfterRender(() => this.importButton());
       return;
     }
     const text =
@@ -186,6 +236,144 @@ export class SavedWheels {
         : `Restored "${result.name}".`;
     this.outcome.set({ text, error: false });
     this.focusAfterRender(() => this.loadButton(result.name));
+  }
+
+  /** Hands every saved wheel to the browser as one file. */
+  protected exportWheels(event: MouseEvent): void {
+    if (isRepeatClick(event)) return;
+    this.keepFocus(event);
+    const result = this.store.exportText();
+    if (!result.ok) {
+      this.say(this.exportProblem(result), true);
+      return;
+    }
+    if (!this.platform.saveTextFile(EXPORT_FILE_NAME, result.text)) {
+      this.say("This browser couldn't save the file.", true);
+      return;
+    }
+    const wheels = count(this.store.wheels().length);
+    this.say(
+      `Saving ${wheels} to "${EXPORT_FILE_NAME}". Anyone who has the file can read it.`,
+      false,
+    );
+  }
+
+  protected chooseFile(event: MouseEvent, input: HTMLInputElement): void {
+    if (isRepeatClick(event)) return;
+    this.keepFocus(event);
+    input.click();
+  }
+
+  /** Reads and checks the chosen file, then shows what it would change. Nothing is changed yet. */
+  protected async openFile(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    // So that choosing the same file again is a change again.
+    input.value = '';
+    if (file === undefined) return;
+    const turn = ++this.chosen;
+    this.preview.set(null);
+    this.say('Reading the file…', false);
+    const read = await this.platform.readTextFile(file, MAX_FILE_BYTES);
+    if (turn !== this.chosen) return;
+    if (!read.ok) {
+      this.refuseFile(read.error === 'too-large' ? 'too-large' : 'damaged');
+      return;
+    }
+    const parsed = readFileText(read.text);
+    if (!parsed.ok) {
+      this.refuseFile(parsed.error);
+      return;
+    }
+    this.say('', false);
+    this.showPreview(parsed.wheels);
+  }
+
+  protected importWheels({ incoming, replacing }: Preview): void {
+    // What it will do now, which another tab may have made different from the preview.
+    const now = this.store.planImport(incoming);
+    if (now.ok && now.added.length + now.replaced.length === 0) {
+      this.showPreview(incoming);
+      return;
+    }
+    const summary = now.ok
+      ? `Imported: ${String(now.added.length)} added, ${String(now.replaced.length)} replaced.`
+      : '';
+    const result = this.store.importWheels(incoming, replacing);
+    if (!result.ok) {
+      if (result.error === 'exists' || result.error === 'full') {
+        this.showPreview(incoming);
+        if (this.preview() !== null) {
+          this.say(
+            'Your saved wheels changed, so nothing was imported. Check this new preview.',
+            true,
+          );
+        }
+      } else this.say(WHEELS_ERROR_MESSAGES[result.error], true);
+      return;
+    }
+    this.preview.set(null);
+    this.say('', false);
+    this.undoesImport = true;
+    this.outcome.set({
+      text: `${summary} You can undo this.`,
+      error: false,
+      offersUndo: true,
+    });
+    this.focusAfterRender(() => this.undoButton());
+  }
+
+  protected cancelImport(): void {
+    this.preview.set(null);
+    this.say('Nothing was imported.', false);
+    this.focusAfterRender(() => this.importButton());
+  }
+
+  private showPreview(incoming: readonly SavedWheel[]): void {
+    const plan = this.store.planImport(incoming);
+    if (!plan.ok) {
+      this.preview.set(null);
+      const text =
+        plan.error === 'full'
+          ? `That would make more than ${String(MAX_WHEELS)} saved wheels. Delete some first. Nothing was changed.`
+          : "Your saved wheels can't be read, so nothing was imported.";
+      this.say(text, true);
+      this.focusAfterRender(() => this.importButton());
+      return;
+    }
+    if (plan.added.length + plan.replaced.length === 0) {
+      this.preview.set(null);
+      this.say('Every wheel in that file is already saved. Nothing was changed.', false);
+      // A preview that was made again is gone, and focus with it.
+      this.focusAfterRender(() => this.importButton());
+      return;
+    }
+    const items: PreviewItem[] = [];
+    for (const wheel of incoming) {
+      if (plan.added.includes(wheel.name)) items.push({ wheel, action: 'Add' });
+      if (plan.replaced.includes(wheel.name)) items.push({ wheel, action: 'Replace' });
+    }
+    const keys = new Set(plan.replaced.map(foldKey));
+    const replacing = this.store.wheels().filter((wheel) => keys.has(foldKey(wheel.name)));
+    this.preview.set({ incoming, items, unchanged: plan.unchanged, replacing });
+    afterNextRender(() => this.importPreview()?.focus(), { injector: this.injector });
+  }
+
+  private refuseFile(error: PortableError): void {
+    this.say(`Couldn't import that file. ${PORTABLE_ERROR_MESSAGES[error]}`, true);
+  }
+
+  private exportProblem(
+    result: Exclude<ReturnType<SavedWheelsStore['exportText']>, { ok: true }>,
+  ): string {
+    if (result.error === 'hidden-label') {
+      return `"${result.wheel}" has an option with a hidden character or nothing to see, so nothing was exported. Load that wheel, edit or remove the option, save it again, then export.`;
+    }
+    if (result.error === 'missing') return 'Save a wheel first, then export.';
+    return "Your saved wheels can't be read, so nothing was exported.";
+  }
+
+  private say(text: string, error: boolean): void {
+    this.fileStatus.set({ text, error });
   }
 
   protected edit(wheel: SavedWheel, event: MouseEvent): void {

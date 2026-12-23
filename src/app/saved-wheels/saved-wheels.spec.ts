@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { writeFileText } from '../domain/portable';
 import type { SavedWheel } from '../domain/saved-wheel';
+import type { FileText } from '../platform/platform';
 import { PLATFORM } from '../platform/platform';
 import { defaultState } from '../storage/persisted-state';
 import { readWheels, writeWheels } from '../storage/wheels-storage';
@@ -647,4 +649,311 @@ describe('SavedWheels', () => {
       expect(input.value).toBe('');
     },
   );
+
+  describe('wheel files', () => {
+    const json = (...wheels: SavedWheel[]) => {
+      const result = writeFileText(wheels);
+      return result.ok ? result.text : '';
+    };
+
+    async function files(...stored: SavedWheel[]) {
+      if (stored.length > 0) otherTab(...stored);
+      const view = await setup();
+      document.body.append(view.host);
+      const { host, click, stable } = view;
+      const byText = (label: string) =>
+        [...host.querySelectorAll('button')].find((item) => textOf(item) === label) ?? null;
+      const exportButton = () => required(byText('Export wheels'));
+      const importButton = () => required(byText('Import from a file'));
+      const fileInput = required(host.querySelector<HTMLInputElement>('input[type="file"]'));
+      const fileStatus = () => textOf(required(host.querySelector('.file-status')));
+      const preview = () => host.querySelector('.import-preview');
+      /** As the browser does once a file is picked. */
+      async function pick(text: string | null) {
+        if (text !== null) platform.fileText = { ok: true, text };
+        Object.defineProperty(fileInput, 'files', { configurable: true, value: [new Blob()] });
+        fileInput.dispatchEvent(new Event('change'));
+        await new Promise((resolve) => setTimeout(resolve));
+        await stable();
+      }
+      const confirm = () => click(byText('Import'));
+      return {
+        ...view,
+        ...{ byText, exportButton, importButton, fileInput, fileStatus, preview, pick, confirm },
+      };
+    }
+
+    afterEach(() => {
+      document.querySelectorAll('body > div').forEach((host) => {
+        host.remove();
+      });
+    });
+
+    describe('export', () => {
+      it('saves every wheel to wheels.json and says who can read it', async () => {
+        const { click, exportButton, fileStatus } = await files(wheel('A', 'x'), wheel('B', 'y'));
+        await click(exportButton());
+        expect(platform.savedFiles).toEqual([
+          { name: 'wheels.json', text: json(wheel('A', 'x'), wheel('B', 'y')) },
+        ]);
+        expect(fileStatus()).toBe(
+          'Saving 2 wheels to "wheels.json". Anyone who has the file can read it.',
+        );
+      });
+
+      it('says one wheel in the singular, and ignores a second click', async () => {
+        const { click, secondClick, exportButton, fileStatus } = await files(wheel('A', 'x'));
+        await click(exportButton());
+        await secondClick(exportButton());
+        expect(platform.savedFiles).toHaveLength(1);
+        expect(fileStatus()).toContain('Saving 1 wheel to');
+      });
+
+      it.each([
+        ['nothing saved', 'Save a wheel first, then export.'],
+        ['blocked storage', "Your saved wheels can't be read, so nothing was exported."],
+        ['a browser that cannot', "This browser couldn't save the file."],
+        [
+          'a hidden label',
+          '"Dinner" has an option with a hidden character or nothing to see, so nothing was exported. ' +
+            'Load that wheel, edit or remove the option, save it again, then export.',
+        ],
+      ])('explains %s', async (why, message) => {
+        if (why === 'a browser that cannot') platform.savingFails = true;
+        const stored =
+          why === 'a hidden label'
+            ? [wheel('Dinner', 'piz\u200Bza')]
+            : why === 'nothing saved'
+              ? []
+              : [wheel('A', 'x')];
+        const { click, exportButton, fileStatus } = await files(...stored);
+        if (why === 'blocked storage') storage.failReads = true;
+        await click(exportButton());
+        expect(fileStatus()).toBe(message);
+        expect(platform.savedFiles).toEqual([]);
+      });
+    });
+
+    describe('import', () => {
+      const dinner: SavedWheel = {
+        name: 'Dinner',
+        options: [
+          { label: 'sushi', weight: 3, paused: false },
+          { label: '<b>curry</b>', weight: 1, paused: true },
+        ],
+      };
+
+      it('opens the file picker from the button, once for a double-click', async () => {
+        const { click, secondClick, importButton, fileInput } = await files();
+        const open = vi.spyOn(fileInput, 'click');
+        await click(importButton());
+        await secondClick(importButton());
+        expect(open).toHaveBeenCalledOnce();
+      });
+
+      it('empties the field after each choice, so that the same file can be chosen again', async () => {
+        const { pick, fileInput } = await files();
+        const emptied = vi.fn();
+        Object.defineProperty(fileInput, 'value', { configurable: true, set: emptied });
+        await pick('{}');
+        await pick('{}');
+        expect(emptied.mock.calls).toEqual([[''], ['']]);
+      });
+
+      it('does nothing when the picker is left without a file', async () => {
+        const { fileInput, stable, fileStatus } = await files();
+        fileInput.dispatchEvent(new Event('change'));
+        await stable();
+        expect(fileStatus()).toBe('');
+      });
+
+      it('shows what would change, with every weight and pause, before anything does', async () => {
+        const view = await files(wheel('Dinner', 'pizza'), wheel('Same, old', 's'));
+        const { pick, preview, host } = view;
+        await pick(json(dinner, wheel('New', 'n'), wheel('Same, old', 's')));
+        const text = textOf(required(preview()));
+        expect(text).toContain('Replace "Dinner"');
+        expect(text).toContain('sushi (weight 3)');
+        expect(text).toContain('<b>curry</b> (paused)');
+        expect(text).toContain('Add "New"');
+        expect(text).toContain('"Same, old" is already saved as it is.');
+        expect(preview()?.querySelector('b')).toBeNull();
+        expect(document.activeElement).toBe(host.querySelector('.import-title'));
+        expect(readWheels(storage)).toEqual([wheel('Dinner', 'pizza'), wheel('Same, old', 's')]);
+      });
+
+      it('imports on a yes, focuses Undo, and one Undo takes it back', async () => {
+        const { pick, confirm, preview, status, undoButton, importButton, click, fileStatus } =
+          await files(wheel('Dinner', 'pizza'));
+        await pick(json(dinner, wheel('New', 'n')));
+        await confirm();
+        expect(readWheels(storage)).toEqual([dinner, wheel('New', 'n')]);
+        expect(preview()).toBeNull();
+        expect(fileStatus()).toBe('');
+        expect(textOf(status)).toBe('Imported: 1 added, 1 replaced. You can undo this.');
+        expect(document.activeElement).toBe(undoButton());
+
+        await click(undoButton());
+        expect(readWheels(storage)).toEqual([wheel('Dinner', 'pizza')]);
+        expect(textOf(status)).toBe('Import undone. Your saved wheels are as they were.');
+        expect(document.activeElement).toBe(importButton());
+      });
+
+      it('says so when the list has changed since the import', async () => {
+        const { pick, confirm, status, undoButton, click } = await files();
+        await pick(json(wheel('New', 'n')));
+        await confirm();
+        otherTab(wheel('New', 'n'), wheel('Theirs', 't'));
+        await click(undoButton());
+        expect(textOf(status)).toBe(
+          "Your saved wheels have changed since the import, so it can't be undone. Nothing was changed.",
+        );
+        expect(readWheels(storage)).toHaveLength(2);
+      });
+
+      it.each([
+        ['Cancel', 'button'],
+        ['Escape', 'key'],
+      ])('changes nothing on %s, and goes back to Import', async (_, how) => {
+        const view = await files(wheel('A', 'x'));
+        const { pick, click, byText, keydown, preview, host, importButton, fileStatus } = view;
+        await pick(json(wheel('New', 'n')));
+        if (how === 'button') await click(byText('Cancel'));
+        else await keydown(required(host.querySelector('.import-title')), { key: 'Escape' });
+        expect(preview()).toBeNull();
+        expect(fileStatus()).toBe('Nothing was imported.');
+        expect(document.activeElement).toBe(importButton());
+        expect(readWheels(storage)).toEqual([wheel('A', 'x')]);
+      });
+
+      it('takes no second click or held Enter as an answer', async () => {
+        const { pick, secondClick, byText, keydown, preview } = await files();
+        await pick(json(wheel('New', 'n')));
+        for (const label of ['Import', 'Cancel']) {
+          await secondClick(byText(label));
+          const held = await keydown(required(byText(label)), { key: 'Enter', repeat: true });
+          expect(held.defaultPrevented).toBe(true);
+        }
+        expect(preview()).not.toBeNull();
+        expect(readWheels(storage)).toEqual([]);
+      });
+
+      it.each([
+        ['{', 'Damaged or cut short'],
+        ['{}', "This isn't a Wheel of Misfortune wheel."],
+      ])('refuses %j with a reason', async (text, reason) => {
+        const { pick, preview, fileStatus, host } = await files(wheel('A', 'x'));
+        await pick(text);
+        expect(fileStatus()).toContain(`Couldn't import that file. ${reason}`);
+        expect(host.querySelector('.file-status')?.classList.contains('is-error')).toBe(true);
+        expect(preview()).toBeNull();
+        expect(readWheels(storage)).toEqual([wheel('A', 'x')]);
+      });
+
+      it.each([
+        ['too-large', 'Too big to be a wheel.'],
+        ['unreadable', 'Damaged or cut short'],
+      ] as const)('explains a file that is %s', async (error, reason) => {
+        const { pick, fileStatus } = await files();
+        platform.fileText = { ok: false, error };
+        await pick(null);
+        expect(fileStatus()).toContain(reason);
+      });
+
+      it('refuses a file that would pass ten wheels before asking anything', async () => {
+        const ten = Array.from({ length: 10 }, (_, i) => wheel(`W${String(i)}`, 'a'));
+        const { pick, preview, fileStatus, importButton } = await files(...ten);
+        await pick(json(wheel('New', 'n')));
+        expect(fileStatus()).toBe(
+          'That would make more than 10 saved wheels. Delete some first. Nothing was changed.',
+        );
+        expect(preview()).toBeNull();
+        expect(document.activeElement).toBe(importButton());
+      });
+
+      it('says when storage cannot be read', async () => {
+        const { pick, preview, fileStatus } = await files();
+        storage.failReads = true;
+        await pick(json(wheel('New', 'n')));
+        expect(fileStatus()).toBe("Your saved wheels can't be read, so nothing was imported.");
+        expect(preview()).toBeNull();
+      });
+
+      it('asks nothing when every wheel is already saved', async () => {
+        const { pick, preview, fileStatus } = await files(wheel('A', 'x'));
+        await pick(json(wheel('A', 'x')));
+        expect(fileStatus()).toBe(
+          'Every wheel in that file is already saved. Nothing was changed.',
+        );
+        expect(preview()).toBeNull();
+      });
+
+      it('shows a new preview when another tab changed what it would replace', async () => {
+        const { pick, confirm, preview, fileStatus } = await files(wheel('Dinner', 'pizza'));
+        await pick(json(wheel('Dinner', 'sushi')));
+        otherTab(wheel('Dinner', 'curry'));
+        await confirm();
+        expect(readWheels(storage)).toEqual([wheel('Dinner', 'curry')]);
+        expect(fileStatus()).toBe(
+          'Your saved wheels changed, so nothing was imported. Check this new preview.',
+        );
+        expect(preview()).not.toBeNull();
+        await confirm();
+        expect(readWheels(storage)).toEqual([wheel('Dinner', 'sushi')]);
+      });
+
+      it('goes back to Import when another tab has already saved them all', async () => {
+        const { pick, confirm, preview, fileStatus, importButton } = await files(
+          wheel('Dinner', 'pizza'),
+        );
+        await pick(json(wheel('Dinner', 'sushi')));
+        otherTab(wheel('Dinner', 'sushi'));
+        await confirm();
+        // The list now matches the file, so the import is nothing to do.
+        expect(preview()).toBeNull();
+        expect(fileStatus()).toContain('Every wheel in that file is already saved.');
+        expect(document.activeElement).toBe(importButton());
+      });
+
+      it('closes the preview when the new one cannot be made', async () => {
+        const { pick, confirm, preview, fileStatus } = await files();
+        await pick(json(wheel('New', 'n')));
+        otherTab(...Array.from({ length: 10 }, (_, i) => wheel(`W${String(i)}`, 'a')));
+        await confirm();
+        expect(preview()).toBeNull();
+        expect(fileStatus()).toContain('more than 10 saved wheels');
+      });
+
+      it('keeps the preview when nothing can be written', async () => {
+        const { pick, confirm, preview, fileStatus } = await files();
+        await pick(json(wheel('New', 'n')));
+        storage.failWrites = true;
+        await confirm();
+        expect(fileStatus()).toContain('storage is blocked or full');
+        expect(preview()).not.toBeNull();
+      });
+
+      it('cannot be confirmed while the wheel spins', async () => {
+        const { pick, byText, store, stable } = await files();
+        await pick(json(wheel('New', 'n')));
+        store.spin();
+        await stable();
+        expect(byText('Import')?.disabled).toBe(true);
+      });
+
+      it('shows only the file chosen last when an earlier one is slow', async () => {
+        const { pick, preview, stable } = await files();
+        const answers: ((value: FileText) => void)[] = [];
+        platform.readTextFile = () => new Promise((resolve) => answers.push(resolve));
+        await pick(null);
+        await pick(null);
+        answers[1]?.({ ok: true, text: json(wheel('Second', 's')) });
+        answers[0]?.({ ok: true, text: json(wheel('First', 'f')) });
+        await new Promise((resolve) => setTimeout(resolve));
+        await stable();
+        expect(textOf(required(preview()))).toContain('Add "Second"');
+        expect(textOf(required(preview()))).not.toContain('First');
+      });
+    });
+  });
 });

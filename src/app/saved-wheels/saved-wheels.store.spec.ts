@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileText } from '../domain/portable';
 import type { SavedWheel } from '../domain/saved-wheel';
 import { PLATFORM } from '../platform/platform';
 import { defaultState } from '../storage/persisted-state';
@@ -462,6 +463,146 @@ describe('SavedWheelsStore', () => {
       wheels.spin();
       expect(change(saved)).toEqual({ ok: false, error: 'spinning' });
       expect(names(stored())).toEqual(['A', 'B']);
+    });
+  });
+
+  describe('export', () => {
+    it("writes every stored wheel, another tab's included", () => {
+      const { saved } = create();
+      otherTab(wheel('A', 'x'), wheel('B', 'y'));
+      const result = saved.exportText();
+      expect(result.ok && readFileText(result.text)).toEqual({
+        ok: true,
+        wheels: [wheel('A', 'x'), wheel('B', 'y')],
+      });
+    });
+
+    it('says when there is nothing, or nothing can be read', () => {
+      const { saved } = create();
+      expect(saved.exportText()).toEqual({ ok: false, error: 'missing' });
+      storage.failReads = true;
+      expect(saved.exportText()).toEqual({ ok: false, error: 'storage' });
+    });
+
+    it('names the wheel with a label that cannot be shared', () => {
+      otherTab(wheel('Dinner', 'piz\u200Bza'));
+      const { saved } = create();
+      expect(saved.exportText()).toEqual({ ok: false, error: 'hidden-label', wheel: 'Dinner' });
+    });
+  });
+
+  describe('import', () => {
+    const incoming = [wheel('Dinner', 'sushi'), wheel('New', 'n')];
+    const before = [wheel('A', 'x'), wheel('Dinner', 'pizza')];
+    const after = [wheel('A', 'x'), wheel('Dinner', 'sushi'), wheel('New', 'n')];
+
+    function ready() {
+      otherTab(...before);
+      return create();
+    }
+
+    it('plans on what is stored, and merges it', () => {
+      const { saved } = create();
+      otherTab(...before);
+      expect(saved.planImport(incoming)).toMatchObject({ added: ['New'], replaced: ['Dinner'] });
+      expect(saved.importWheels(incoming, [wheel('Dinner', 'pizza')])).toEqual({
+        ok: true,
+        action: 'imported',
+        name: '',
+      });
+      expect(stored()).toEqual(after);
+      expect(saved.wheels()).toEqual(after);
+    });
+
+    it.each([
+      ['has changed', [wheel('Dinner', 'curry')]],
+      ['has another name', [wheel('DINNER', 'pizza')]],
+      ['appeared', [wheel('Dinner', 'pizza'), wheel('New', 'theirs')]],
+    ])('writes nothing when a wheel it would replace %s since the preview', (_, theirs) => {
+      const { saved } = ready();
+      otherTab(...theirs);
+      const writes = vi.spyOn(storage, 'setItem');
+      expect(saved.importWheels(incoming, [wheel('Dinner', 'pizza')])).toEqual({
+        ok: false,
+        error: 'exists',
+      });
+      expect(writes).not.toHaveBeenCalled();
+      expect(stored()).toEqual(theirs);
+    });
+
+    it('keeps a wheel another tab added since the preview', () => {
+      const { saved } = ready();
+      otherTab(...before, wheel('Theirs', 't'));
+      expect(saved.importWheels(incoming, [wheel('Dinner', 'pizza')])).toMatchObject({ ok: true });
+      expect(names(stored())).toEqual(['A', 'Dinner', 'Theirs', 'New']);
+    });
+
+    it('writes nothing when the list would pass ten', () => {
+      const { saved } = ready();
+      otherTab(...ten);
+      expect(saved.importWheels(incoming, [])).toEqual({ ok: false, error: 'full' });
+      expect(stored()).toEqual(ten);
+    });
+
+    it.each(['failReads', 'failWrites'] as const)('writes nothing when %s', (failure) => {
+      const { saved } = ready();
+      storage[failure] = true;
+      expect(saved.importWheels(incoming, [wheel('Dinner', 'pizza')])).toEqual({
+        ok: false,
+        error: 'storage',
+      });
+      storage[failure] = false;
+      expect(stored()).toEqual(before);
+      expect(saved.canUndo()).toBe(false);
+    });
+
+    it('cannot plan on storage that cannot be read', () => {
+      const { saved } = ready();
+      storage.failReads = true;
+      expect(saved.planImport(incoming)).toEqual({ ok: false, error: 'storage' });
+    });
+
+    it('waits for the wheel to stop', () => {
+      const { saved, wheels } = ready();
+      wheels.spin();
+      expect(saved.importWheels(incoming, [])).toEqual({ ok: false, error: 'spinning' });
+    });
+
+    it('writes nothing and keeps the undo when every wheel is already saved', () => {
+      const { saved } = ready();
+      saved.remove('A');
+      const writes = vi.spyOn(storage, 'setItem');
+      expect(saved.importWheels([wheel('Dinner', 'pizza')], [])).toMatchObject({ ok: true });
+      expect(writes).not.toHaveBeenCalled();
+      expect(saved.undo()).toMatchObject({ action: 'restored' });
+    });
+
+    it('is taken back by one undo', () => {
+      const { saved } = ready();
+      saved.importWheels(incoming, before);
+      expect(saved.undo()).toEqual({ ok: true, action: 'import-undone', name: '' });
+      expect(stored()).toEqual(before);
+      expect(saved.canUndo()).toBe(false);
+    });
+
+    it.each([
+      ['added', [...after, wheel('Theirs', 't')]],
+      ['changed', [wheel('A', 'x'), wheel('Dinner', 'sushi'), wheel('New', 'theirs')]],
+      ['moved', [wheel('Dinner', 'sushi'), wheel('A', 'x'), wheel('New', 'n')]],
+    ])('is not undone once another tab has %s a wheel', (_, theirs) => {
+      const { saved } = ready();
+      saved.importWheels(incoming, before);
+      otherTab(...theirs);
+      expect(saved.undo()).toEqual({ ok: false, error: 'exists' });
+      expect(stored()).toEqual(theirs);
+    });
+
+    it('stays undoable when the undo cannot be written', () => {
+      const { saved } = ready();
+      saved.importWheels(incoming, before);
+      storage.failWrites = true;
+      expect(saved.undo()).toEqual({ ok: false, error: 'storage' });
+      expect(saved.canUndo()).toBe(true);
     });
   });
 });

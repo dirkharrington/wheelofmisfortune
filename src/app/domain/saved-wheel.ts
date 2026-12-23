@@ -7,6 +7,7 @@ import {
   foldKey,
   hasVisibleCharacter,
   normalizeLabel,
+  sameOptions,
 } from './options';
 
 /** Most wheels that can be saved. */
@@ -61,4 +62,45 @@ export function checkSave(
   const replaces = wheels.find((wheel) => foldKey(wheel.name) === key) ?? null;
   if (replaces === null && wheels.length >= MAX_WHEELS) return { ok: false, error: 'full' };
   return { ok: true, name, replaces };
+}
+
+export type ImportPlan =
+  | {
+      ok: true;
+      /** The list afterwards. */
+      wheels: readonly SavedWheel[];
+      added: readonly string[];
+      replaced: readonly string[];
+      unchanged: readonly string[];
+    }
+  | { ok: false; error: 'full' };
+
+/**
+ * What importing would do (ADR 0007): a new name goes at the end, a taken one replaces that wheel in place, and an
+ * identical wheel is left alone. Refused as a whole when the list would pass MAX_WHEELS.
+ */
+export function planImport(
+  incoming: readonly SavedWheel[],
+  stored: readonly SavedWheel[],
+): ImportPlan {
+  const wheels = [...stored];
+  const added: string[] = [];
+  const replaced: string[] = [];
+  const unchanged: string[] = [];
+  for (const wheel of incoming) {
+    const key = foldKey(wheel.name);
+    const at = wheels.findIndex((other) => foldKey(other.name) === key);
+    const current = wheels[at];
+    if (current === undefined) {
+      wheels.push(wheel);
+      added.push(wheel.name);
+    } else if (current.name === wheel.name && sameOptions(current.options, wheel.options)) {
+      unchanged.push(wheel.name);
+    } else {
+      wheels[at] = wheel;
+      replaced.push(wheel.name);
+    }
+  }
+  if (wheels.length > MAX_WHEELS) return { ok: false, error: 'full' };
+  return { ok: true, wheels, added, replaced, unchanged };
 }

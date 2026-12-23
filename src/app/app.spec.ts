@@ -57,6 +57,9 @@ describe('App', () => {
     expect(spinButton.disabled).toBe(false);
     expect(textOf(spinButton)).toBe('Spin');
     expect(textOf(required(host.querySelector('.panel-count')))).toBe('6 / 24');
+    expect(textOf(required(host.querySelector('.footer')))).toBe(
+      'Works offline. Nothing leaves this device unless you share it.',
+    );
   });
 
   describe('theme', () => {

@@ -7,6 +7,7 @@ import {
   WHEELS_ERROR_MESSAGES,
   checkSave,
   isValidName,
+  planImport,
 } from './saved-wheel';
 import { opts } from '../testing/options';
 
@@ -85,5 +86,39 @@ describe('checkSave', () => {
     for (const message of Object.values(WHEELS_ERROR_MESSAGES)) {
       expect(message.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('planImport', () => {
+  const wheel = (name: string, ...labels: string[]) => ({ name, options: opts(...labels) });
+  const stored = [wheel('A', 'x'), wheel('Dinner', 'pizza'), wheel('C', 'z')];
+
+  it('adds new names at the end, replaces in place and leaves identical wheels alone', () => {
+    const incoming = [wheel('New', 'n'), wheel('dinner', 'sushi'), wheel('A', 'x')];
+    expect(planImport(incoming, stored)).toEqual({
+      ok: true,
+      wheels: [wheel('A', 'x'), wheel('dinner', 'sushi'), wheel('C', 'z'), wheel('New', 'n')],
+      added: ['New'],
+      replaced: ['dinner'],
+      unchanged: ['A'],
+    });
+    expect(stored[1]).toEqual(wheel('Dinner', 'pizza'));
+  });
+
+  it.each([
+    ['its case', wheel('a', 'x')],
+    ['a weight', { name: 'A', options: [{ label: 'x', weight: 2, paused: false }] }],
+    ['a pause', { name: 'A', options: [{ label: 'x', weight: 1, paused: true }] }],
+  ])('counts a wheel that differs in %s as a replacement', (_, incoming) => {
+    expect(planImport([incoming], stored)).toMatchObject({ replaced: [incoming.name] });
+  });
+
+  it('refuses a list that would pass ten, and allows replacing in a full one', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => wheel(`W${String(i)}`, 'a'));
+    expect(planImport([wheel('W0', 'b')], ten)).toMatchObject({ ok: true });
+    expect(planImport([wheel('W0', 'b'), wheel('More', 'a')], ten)).toEqual({
+      ok: false,
+      error: 'full',
+    });
   });
 });

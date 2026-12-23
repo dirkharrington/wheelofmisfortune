@@ -284,9 +284,7 @@ test.describe('wheel', () => {
   test('never switches misfortune mode on by a double-click on an option', async ({ page }) => {
     await openApp(page);
     const box = page.getByLabel('Misfortune mode: remove the winner after each spin');
-    // The end of the page can leave the first row above the screen. A taller screen keeps it in reach.
-    const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-    await page.setViewportSize({ width, height: height + (width < 1024 ? 240 : 120) });
+    const { width } = page.viewportSize() ?? { width: 0 };
     // Removing a row shortens the page. At its end everything then moves down, and the box can land under the pointer.
     for (let up = 0; up <= 40; up += 8) {
       await page.evaluate(() => {
@@ -294,6 +292,14 @@ test.describe('wheel', () => {
         localStorage.setItem('wheelofmisfortune:v2', JSON.stringify(state));
       });
       await page.reload();
+      // A screen just tall enough for the first row to be on it at the end of the page, however long the panels are.
+      const height = await optionItems(page)
+        .first()
+        .evaluate(
+          (row) =>
+            document.documentElement.scrollHeight - row.getBoundingClientRect().top - scrollY,
+        );
+      await page.setViewportSize({ width, height: Math.ceil(height) + 16 });
       await page.evaluate((y) => {
         window.scrollTo(0, document.documentElement.scrollHeight - window.innerHeight - y);
       }, up);

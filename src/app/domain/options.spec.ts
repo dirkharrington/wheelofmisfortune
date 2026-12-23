@@ -8,6 +8,7 @@ import {
   MAX_OPTIONS,
   codePointLength,
   foldKey,
+  isShareableLabel,
   isValidLabel,
   normalizeLabel,
   activeOptions,
@@ -328,5 +329,52 @@ describe('parseOptions with a list', () => {
     ).join(', ');
     expect(list.length).toBeLessThanOrEqual(MAX_LIST_CODE_UNITS);
     expect(labels(list)).toHaveLength(24);
+  });
+});
+
+describe('isShareableLabel', () => {
+  it.each([
+    ['plain text', 'Do the dishes'],
+    ['accents', 'Cr\u00e8me br\u00fbl\u00e9e'],
+    ['a Persian non-joiner', '\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645'],
+    ['a Persian non-joiner after a mark', '\u062E\u0627\u0646\u0647\u0654\u200C\u0647\u0627'],
+    ['a Sinhala joiner after a virama', '\u0DC1\u0DCA\u200D\u0DBB\u0DD3'],
+    ['a red heart', '\u2764\uFE0F pizza'],
+    ['a keycap', '1\uFE0F\u20E3 first'],
+    ['a keycap without the selector', '#\u20E3'],
+    ['a country flag', '\u{1F1F3}\u{1F1F4}'],
+    ['a flag written with tags', '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}'],
+    ['a rainbow flag', '\u{1F3F3}\uFE0F\u200D\u{1F308}'],
+    ['a family', '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}'],
+    ['a skin tone in a joined picture', '\u{1F469}\u{1F3FD}\u200D\u{1F4BB}'],
+    ['a woman running', '\u{1F3C3}\u200D\u2640\uFE0F'],
+    ['an Arabic number sign, which is drawn', '\u0600\u0661\u0662'],
+  ])('allows %s', (_, label) => {
+    expect(isShareableLabel(label)).toBe(true);
+  });
+
+  it.each([
+    ['a zero-width space', 'piz\u200Bza'],
+    ['a word joiner', 'piz\u2060za'],
+    ['a soft hyphen', 'piz\u00ADza'],
+    ['a joiner at the end', 'pizza\u200D'],
+    ['a joiner at the start', '\u200Cpizza'],
+    ['two joiners between letters', 'a\u200C\u200Cb'],
+    ['a joiner before a space', 'a\u200D b'],
+    ['a joiner between digits', '1\u200D2'],
+    ['a joiner between a letter and a picture', 'a\u200D\u{1F355}'],
+    ['a joiner between a picture and a letter', '\u{1F355}\u200Da'],
+    ['a selector on a letter', 'a\uFE0F'],
+    ['another selector', '\u2764\uFE0E'],
+    ['tag characters in text', 'pizza\u{E0041}'],
+    ['tag characters without the end', '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}'],
+    ['a long hidden message in tags', `\u{1F3F4}${'\u{E0061}'.repeat(12)}\u{E007F}`],
+    ['a filler', 'a\u115Fb'],
+    ['the blank braille pattern', 'a\u2800b'],
+    ['nothing to see', '\u200B'],
+    ['a comma', 'a,b'],
+    ['a label that is not normalised', ' a'],
+  ])('refuses %s', (_, label) => {
+    expect(isShareableLabel(label)).toBe(false);
   });
 });

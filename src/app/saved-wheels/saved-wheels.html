@@ -167,4 +167,51 @@
     </li>
     }
   </ul>
+
+  <div class="wheel-files" role="group" aria-labelledby="wom-files-title">
+    <span id="wom-files-title" class="starters-title">Wheel files</span>
+    <button
+      type="button"
+      class="button button-ghost"
+      (click)="exportWheels($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Export wheels
+    </button>
+    <button
+      #importButton
+      type="button"
+      class="button button-ghost"
+      (click)="chooseFile($event, fileInput)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Import from a file
+    </button>
+    <input
+      #fileInput
+      type="file"
+      class="wheel-file-input"
+      accept=".json,application/json"
+      hidden
+      (change)="openFile(fileInput)"
+    />
+  </div>
+  <p
+    class="command-bar-status file-status"
+    [class.is-error]="fileStatus().error"
+    role="status"
+    aria-live="polite"
+  >
+    {{ fileStatus().text }}
+  </p>
+  @if (preview(); as pending) {
+  <wom-import-preview
+    #importPreview
+    [items]="pending.items"
+    [unchanged]="pending.unchanged"
+    [busy]="spinning()"
+    (confirmed)="importWheels(pending)"
+    (cancelled)="cancelImport()"
+  />
+  }
 </section>

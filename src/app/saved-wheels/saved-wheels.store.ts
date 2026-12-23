@@ -1,19 +1,38 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { type WheelOption, foldKey, sameOptions } from '../domain/options';
-import { MAX_WHEELS, type SavedWheel, type WheelsError, checkSave } from '../domain/saved-wheel';
+import { type ShareError, writeFileText } from '../domain/portable';
+import {
+  type ImportPlan,
+  MAX_WHEELS,
+  type SavedWheel,
+  type WheelsError,
+  checkSave,
+  planImport,
+} from '../domain/saved-wheel';
 import { PLATFORM } from '../platform/platform';
 import { readWheels, writeWheels } from '../storage/wheels-storage';
 import { WheelStore } from '../wheel/wheel.store';
 
 export type WheelsAction =
-  'saved' | 'replaced' | 'loaded' | 'deleted' | 'load-undone' | 'restored' | 'renamed' | 'moved';
+  | 'saved'
+  | 'replaced'
+  | 'loaded'
+  | 'deleted'
+  | 'load-undone'
+  | 'restored'
+  | 'renamed'
+  | 'moved'
+  // For these two the name is ''.
+  | 'imported'
+  | 'import-undone';
 export type WheelsResult =
   { ok: true; action: WheelsAction; name: string } | { ok: false; error: WheelsError };
 
 type Undo =
   | { kind: 'load'; name: string; before: readonly WheelOption[]; after: readonly WheelOption[] }
   | { kind: 'replace'; before: SavedWheel; after: SavedWheel }
-  | { kind: 'delete'; wheel: SavedWheel };
+  | { kind: 'delete'; wheel: SavedWheel }
+  | { kind: 'import'; before: readonly SavedWheel[]; after: readonly SavedWheel[] };
 
 function done(action: WheelsAction, name: string): WheelsResult {
   return { ok: true, action, name };
@@ -26,6 +45,14 @@ function refused(error: WheelsError): WheelsResult {
 function findWheel(wheels: readonly SavedWheel[], name: string): SavedWheel | undefined {
   const key = foldKey(name);
   return wheels.find((wheel) => foldKey(wheel.name) === key);
+}
+
+/** The same wheels, with the same names and options, in the same order. */
+function sameWheels(a: readonly SavedWheel[], b: readonly SavedWheel[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((wheel, i) => wheel.name === b[i]?.name && sameOptions(wheel.options, b[i].options))
+  );
 }
 
 /**
@@ -143,6 +170,41 @@ export class SavedWheelsStore {
     return done('moved', wheel.name);
   }
 
+  /** Every saved wheel, as the text of a file. 'missing' when none is saved. */
+  exportText():
+    { ok: true; text: string } | { ok: false; error: WheelsError } | ({ ok: false } & ShareError) {
+    const stored = this.read();
+    if (stored === null) return { ok: false, error: 'storage' };
+    if (stored.length === 0) return { ok: false, error: 'missing' };
+    return writeFileText(stored);
+  }
+
+  /** What an import would do to what is stored now. */
+  planImport(incoming: readonly SavedWheel[]): ImportPlan | { ok: false; error: 'storage' } {
+    const stored = this.read();
+    return stored === null ? { ok: false, error: 'storage' } : planImport(incoming, stored);
+  }
+
+  /**
+   * Plans again on what is stored. `mayReplace` is what the preview showed as replaced: any other wheel that would be
+   * replaced, or one that has changed since, refuses the whole import with 'exists'.
+   */
+  importWheels(incoming: readonly SavedWheel[], mayReplace: readonly SavedWheel[]): WheelsResult {
+    if (this.wheelStore.spinning()) return refused('spinning');
+    const stored = this.read();
+    if (stored === null) return refused('storage');
+    const plan = planImport(incoming, stored);
+    if (!plan.ok) return refused(plan.error);
+    const lost = stored.filter((wheel) => !plan.wheels.includes(wheel));
+    const agreed = (wheel: SavedWheel) => mayReplace.some((seen) => sameWheels([seen], [wheel]));
+    if (!lost.every(agreed)) return refused('exists');
+    if (plan.added.length + plan.replaced.length > 0) {
+      if (!this.write(plan.wheels)) return refused('storage');
+      this.undoState.set({ kind: 'import', before: stored, after: plan.wheels });
+    }
+    return done('imported', '');
+  }
+
   undo(): WheelsResult | null {
     const undo = this.undoState();
     if (undo === null || !this.canUndo()) return null;
@@ -155,6 +217,13 @@ export class SavedWheelsStore {
 
     const stored = this.read();
     if (stored === null) return refused('storage');
+    if (undo.kind === 'import') {
+      // Only while the list is what the import wrote, so nothing done since is lost.
+      if (!sameWheels(stored, undo.after)) return refused('exists');
+      if (!this.write(undo.before)) return refused('storage');
+      this.undoState.set(null);
+      return done('import-undone', '');
+    }
     let next: SavedWheel[];
     let restored: SavedWheel;
     if (undo.kind === 'replace') {

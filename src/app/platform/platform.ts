@@ -2,6 +2,12 @@ import { InjectionToken } from '@angular/core';
 import type { FillRandom } from '../domain/random';
 import { serviceWorkerScript } from './service-worker-script';
 
+export type FileText =
+  { ok: true; text: string } | { ok: false; error: 'too-large' | 'unreadable' };
+
+/** How long a saved file's object URL is kept: some browsers read it after the click returns. */
+const RELEASE_AFTER_MS = 10_000;
+
 /** Every browser API the app uses. Only createBrowserPlatform touches real globals (CLAUDE.md). */
 export interface Platform {
   /** null when storage is unavailable or blocked. */
@@ -16,6 +22,10 @@ export interface Platform {
   onColorSchemeChange(listener: () => void): () => void;
   /** The page is shown inside a frame: window.top is another window (ADR 0008). */
   isFramed(): boolean;
+  /** Offers the text to the person as a file to save. True means it was handed to the browser. */
+  saveTextFile(name: string, text: string): boolean;
+  /** The file's text. Its size is checked before a byte is read; bytes that aren't UTF-8 are 'unreadable'. */
+  readTextFile(file: Blob, maxBytes: number): Promise<FileText>;
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -54,6 +64,31 @@ export function createBrowserPlatform(win: Window): Platform {
       };
     },
     isFramed: () => win.top !== win.self,
+    saveTextFile: (name, text) => {
+      const { Blob, URL, document } = win as Window & typeof globalThis;
+      try {
+        const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+        win.setTimeout(() => {
+          URL.revokeObjectURL(url);
+        }, RELEASE_AFTER_MS);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        link.click();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    readTextFile: async (file, maxBytes) => {
+      if (file.size > maxBytes) return { ok: false, error: 'too-large' };
+      try {
+        const bytes = await file.arrayBuffer();
+        return { ok: true, text: new TextDecoder('utf-8', { fatal: true }).decode(bytes) };
+      } catch {
+        return { ok: false, error: 'unreadable' };
+      }
+    },
   };
 }
 

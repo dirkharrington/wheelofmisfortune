@@ -113,3 +113,70 @@ describe('browserServiceWorkerScript', () => {
     expect(browserServiceWorkerScript()).toBe('ngsw-worker.js');
   });
 });
+
+describe('saveTextFile', () => {
+  function downloadWindow() {
+    const link = { href: '', download: '', click: vi.fn() };
+    const timers: { callback: () => void; delayMs: number }[] = [];
+    const blobs: { parts: string[]; type: string }[] = [];
+    const url = { createObjectURL: vi.fn(() => 'blob:wheels'), revokeObjectURL: vi.fn() };
+    const win = {
+      Blob: function Blob(parts: string[], { type }: { type: string }) {
+        blobs.push({ parts, type });
+      },
+      URL: url,
+      document: { createElement: vi.fn(() => link) },
+      setTimeout: (callback: () => void, delayMs: number) => timers.push({ callback, delayMs }),
+    };
+    return { platform: createBrowserPlatform(win as unknown as Window), link, timers, blobs, url };
+  }
+
+  it('offers the text as a download, and releases its URL afterwards', () => {
+    const { platform, link, timers, blobs, url } = downloadWindow();
+    expect(platform.saveTextFile('wheels.json', '{}')).toBe(true);
+    expect(blobs).toEqual([{ parts: ['{}'], type: 'application/json' }]);
+    expect(link).toMatchObject({ href: 'blob:wheels', download: 'wheels.json' });
+    expect(link.click).toHaveBeenCalledOnce();
+    expect(url.revokeObjectURL).not.toHaveBeenCalled();
+    timers[0]?.callback();
+    expect(url.revokeObjectURL).toHaveBeenCalledWith('blob:wheels');
+    expect(timers[0]?.delayMs).toBeGreaterThan(0);
+  });
+
+  it('answers false when the browser refuses, and still releases the URL', () => {
+    const { platform, link, timers, url } = downloadWindow();
+    link.click.mockImplementation(() => {
+      throw new Error('refused');
+    });
+    expect(platform.saveTextFile('wheels.json', '{}')).toBe(false);
+    timers[0]?.callback();
+    expect(url.revokeObjectURL).toHaveBeenCalledWith('blob:wheels');
+  });
+});
+
+describe('readTextFile', () => {
+  const platform = createBrowserPlatform(window);
+  function blob(bytes: number[], size = bytes.length) {
+    const arrayBuffer = vi.fn(() => Promise.resolve(new Uint8Array(bytes).buffer));
+    return { file: { size, arrayBuffer } as unknown as Blob, arrayBuffer };
+  }
+
+  it('reads UTF-8, without a byte order mark', async () => {
+    const { file } = blob([0xef, 0xbb, 0xbf, 0x63, 0xc3, 0xa9]);
+    expect(await platform.readTextFile(file, 10)).toEqual({ ok: true, text: 'c\u00e9' });
+  });
+
+  it('never reads a file over the limit', async () => {
+    const { file, arrayBuffer } = blob([], 131_073);
+    expect(await platform.readTextFile(file, 131_072)).toEqual({ ok: false, error: 'too-large' });
+    expect(arrayBuffer).not.toHaveBeenCalled();
+    expect(await platform.readTextFile(blob([0x61], 5).file, 5)).toMatchObject({ ok: true });
+  });
+
+  it('refuses bytes that are not UTF-8, and a file that cannot be read', async () => {
+    const unreadable = { ok: false, error: 'unreadable' };
+    expect(await platform.readTextFile(blob([0x61, 0xff]).file, 10)).toEqual(unreadable);
+    const gone = { size: 1, arrayBuffer: () => Promise.reject(new Error('gone')) };
+    expect(await platform.readTextFile(gone as unknown as Blob, 10)).toEqual(unreadable);
+  });
+});
