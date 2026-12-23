@@ -157,7 +157,7 @@ export interface PersistedState { options: WheelOption[]; eliminate: boolean; hi
 export function defaultState(): PersistedState;
 export function parseState(raw: string | null): PersistedState;
 export function parseOldState(raw: string | null): PersistedState; // (3.2a) option strings become weight 1, not paused, never parsed
-export function readState(storage: Storage | null): PersistedState | null; // (4.3b) null = storage can't be read
+export function readState(storage: Storage | null): PersistedState | null; // (4.3b) null = a read threw; the defaults when storage is null
 export function writeState(storage: Storage | null, state: PersistedState): boolean; // false = nothing stored
 
 // src/app/storage/wheels-storage.ts
@@ -282,7 +282,8 @@ export class SavedWheelsStore {
   reload. `undoOptions` puts that list back as a new array, so an older undo never comes back to life.
 - `clearHistory` keeps the old results as the one history undo. It lapses with the next result and with a reload.
 - (4.3b) When `readState` returns null at start, the store holds `defaultState()`, `saving` is `'unreadable'` until the page
-  is reloaded, and the store never calls `writeState`. Otherwise `saving` says how the last write went.
+  is reloaded, and the store never calls `writeState`. Without storage it is `'failed'` from the start.
+  Otherwise it says how the last write went.
 - An undo doesn't bring back the shown result, and doesn't touch storage any other way than a normal change.
 
 `SavedWheelsStore` rules

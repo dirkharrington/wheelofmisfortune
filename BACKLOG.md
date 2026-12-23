@@ -20,7 +20,7 @@ Files: `src/app/saved-wheels/`, `src/app/domain/saved-wheel.ts`, `src/app/storag
 | 4.3b | Never save over a list that couldn't be read; say when changes aren't kept | S | After a failed read nothing is written until a reload; a full storage shows a message |
 | 4.4 | Export and import saved wheels as a file | L | A round trip loses nothing; a file over the size limit is refused before it is parsed; a bad file changes nothing |
 | 4.5 | Share a wheel by link | M | The wheel sits after `#`, so it isn't sent to the server; a link over the size limit is refused before it is parsed; labels follow the usual rules; the visitor confirms before it replaces theirs, and the `#` part is cleared either way |
-| 4.6 | Remove the old copy of people's data from before 3.2a | S | Deleted only by a start that found the new copy already stored; a failed read or a full storage deletes nothing |
+| 4.6 | Remove the old copy of people's data from before 3.2a | S | Deleted only by a start that found the new copy already stored and usable; a failed read or a full storage deletes nothing |
 
 ## Group 5: Draws and show
 
@@ -66,7 +66,7 @@ build, and most reviews logged between 0.09 M and 0.73 M.
 - Deploy once and update the wiki once per stack.
 - Every pull request passes `npm run check` on its own, so it is a safe place to stop. Resume from `.team/progress.md`.
 
-Groups 5 and 6 both change `app.ts`, `app.html` and `styles.css`; so don't run them at the same
+Groups 5 and 6 both change `app.ts`, `app.html` and `styles.css`, so don't run them at the same
 time.
 
 ## Stacking rules
