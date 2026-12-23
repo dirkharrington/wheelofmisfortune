@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test';
+import decodeQR from 'qr/decode.js';
 
 /**
  * Every test fails on a CSP or Trusted Types violation, a failed service worker registration or an uncaught page error
@@ -131,3 +132,53 @@ export const LONG_RESULTS = Array.from(
   { length: 12 },
   (_, i) => `${String(i + 10)}${'W'.repeat(38)}`,
 );
+
+/**
+ * What a scanner reads in the code on screen: a screenshot of it, its pixels read back through a canvas on a blank page,
+ * decoded here by another author's decoder.
+ */
+export async function scanCode(page: Page): Promise<string> {
+  const picture = await page.locator('.qr-code').screenshot();
+  const blank = await page.context().newPage();
+  const { width, height, data } = await blank.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d');
+    context?.drawImage(image, 0, 0);
+    const pixels = context?.getImageData(0, 0, image.width, image.height).data;
+    return { width: image.width, height: image.height, data: Array.from(pixels ?? []) };
+  }, picture.toString('base64'));
+  await blank.close();
+  return decodeQR({ width, height, data: Uint8Array.from(data) });
+}
+
+/** Opens the code and returns the address Copy link would give, which the code must hold. */
+export async function showCode(page: Page): Promise<string> {
+  await page.getByRole('button', { name: 'Show QR code' }).click();
+  await expect(page.locator('.qr-code')).toBeVisible();
+  return page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem('wheelofmisfortune:v2') ?? 'null') as {
+      options: { label: string; weight?: number; paused?: true }[];
+    } | null;
+    const options =
+      stored?.options ??
+      [
+        'Do the dishes',
+        'Take out the trash',
+        'Fold the laundry',
+        'Walk the dog',
+        'Clean the bathroom',
+        'Buy the snacks',
+      ].map((label) => ({ label }));
+    const wheel = { options: options.filter((option) => !('paused' in option)) };
+    const file = { format: 'wheelofmisfortune', version: 1, wheels: [wheel] };
+    const bytes = new TextEncoder().encode(JSON.stringify(file));
+    const base64 = btoa(String.fromCharCode(...bytes));
+    const url = base64.replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+    return `${location.origin}${location.pathname}#wheel=${url}`;
+  });
+}

@@ -9,6 +9,9 @@ import {
   savedNames,
   storeWheels,
   test,
+  clearAll,
+  scanCode,
+  showCode,
 } from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -260,5 +263,70 @@ test.describe('wheel links', () => {
     await page.goto('./#top');
     await button(page, 'Keep mine').click();
     await expect(page).toHaveURL(/#top$/);
+  });
+});
+
+test.describe('QR code', () => {
+  async function storeOptions(page: Page, labels: string[]): Promise<void> {
+    await page.evaluate((names) => {
+      const state = { options: names.map((label) => ({ label })), history: [] };
+      localStorage.setItem('wheelofmisfortune:v2', JSON.stringify(state));
+    }, labels);
+    await page.reload();
+  }
+
+  const WHEELS = {
+    smallest: ['a'],
+    // 24 names of 22 letters make an address that only version 25 holds.
+    'version 25': Array.from({ length: 24 }, (_, i) => `${String(i + 10)}${'w'.repeat(20)}`),
+  };
+
+  for (const [size, names] of Object.entries(WHEELS)) {
+    test(`scans as the link, which opens the same wheel: ${size}`, async ({ page }) => {
+      await openApp(page);
+      await storeOptions(page, names);
+      const link = await showCode(page);
+      if (size === 'version 25') {
+        await expect(page.locator('.qr-code')).toHaveAttribute('viewBox', '0 0 125 125');
+      }
+      expect(await scanCode(page)).toBe(link);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      await clearAll(page);
+      await expect(page.locator('.qr-code')).toHaveCount(0);
+      // Only the `#` part changes, so the open tab reads it without a reload.
+      await page.goto(link);
+      await button(page, 'Use this wheel').click();
+      await expect(page.locator('.option-label')).toHaveText(names);
+    });
+  }
+
+  test('opens and closes by keyboard, passes axe, and is not in the presenter view', async ({
+    page,
+  }) => {
+    await openApp(page);
+    const toggle = page.locator('.share-code-toggle');
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      page.getByRole('img', { name: 'QR code for the link to this wheel' }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await button(page, 'Presenter view').click();
+    await expect(page.locator('.qr-code')).toBeHidden();
+    await button(page, 'Leave presenter view').click();
+    // Focus goes back to it a moment later; taken before that, it would be lost again.
+    await expect(button(page, 'Presenter view')).toBeFocused();
+
+    await toggle.focus();
+    await page.keyboard.press(' ');
+    await expect(page.locator('.qr-code')).toHaveCount(0);
+    await expect(toggle).toBeFocused();
+    await expect(page.locator('.history-item')).toHaveCount(0);
   });
 });

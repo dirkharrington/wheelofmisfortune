@@ -46,6 +46,8 @@ offline, remembers your wheel, and needs no account.
   added or replaced before anything changes.
 - **Wheel links.** Copy a link to the wheel on screen. Whoever opens it sees every option and its odds, and chooses
   before anything changes. Anyone with the link can read the options.
+- **QR code.** Show the same link as a code, to open the wheel on another device. It goes when the options change. A very
+  long wheel gets no code; copy its link instead.
 - **Shortcuts help.** Press <kbd>?</kbd>, or the **?** button, for every key the app knows.
 - **Keyboard first,** and usable on phones down to 360 px wide. Reduced motion skips the spin animation.
 

@@ -48,6 +48,8 @@
 
 /* The other colour themes. Each has every colour token classic has; tests/policy.test.mjs checks their contrast. */
 [data-palette='ocean'] {
+  --wom-qr-ink: #000000;
+  --wom-qr-ground: #ffffff;
   --wom-slice-0: #1576d1;
   --wom-slice-1: #00312c;
   --wom-slice-2: #612286;
@@ -99,6 +101,8 @@
 }
 
 [data-palette='forest'] {
+  --wom-qr-ink: #000000;
+  --wom-qr-ground: #ffffff;
   --wom-slice-0: #0b3022;
   --wom-slice-1: #8a7056;
   --wom-slice-2: #48510b;
@@ -150,6 +154,8 @@
 }
 
 :root {
+  --wom-qr-ink: #000000;
+  --wom-qr-ground: #ffffff;
   /* Slices: the same in both themes, white labels on each. */
   --wom-slice-0: #9b2226;
   --wom-slice-1: #8a4b08;
@@ -1168,6 +1174,27 @@ html:has(.update-card) {
   display: flex;
   flex-direction: column;
   gap: var(--wom-space-2);
+}
+
+.share-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wom-space-2);
+}
+
+/* Never resized by the page: a module must stay a whole number of pixels, or scanners struggle (ADR 0010). */
+.qr-code {
+  flex: none;
+  align-self: flex-start;
+  forced-color-adjust: none;
+}
+
+.qr-ground {
+  fill: var(--wom-qr-ground);
+}
+
+.qr-ink {
+  fill: var(--wom-qr-ink);
 }
 
 .save-warning {

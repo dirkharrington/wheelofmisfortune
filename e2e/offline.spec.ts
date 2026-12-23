@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, linkFragment, openApp, test } from './fixtures';
+import { expect, linkFragment, openApp, scanCode, showCode, test } from './fixtures';
 
 test.describe('offline', () => {
   test('works offline once loaded', async ({ page, context, isMobile }) => {
@@ -23,6 +23,8 @@ test.describe('offline', () => {
     ).toBeVisible();
     await page.getByRole('button', { name: 'Spin' }).click();
     await expect(page.locator('.result')).toContainText('Fate has chosen:');
+    const link = await showCode(page);
+    expect(await scanCode(page)).toBe(link);
     await context.setOffline(false);
   });
 });

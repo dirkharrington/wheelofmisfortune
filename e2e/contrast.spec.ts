@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, openApp, result, test } from './fixtures';
+import { expect, openApp, result, scanCode, showCode, test } from './fixtures';
 
 /** What a system colour comes to on this page. */
 function systemColor(page: Page, name: string): Promise<string> {
@@ -153,5 +153,38 @@ test.describe('more contrast', () => {
     expect(new Set(await style(page, '.slice-number', 'display'))).toEqual(new Set(['inline']));
     const { violations } = await new AxeBuilder({ page }).exclude('.slice-label').analyze();
     expect(violations.map((violation) => violation.id)).toEqual([]);
+  });
+});
+
+test.describe('QR code', () => {
+  test('scans in all six themes', async ({ page }) => {
+    await openApp(page);
+    const link = await showCode(page);
+    for (const theme of ['light', 'dark']) {
+      for (const palette of ['classic', 'ocean', 'forest']) {
+        await page.getByLabel('Theme').selectOption(theme);
+        await page.getByLabel('Colours').selectOption(palette);
+        await expect(page.locator('.app')).toHaveAttribute('data-theme', theme);
+        await expect(page.locator('.app')).toHaveAttribute('data-palette', palette);
+        expect(await scanCode(page), `${palette} ${theme}`).toBe(link);
+      }
+    }
+  });
+
+  test('scans with more contrast', async ({ page }) => {
+    await page.emulateMedia({ contrast: 'more', colorScheme: 'dark' });
+    await openApp(page);
+    const link = await showCode(page);
+    expect(await scanCode(page)).toBe(link);
+  });
+
+  test('scans in forced colours', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'WebKit has no forced colours.');
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ forcedColors: 'active', colorScheme });
+      await openApp(page);
+      const link = await showCode(page);
+      expect(await scanCode(page), colorScheme).toBe(link);
+    }
   });
 });

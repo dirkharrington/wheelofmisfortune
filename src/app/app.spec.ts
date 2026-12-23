@@ -1039,7 +1039,7 @@ describe('App', () => {
     it('writes the address with the link, only on a click', async () => {
       const { copy, status, button, root, field } = await share('pizza');
       expect(platform.copied).toEqual([]);
-      expect(textOf(root)).toContain('Anyone with the link can read the options.');
+      expect(textOf(root)).toContain('Anyone with the link or the code can read the options.');
       await copy(2);
       expect(platform.copied).toEqual([]);
       await copy();
