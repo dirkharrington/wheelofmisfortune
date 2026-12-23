@@ -89,6 +89,13 @@ test.describe('sound', () => {
     await spin.click();
     await expect.poll(async () => (await heard(page)).peak).toBeGreaterThan(0.05);
     expect((await heard(page)).state).toBe('running');
+    // The first spin may lose its earliest ticks while the browser wakes its sound up, so the second is counted.
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect.poll(async () => (await heard(page)).notes).toBe(3);
+    await page.evaluate(() => {
+      (window as unknown as Listening).heard.starts = [];
+    });
+    await spin.click();
     await expect(spin).toHaveText('Spin', { timeout: 10_000 });
     // Six slices and five turns: at least thirty borders, and the three notes of the result.
     await expect.poll(async () => (await heard(page)).notes).toBe(3);

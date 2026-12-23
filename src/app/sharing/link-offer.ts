@@ -77,6 +77,11 @@ export class LinkOffer implements OnInit, OnDestroy {
     );
   }
 
+  /** Gives focus to the question. */
+  focus(): void {
+    this.heading()?.nativeElement.focus();
+  }
+
   ngOnDestroy(): void {
     this.unsubscribe?.();
     this.cancelPause?.();
@@ -117,7 +122,12 @@ export class LinkOffer implements OnInit, OnDestroy {
     this.refusal.set('');
     this.offered.set(result.options);
     this.pause();
-    afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(
+      () => {
+        this.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /**

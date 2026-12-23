@@ -87,6 +87,8 @@ export class Board {
     viewChild<ElementRef<HTMLButtonElement>>('historyUndoButton');
   private readonly clearHistoryButton =
     viewChild<ElementRef<HTMLButtonElement>>('clearHistoryButton');
+  /** How the last link was answered, for the presenter view. */
+  protected readonly linkNews = signal('');
   private readonly historyOutcome = signal<Status | null>(null);
   private readonly timeFormat = new Intl.DateTimeFormat(undefined, {
     hour: 'numeric',
@@ -121,9 +123,7 @@ export class Board {
     if (this.store.spinning()) return;
     const held = this.spinExtra().nativeElement;
     const button = this.spinButton().nativeElement;
-    if (held.contains(held.ownerDocument.activeElement) && !button.disabled) {
-      button.focus({ preventScroll: true });
-    }
+    if (held.contains(held.ownerDocument.activeElement) && !button.disabled) this.focusStage();
   });
 
   /** Into the view, focus goes to Spin; out of it, however that happened, back to the button that opened it. */
@@ -131,15 +131,23 @@ export class Board {
     const on = this.presenter.on();
     if (on === this.presented) return;
     this.presented = on;
-    const spin = this.spinButton().nativeElement;
-    if (on && !spin.disabled) spin.focus({ preventScroll: true });
+    if (on && !this.spinButton().nativeElement.disabled) this.focusStage();
     else this.presentButton().nativeElement.focus();
   });
+
+  /** To Spin, or to a link's question while one is open: from there Space doesn't spin (ADR 0007). */
+  private focusStage(): void {
+    if (this.linkOffer().open()) this.linkOffer().focus();
+    else this.spinButton().nativeElement.focus({ preventScroll: true });
+  }
 
   protected togglePresenter(event: MouseEvent): void {
     if (isRepeatClick(event)) return;
     if (this.presenter.on()) this.presenter.leave();
-    else this.presenter.enter();
+    else {
+      this.linkNews.set('');
+      this.presenter.enter();
+    }
   }
 
   /** With reduced motion a spin ends at once, so the button is ready again before the second click. */
@@ -206,8 +214,7 @@ export class Board {
   protected focusSpin(): void {
     afterNextRender(
       () => {
-        const button = this.spinButton().nativeElement;
-        if (!button.disabled) button.focus({ preventScroll: true });
+        if (!this.spinButton().nativeElement.disabled) this.focusStage();
       },
       { injector: this.injector },
     );
@@ -215,9 +222,11 @@ export class Board {
 
   /** Focus moves on from the question: to Spin, or to the option bar when the wheel can't spin. */
   protected onLinkAnswered(used: boolean): void {
-    this.optionList().announce(
-      used ? 'Now using the wheel from the link. You can undo this.' : 'Kept your wheel.',
-    );
+    const text = used
+      ? 'Now using the wheel from the link. You can undo this.'
+      : 'Kept your wheel.';
+    this.optionList().announce(text);
+    this.linkNews.set(text);
     afterNextRender(
       () => {
         const button = this.spinButton().nativeElement;
@@ -282,7 +291,7 @@ export class Board {
 
   /**
    * Space spins, unless a field, button or link has focus. "/" focuses the option bar, unless it would be typed
-   * somewhere. Neither does anything with a modifier held. Esc leaves the presenter view, and has no other meaning here.
+   * somewhere. A held Space spins once: with no animation it would empty the wheel in misfortune mode. Neither does anything with a modifier held. Esc leaves the presenter view, and has no other meaning here.
    */
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') this.presenter.leave();
@@ -294,7 +303,7 @@ export class Board {
     if (event.key === ' ' && this.linkOffer().open()) return;
     event.preventDefault();
     if (event.key === ' ') {
-      this.store.spin();
+      if (!event.repeat) this.store.spin();
     } else {
       this.commandBar().focus();
     }

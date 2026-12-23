@@ -247,6 +247,57 @@ describe('Board', () => {
     });
   });
 
+  describe("while a link's question is open", () => {
+    async function offered() {
+      const app = await setup();
+      const link = writeLink(opts('x', 'y'));
+      platform.changeFragment(link.ok ? link.fragment : '');
+      await app.fixture.whenStable();
+      return { ...app, heading: app.find('#wom-offer-title') };
+    }
+
+    it('gives focus to the question after a spin and a skip, not to Spin', async () => {
+      const { spin, skip, click, heading } = await offered();
+      await click(spin);
+      await click(skip);
+      expect(document.activeElement).toBe(heading);
+    });
+
+    it('gives focus to the question on going into the presenter view', async () => {
+      const { find, click, heading } = await offered();
+      await click(find('.present-button'));
+      expect(document.activeElement).toBe(heading);
+    });
+
+    it('gives focus to the question after a starter wheel is loaded', async () => {
+      const { host, click, heading, fixture } = await offered();
+      const starter = [...host.querySelectorAll('button')].find((b) => textOf(b) === 'Dinner');
+      await click(required(starter ?? null));
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(heading);
+    });
+  });
+
+  it('spins once for a held Space, and keeps the page from scrolling', async () => {
+    const { store, fixture, choose, finish } = await setup();
+    await choose('none');
+    store.setEliminate(true);
+    const before = store.options().length;
+    for (const repeat of [false, true, true, true]) {
+      const event = new KeyboardEvent('keydown', {
+        key: ' ',
+        repeat,
+        bubbles: true,
+        cancelable: true,
+      });
+      document.body.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      await fixture.whenStable();
+      await finish();
+    }
+    expect(store.options()).toHaveLength(before - 1);
+  });
+
   describe('presenter view', () => {
     async function presenting(before?: (app: Awaited<ReturnType<typeof setup>>) => void) {
       const app = await setup();
@@ -360,6 +411,25 @@ describe('Board', () => {
       expect(labelsOf(store.options())).toEqual(['x', 'y']);
       expect(document.activeElement).toBe(spin);
       expect(host.querySelector('.link-offer')).toBeNull();
+    });
+
+    it("reads out a link's answer in the view, each time, and only while it is on", async () => {
+      const { find, fixture, click, finish, present } = await presenting();
+      const news = () => textOf(find('.stage-news'));
+      const link = writeLink(opts('x', 'y'));
+      for (let i = 0; i < 2; i += 1) {
+        platform.changeFragment(link.ok ? link.fragment : '');
+        await fixture.whenStable();
+        // Emptied for the next one, or the same words again would not be read out.
+        expect(news()).toBe('');
+        await finish();
+        await click(find('.link-offer .button-ghost'));
+        expect(news()).toBe('Kept your wheel.');
+      }
+      await click(present);
+      expect(news()).toBe('');
+      await click(present);
+      expect(news()).toBe('');
     });
 
     it('keeps focus off the hidden bar when a link is answered and the wheel cannot spin', async () => {

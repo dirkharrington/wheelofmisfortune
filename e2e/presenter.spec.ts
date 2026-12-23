@@ -3,8 +3,16 @@ import { expect, linkFragment, openApp, result, test } from './fixtures';
 
 const fullScreen = (page: Page) => page.evaluate(() => document.fullscreenElement !== null);
 
+/** iPhones don't offer full screen to a page (ADR 0009); the view works without it there. */
+const isPhoneSafari = (browserName: string, isMobile: boolean) =>
+  browserName === 'webkit' && isMobile;
+
 test.describe('presenter view', () => {
-  test('goes full screen, spins on Space, and leaves on Esc', async ({ page }) => {
+  test('goes full screen, spins on Space, and leaves on Esc', async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
     await openApp(page);
     const bar = page.getByLabel('Add options');
     await bar.fill('half typed');
@@ -12,7 +20,9 @@ test.describe('presenter view', () => {
     await present.click();
     const spin = page.getByRole('button', { name: 'Spin', exact: true });
     await expect(spin).toBeFocused();
-    await expect.poll(() => fullScreen(page)).toBe(true);
+    if (!isPhoneSafari(browserName, isMobile)) {
+      await expect.poll(() => fullScreen(page)).toBe(true);
+    }
     await expect(bar).toBeHidden();
     await expect(page.getByRole('heading', { level: 2, name: /^Options/ })).toHaveCount(0);
     await page.keyboard.press('/');
@@ -33,7 +43,12 @@ test.describe('presenter view', () => {
     await expect(bar).toHaveValue('half typed');
   });
 
-  test('leaves when the browser leaves full screen, and by its button', async ({ page }) => {
+  test('leaves when the browser leaves full screen, and by its button', async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(isPhoneSafari(browserName, isMobile), 'No full screen on iPhones.');
     await openApp(page);
     const present = page.getByRole('button', { name: 'Presenter view' });
     await present.click();

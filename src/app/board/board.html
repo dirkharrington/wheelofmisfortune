@@ -30,6 +30,10 @@
 
   <section class="stage" aria-labelledby="wom-stage-title">
     <h2 id="wom-stage-title" class="visually-hidden">The wheel</h2>
+    <!-- The options panel says this too, but it is hidden in the presenter view. Emptied by the next question. -->
+    <p class="visually-hidden stage-news" role="status" aria-live="polite">
+      {{ presenter.on() && !linkOffer.open() ? linkNews() : '' }}
+    </p>
     <wom-confetti />
     <wom-wheel
       class="stage-wheel"
