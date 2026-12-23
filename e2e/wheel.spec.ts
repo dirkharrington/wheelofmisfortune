@@ -122,6 +122,7 @@ test.describe('wheel', () => {
     await expect(optionItems(page).nth(3)).toContainText('Walk / feed');
 
     await saved.press('Enter');
+    await expect(page.getByRole('textbox', { name: 'Edit Walk / feed' })).toBeFocused();
     await page.keyboard.type('nothing');
     await page.keyboard.press('Escape');
     await expect(saved).toBeFocused();
