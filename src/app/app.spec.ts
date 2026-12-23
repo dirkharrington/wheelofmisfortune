@@ -400,6 +400,20 @@ describe('App', () => {
       expect(press(2)).toBe(true);
     });
 
+    it('lets a double-click inside the edit field select a word', async () => {
+      const { fixture, host } = await setup();
+      required(host.querySelector<HTMLButtonElement>('[aria-label="Edit Walk the dog"]')).click();
+      await fixture.whenStable();
+      const field = required(host.querySelector<HTMLInputElement>('.option-edit input'));
+      const press = (target: EventTarget) => {
+        const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 2 });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(press(field)).toBe(false);
+      expect(press(document.body)).toBe(true);
+    });
+
     it('ignores a held Enter on the buttons that remove and restore', async () => {
       const {
         store,
@@ -468,6 +482,36 @@ describe('App', () => {
       const { spinButton, key } = await setup();
       expect((await key(spinButton, { key: 'Enter' })).defaultPrevented).toBe(false);
       expect((await key(spinButton, { key: 'Enter', repeat: true })).defaultPrevented).toBe(true);
+    });
+  });
+
+  describe('editing an option', () => {
+    async function editing() {
+      const app = await setup();
+      required(
+        app.host.querySelector<HTMLButtonElement>('[aria-label="Edit Walk the dog"]'),
+      ).click();
+      await app.fixture.whenStable();
+      const field = required(app.host.querySelector<HTMLInputElement>('.option-edit input'));
+      return { ...app, field };
+    }
+
+    it('neither spins nor jumps to the bar on Space or "/" typed in the field', async () => {
+      const { store, field, key } = await editing();
+      for (const init of [{ key: ' ' }, { key: '/' }]) {
+        expect((await key(field, init)).defaultPrevented).toBe(false);
+      }
+      expect(store.spinning()).toBe(false);
+      expect(document.activeElement).toBe(field);
+    });
+
+    it('focuses the option bar when the edited row was the last thing in the list', async () => {
+      const { fixture, host, store } = await editing();
+      store.replaceOptions([]);
+      await fixture.whenStable();
+      required(host.querySelector<HTMLButtonElement>('.option-edit .button-ghost')).click();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(host.querySelector('#wom-option-input'));
     });
   });
 

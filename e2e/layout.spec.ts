@@ -194,4 +194,21 @@ test.describe('layout', () => {
     expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
     await expectTargets(page);
   });
+
+  test('fits a 40-character weighted row, at rest and open for editing', async ({ page }) => {
+    await openApp(page);
+    const label = 'W'.repeat(40);
+    const input = page.getByLabel('Add options');
+    await input.fill(`${label} x10`);
+    await input.press('Enter');
+    const row = page.locator('.option').last();
+    await expect(row.getByRole('button')).toHaveCount(2);
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+
+    await page.getByRole('button', { name: `Edit ${label}` }).click();
+    await expect(page.getByRole('textbox', { name: `Edit ${label}` })).toBeFocused();
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+  });
 });

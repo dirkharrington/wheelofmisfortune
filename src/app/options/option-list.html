@@ -1,0 +1,104 @@
+<div class="undo-status">
+  <p class="command-bar-status options-status" role="status" aria-live="polite">{{ status() }}</p>
+  @if (store.canUndoOptions()) {
+  <button
+    #undoButton
+    type="button"
+    class="button button-secondary"
+    [disabled]="store.spinning()"
+    (click)="undo($event)"
+    (keydown)="ignoreKeyRepeat($event)"
+  >
+    Undo
+  </button>
+  }
+</div>
+<ul class="option-list">
+  @for (row of rows(); track row.label) {
+  <li class="option">
+    @if (editing() === row.label) {
+    <form
+      class="option-edit"
+      (submit)="save($event, row.label)"
+      (keydown)="ignoreKeyRepeat($event)"
+      (keydown.escape)="cancel($event, row.label)"
+    >
+      <label class="visually-hidden" for="wom-edit-input">Edit {{ row.label }}</label>
+      <input
+        #field
+        id="wom-edit-input"
+        class="command-bar-input"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        enterkeyhint="done"
+        [attr.maxlength]="maxLength"
+        [value]="draft()"
+        [attr.aria-invalid]="editStatus().error"
+        aria-describedby="wom-edit-status"
+        (input)="onInput($event)"
+      />
+      <p
+        id="wom-edit-status"
+        class="command-bar-status"
+        [class.is-error]="editStatus().error"
+        role="status"
+        aria-live="polite"
+      >
+        {{ editStatus().text }}
+      </p>
+      <button class="button button-secondary" type="submit" (click)="ignoreRepeatClick($event)">
+        Save
+      </button>
+      <button type="button" class="button button-ghost" (click)="cancel($event, row.label)">
+        Cancel
+      </button>
+    </form>
+    } @else {
+    <span class="swatch" [attr.data-color]="row.colorIndex" aria-hidden="true"></span>
+    <span class="option-label">{{ row.label }}</span>
+    @if (row.weight > 1) {
+    <span class="option-weight">
+      <span aria-hidden="true">&times;{{ row.weight }}</span>
+      <span class="visually-hidden">weight {{ row.weight }}</span>
+    </span>
+    }
+    <button
+      #editButton
+      type="button"
+      class="button button-secondary option-button"
+      [attr.aria-label]="'Edit ' + row.label"
+      (click)="edit(row.label, $event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Edit
+    </button>
+    <button
+      #removeButton
+      type="button"
+      class="icon-button"
+      [disabled]="store.spinning()"
+      [attr.aria-label]="'Remove ' + row.label"
+      (click)="remove(row.label, $event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      <span aria-hidden="true">×</span>
+    </button>
+    }
+  </li>
+  } @empty {
+  <li class="option option-empty">No options yet.</li>
+  }
+</ul>
+@if (store.options().length > 0) {
+<button
+  #clearButton
+  type="button"
+  class="button button-ghost"
+  [disabled]="store.spinning()"
+  (click)="clear($event)"
+  (keydown)="ignoreKeyRepeat($event)"
+>
+  Clear all
+</button>
+}

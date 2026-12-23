@@ -59,6 +59,19 @@ test.describe('accessibility (axe)', () => {
     await expectNoViolations(page);
   });
 
+  for (const theme of ['light', 'dark'] as const) {
+    test(`an option being edited, then refused, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await page.getByRole('button', { name: 'Edit Walk the dog' }).click();
+      await expect(page.getByRole('textbox', { name: 'Edit Walk the dog' })).toBeFocused();
+      await expectNoViolations(page);
+      await page.keyboard.type('a, b');
+      await expect(page.locator('#wom-edit-status')).toContainText('one option at a time');
+      await expectNoViolations(page);
+    });
+  }
+
   test('empty wheel', async ({ page }) => {
     await openApp(page);
     await page.getByRole('button', { name: 'Clear all' }).click();

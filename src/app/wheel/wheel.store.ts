@@ -1,5 +1,13 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { type AddResult, type WheelOption, activeOptions, parseOptions } from '../domain/options';
+import {
+  type AddResult,
+  type EditResult,
+  type WheelOption,
+  activeOptions,
+  parseEdit,
+  parseOptions,
+  sameOptions,
+} from '../domain/options';
 import { drawWeighted, randomFraction } from '../domain/random';
 import { targetRotation } from '../domain/wheel-geometry';
 import { PLATFORM } from '../platform/platform';
@@ -60,6 +68,23 @@ export class WheelStore {
     const result = parseOptions(input, this.optionsState());
     if (result.ok) {
       this.optionsState.update((options) => [...options, ...result.options]);
+      this.persist();
+    }
+    return result;
+  }
+
+  /** Changes one option where it is. Saving it unchanged changes nothing, so a pending undo stays. */
+  edit(label: string, input: string): EditResult {
+    if (this.spinningState()) return { ok: false, error: 'spinning' };
+    const options = this.optionsState();
+    const current = options.find((option) => option.label === label) ?? {
+      label,
+      weight: 1,
+      paused: false,
+    };
+    const result = parseEdit(input, current, options);
+    if (result.ok && !sameOptions([current], [result.option])) {
+      this.optionsState.set(options.map((option) => (option === current ? result.option : option)));
       this.persist();
     }
     return result;

@@ -15,6 +15,7 @@ offline, remembers your wheel, and needs no account.
   exactly its weight out of the total. The animation only shows the result; it doesn't decide it.
 - **Saved wheels.** Name the current wheel, keep up to 10, and load one with a click. The last load, replace or delete
   can be undone until you reload the page; undoing a load also ends when you change the options.
+- **Edit in place.** Rename an option or change its weight where it is in the list.
 - **Undo.** Removing an option, clearing all of them or clearing the recent results can be undone. It lasts until the
   next change to the options (or the next result), or a reload.
 - **Misfortune mode.** Optionally remove the winner after each spin, until nobody is left to blame.
@@ -32,6 +33,8 @@ offline, remembers your wheel, and needs no account.
 | <kbd>/</kbd>                              | Focus the option bar |
 | <kbd>Enter</kbd> (in the bar)             | Add the option(s)    |
 | <kbd>Esc</kbd> (in the bar)               | Clear the bar        |
+| <kbd>Enter</kbd> (editing an option)      | Save the change      |
+| <kbd>Esc</kbd> (editing an option)        | Cancel the change    |
 | <kbd>Enter</kbd> (in the name field)      | Save or replace      |
 | <kbd>Esc</kbd> (in the name field)        | Clear the name       |
 | <kbd>Space</kbd> (outside fields/buttons) | Spin                 |

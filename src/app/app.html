@@ -69,62 +69,7 @@
         />
         <span>Misfortune mode: remove the winner after each spin</span>
       </label>
-      <div class="undo-status">
-        <p class="command-bar-status options-status" role="status" aria-live="polite">
-          {{ optionsStatus() }}
-        </p>
-        @if (store.canUndoOptions()) {
-        <button
-          #optionsUndoButton
-          type="button"
-          class="button button-secondary"
-          [disabled]="store.spinning()"
-          (click)="undoOptions($event)"
-          (keydown)="ignoreKeyRepeat($event)"
-        >
-          Undo
-        </button>
-        }
-      </div>
-      <ul class="option-list">
-        @for (row of rows(); track row.label) {
-        <li class="option">
-          <span class="swatch" [attr.data-color]="row.colorIndex" aria-hidden="true"></span>
-          <span class="option-label">{{ row.label }}</span>
-          @if (row.weight > 1) {
-          <span class="option-weight">
-            <span aria-hidden="true">&times;{{ row.weight }}</span>
-            <span class="visually-hidden">weight {{ row.weight }}</span>
-          </span>
-          }
-          <button
-            #removeButton
-            type="button"
-            class="icon-button"
-            [disabled]="store.spinning()"
-            [attr.aria-label]="'Remove ' + row.label"
-            (click)="remove(row.label, $event)"
-            (keydown)="ignoreKeyRepeat($event)"
-          >
-            <span aria-hidden="true">×</span>
-          </button>
-        </li>
-        } @empty {
-        <li class="option option-empty">No options yet.</li>
-        }
-      </ul>
-      @if (store.options().length > 0) {
-      <button
-        #clearButton
-        type="button"
-        class="button button-ghost"
-        [disabled]="store.spinning()"
-        (click)="clear($event)"
-        (keydown)="ignoreKeyRepeat($event)"
-      >
-        Clear all
-      </button>
-      }
+      <wom-option-list (needsFocus)="focusBar()" />
     </section>
 
     <wom-saved-wheels (loaded)="focusSpin()" />

@@ -21,10 +21,15 @@ export type AddError =
   | 'duplicate'
   | 'too-many'
   | 'spinning'
-  | 'weight-range';
+  | 'weight-range'
+  // Edit only: more than one option typed, or the option has gone.
+  | 'several'
+  | 'missing';
 
 export type AddResult =
   { ok: true; options: readonly WheelOption[] } | { ok: false; error: AddError };
+
+export type EditResult = { ok: true; option: WheelOption } | { ok: false; error: AddError };
 
 export const ADD_ERROR_MESSAGES: Readonly<Record<AddError, string>> = {
   empty: 'Type an option first.',
@@ -34,6 +39,8 @@ export const ADD_ERROR_MESSAGES: Readonly<Record<AddError, string>> = {
   'too-many': `The wheel holds ${String(MAX_OPTIONS)} options at most.`,
   spinning: 'Wait for the wheel to stop.',
   'weight-range': `A weight goes from 1 to ${String(MAX_WEIGHT)}. To keep the number in the name, add x1 after it.`,
+  several: "Change one option at a time: a name can't have a comma.",
+  missing: 'That option is no longer on the wheel.',
 };
 
 /** Most UTF-16 code units a valid label or name can have. Checked first: normalising a huge string is slow. */
@@ -125,6 +132,31 @@ export function parseOptions(input: string, existing: readonly WheelOption[]): A
   }
   if (existing.length + options.length > MAX_OPTIONS) return { ok: false, error: 'too-many' };
   return { ok: true, options };
+}
+
+/**
+ * Parses the edit field for `current`, one of `existing`. No weight typed means 1, `paused` is kept, and the option's
+ * own name, in any case, is no duplicate.
+ */
+export function parseEdit(
+  input: string,
+  current: WheelOption,
+  existing: readonly WheelOption[],
+): EditResult {
+  const own = foldKey(current.label);
+  const others = existing.filter((option) => foldKey(option.label) !== own);
+  if (others.length === existing.length) return { ok: false, error: 'missing' };
+  if (input.length > MAX_INPUT_CODE_UNITS) return { ok: false, error: 'input-too-long' };
+  const [part, ...more] = typedParts(input);
+  if (part === undefined) return { ok: false, error: 'empty' };
+  if (more.length > 0) return { ok: false, error: 'several' };
+  const option = typedOption(part, current.label);
+  if (typeof option === 'string') return { ok: false, error: option };
+  const key = foldKey(option.label);
+  if (others.some((other) => foldKey(other.label) === key)) {
+    return { ok: false, error: 'duplicate' };
+  }
+  return { ok: true, option: { ...option, paused: current.paused } };
 }
 
 /** What to type to get this option. A label that would read as a weight gets an explicit one. */

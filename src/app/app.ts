@@ -9,14 +9,13 @@ import {
   inject,
   signal,
   viewChild,
-  viewChildren,
 } from '@angular/core';
 import { CommandBar } from './command-bar/command-bar';
 import { MAX_OPTIONS } from './domain/options';
-import { buildSlices } from './domain/wheel-geometry';
 import { ignoreKeyRepeat } from './ignore-key-repeat';
+import { OptionList } from './options/option-list';
 import { PLATFORM } from './platform/platform';
-import { ignoreRepeatClick, isRepeatClick } from './repeat-click';
+import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from './repeat-click';
 import { SavedWheels } from './saved-wheels/saved-wheels';
 import { SettingsStore } from './settings/settings.store';
 import type { HistoryEntry } from './storage/persisted-state';
@@ -29,7 +28,7 @@ const INTERACTIVE = 'input, textarea, select, button, a[href], [contenteditable]
 /** What a panel last did, shown while the list it describes is still the current one. */
 interface Status {
   text: string;
-  of: readonly unknown[];
+  of: readonly HistoryEntry[];
 }
 
 function isInteractive(target: EventTarget | null): boolean {
@@ -38,7 +37,7 @@ function isInteractive(target: EventTarget | null): boolean {
 
 @Component({
   selector: 'wom-root',
-  imports: [Wheel, CommandBar, SavedWheels],
+  imports: [Wheel, CommandBar, OptionList, SavedWheels],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -55,15 +54,10 @@ export class App {
   private readonly injector = inject(Injector);
   private readonly commandBar = viewChild.required(CommandBar);
   private readonly spinButton = viewChild.required<ElementRef<HTMLButtonElement>>('spinButton');
-  private readonly optionsUndoButton =
-    viewChild<ElementRef<HTMLButtonElement>>('optionsUndoButton');
   private readonly historyUndoButton =
     viewChild<ElementRef<HTMLButtonElement>>('historyUndoButton');
-  private readonly removeButtons = viewChildren<ElementRef<HTMLButtonElement>>('removeButton');
-  private readonly clearButton = viewChild<ElementRef<HTMLButtonElement>>('clearButton');
   private readonly clearHistoryButton =
     viewChild<ElementRef<HTMLButtonElement>>('clearHistoryButton');
-  private readonly optionsOutcome = signal<Status | null>(null);
   private readonly historyOutcome = signal<Status | null>(null);
   private readonly systemDark = signal(this.platform.prefersDark());
   private readonly timeFormat = new Intl.DateTimeFormat(undefined, {
@@ -79,19 +73,6 @@ export class App {
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ] as const;
-  /** The list, each option with its slice's colour. A paused one has no slice. */
-  protected readonly rows = computed(() => {
-    const colors = new Map(
-      buildSlices(this.store.active()).map((slice) => [slice.label, slice.colorIndex]),
-    );
-    return this.store
-      .options()
-      .map(({ label, weight }) => ({ label, weight, colorIndex: colors.get(label) ?? null }));
-  });
-  protected readonly optionsStatus = computed(() => {
-    const outcome = this.optionsOutcome();
-    return outcome?.of === this.store.options() ? outcome.text : '';
-  });
   protected readonly historyStatus = computed(() => {
     const outcome = this.historyOutcome();
     return outcome?.of === this.store.history() ? outcome.text : '';
@@ -115,38 +96,14 @@ export class App {
     if (!isRepeatClick(event)) this.store.spin();
   }
 
-  protected remove(label: string, event: MouseEvent): void {
-    if (this.dropRepeatClick(event, this.optionsUndoButton())) return;
-    this.store.remove(label);
-    this.offerOptionsUndo(`Removed "${label}".`);
-  }
-
-  protected clear(event: MouseEvent): void {
-    if (this.dropRepeatClick(event, this.optionsUndoButton())) return;
-    this.store.clear();
-    this.offerOptionsUndo('Cleared all options.');
-  }
-
   protected clearHistory(event: MouseEvent): void {
-    if (this.dropRepeatClick(event, this.historyUndoButton())) return;
+    if (dropRepeatClick(event, this.historyUndoButton())) return;
     this.store.clearHistory();
     this.historyOutcome.set({
       text: 'Cleared recent results. You can undo this.',
       of: this.store.history(),
     });
     this.focusAfterRender(() => this.historyUndoButton());
-  }
-
-  /** Focus then goes back to what was removed: the row's button, or "Clear all". */
-  protected undoOptions(event: MouseEvent): void {
-    if (isRepeatClick(event)) return;
-    const before = this.store.options();
-    if (!this.store.undoOptions()) return;
-    const options = this.store.options();
-    const restored =
-      before.length === 0 ? -1 : options.findIndex((option) => !before.includes(option));
-    this.optionsOutcome.set({ text: 'Your earlier options are back.', of: options });
-    this.focusAfterRender(() => this.removeButtons()[restored] ?? this.clearButton());
   }
 
   protected undoHistory(event: MouseEvent): void {
@@ -157,10 +114,15 @@ export class App {
 
   /**
    * The second press of a double-click can land where nothing takes focus, which would leave it on the page, where
-   * Space spins. So a button that has focus keeps it.
+   * Space spins. So a button or an edit field that has focus keeps it. Inside the field itself the press selects a word.
    */
   protected onMousedown(event: MouseEvent): void {
-    if (isRepeatClick(event) && document.activeElement instanceof HTMLButtonElement) {
+    const focused = document.activeElement;
+    if (
+      isRepeatClick(event) &&
+      focused !== event.target &&
+      focused?.matches('button, .option-edit input')
+    ) {
       event.preventDefault();
     }
   }
@@ -174,6 +136,10 @@ export class App {
       },
       { injector: this.injector },
     );
+  }
+
+  protected focusBar(): void {
+    this.commandBar().focus();
   }
 
   protected onThemeChange(event: Event): void {
@@ -194,11 +160,6 @@ export class App {
     return new Date(entry.atMs).toISOString();
   }
 
-  private offerOptionsUndo(done: string): void {
-    this.optionsOutcome.set({ text: `${done} You can undo this.`, of: this.store.options() });
-    this.focusAfterRender(() => this.optionsUndoButton());
-  }
-
   private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
     afterNextRender(
       () => {
@@ -206,17 +167,6 @@ export class App {
       },
       { injector: this.injector },
     );
-  }
-
-  /** The second click must not act on what moved under the pointer. Focus must not stay there either. */
-  private dropRepeatClick(
-    event: MouseEvent,
-    undoButton: ElementRef<HTMLButtonElement> | undefined,
-  ): boolean {
-    if (!isRepeatClick(event)) return false;
-    if (undoButton) undoButton.nativeElement.focus();
-    else (event.currentTarget as HTMLElement).blur();
-    return true;
   }
 
   /** Space spins and "/" focuses the option bar, unless a field or button has focus or a modifier is held. */

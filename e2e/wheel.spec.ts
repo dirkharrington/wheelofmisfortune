@@ -88,7 +88,9 @@ test.describe('wheel', () => {
   ] as const) {
     test(`removes one option on a double-click on the ${name} one`, async ({ page }) => {
       await openApp(page);
-      const button = optionItems(page).nth(index).getByRole('button');
+      const button = optionItems(page)
+        .nth(index)
+        .getByRole('button', { name: /^Remove/ });
       await button.scrollIntoViewIfNeeded();
       const box = await button.boundingBox();
       expect(box).not.toBeNull();
@@ -103,6 +105,52 @@ test.describe('wheel', () => {
       await expect(result(page)).toHaveText('');
     });
   }
+
+  test('edits an option in place from the keyboard', async ({ page }) => {
+    await openApp(page);
+    const edit = page.getByRole('button', { name: 'Edit Walk the dog' });
+    await edit.press('Enter');
+    const field = page.getByRole('textbox', { name: 'Edit Walk the dog' });
+    await expect(field).toBeFocused();
+    // Space and "/" are text here, not shortcuts, and the selected old name is replaced.
+    await page.keyboard.type('Walk / feed x2');
+    await expect(field).toBeFocused();
+    await expect(result(page)).toHaveText('');
+    await page.keyboard.press('Enter');
+    const saved = page.getByRole('button', { name: 'Edit Walk / feed' });
+    await expect(saved).toBeFocused();
+    await expect(optionItems(page).nth(3)).toContainText('Walk / feed');
+
+    await saved.press('Enter');
+    await page.keyboard.type('nothing');
+    await page.keyboard.press('Escape');
+    await expect(saved).toBeFocused();
+    await page.reload();
+    await expect(optionItems(page).nth(3).locator('.option-weight')).toContainText('\u00d72');
+  });
+
+  test('keeps focus off the page after a double-click on Edit, Save and Cancel', async ({
+    page,
+  }) => {
+    await openApp(page);
+    const focused = () => page.evaluate(() => document.activeElement?.tagName);
+    for (const [open, then] of [
+      ['Edit Walk the dog', 'Cancel'],
+      ['Edit Walk the dog', 'Save'],
+    ] as const) {
+      for (const name of [open, then]) {
+        const scope = name.startsWith('Edit') ? page : page.locator('.option-edit');
+        const button = scope.getByRole('button', { name, exact: true });
+        await button.scrollIntoViewIfNeeded();
+        const box = await button.boundingBox();
+        expect(box).not.toBeNull();
+        if (box === null) return;
+        await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 60 });
+        expect(['BUTTON', 'INPUT']).toContain(await focused());
+      }
+    }
+    await expect(optionItems(page)).toHaveCount(DEFAULTS.length);
+  });
 
   test('undoes a removal and Clear all from the keyboard', async ({ page }) => {
     await openApp(page);
@@ -174,7 +222,10 @@ test.describe('wheel', () => {
       await page.evaluate((y) => {
         window.scrollTo(0, document.documentElement.scrollHeight - window.innerHeight - y);
       }, up);
-      const button = await optionItems(page).first().getByRole('button').boundingBox();
+      const button = await optionItems(page)
+        .first()
+        .getByRole('button', { name: /^Remove/ })
+        .boundingBox();
       expect(button).not.toBeNull();
       if (button === null) return;
       // The pause lets the page move between the clicks, as it does for a person.

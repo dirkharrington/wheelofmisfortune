@@ -328,6 +328,33 @@ describe('WheelStore', () => {
       expect(store.canUndoOptions()).toBe(true);
     });
 
+    it('ends with an edit, which keeps the place and is stored', () => {
+      const store = withOptions('a, b, c');
+      store.remove('c');
+      expect(store.edit('a', 'z x2')).toMatchObject({ ok: true });
+      expect(labelsOf(store.options())).toEqual(['z', 'b']);
+      expect(stored().options[0]).toEqual({ label: 'z', weight: 2, paused: false });
+      expect(store.canUndoOptions()).toBe(false);
+    });
+
+    it('stays after an edit that changes nothing or is refused', () => {
+      const store = withOptions('a, b, c');
+      store.remove('c');
+      const options = store.options();
+      store.edit('a', 'a');
+      store.edit('a', 'b');
+      expect(store.edit('gone', 'd')).toEqual({ ok: false, error: 'missing' });
+      expect(store.options()).toBe(options);
+      expect(store.canUndoOptions()).toBe(true);
+    });
+
+    it('refuses an edit while the wheel spins', () => {
+      const store = withOptions('a, b');
+      store.spin();
+      expect(store.edit('a', 'z')).toEqual({ ok: false, error: 'spinning' });
+      expect(labelsOf(store.options())).toEqual(['a', 'b']);
+    });
+
     it('is refused while the wheel spins', () => {
       const store = withOptions('a, b, c');
       store.spin();

@@ -3,6 +3,7 @@ import {
   ADD_ERROR_MESSAGES,
   MAX_INPUT_CODE_UNITS,
   MAX_LABEL_LENGTH,
+  MAX_WEIGHT,
   MAX_OPTIONS,
   codePointLength,
   foldKey,
@@ -10,6 +11,7 @@ import {
   normalizeLabel,
   activeOptions,
   formatOption,
+  parseEdit,
   parseOptions,
   readOptions,
   sameOptions,
@@ -244,5 +246,61 @@ describe('formatOption', () => {
     const option = { label, weight, paused: false };
     expect(formatOption(option)).toBe(text);
     expect(parseOptions(text, [])).toEqual({ ok: true, options: [option] });
+  });
+});
+
+describe('parseEdit', () => {
+  const current = { label: 'Dishes', weight: 3, paused: true };
+  const existing = [...opts('trash'), current];
+  const edit = (input: string) => parseEdit(input, current, existing);
+
+  it('keeps paused, and means weight 1 when none is typed', () => {
+    expect(edit('  laundry ')).toEqual({
+      ok: true,
+      option: { label: 'laundry', weight: 1, paused: true },
+    });
+  });
+
+  it('takes its own name in another case', () => {
+    expect(edit('DISHES x2')).toEqual({
+      ok: true,
+      option: { label: 'DISHES', weight: 2, paused: true },
+    });
+  });
+
+  it.each([
+    ['', 'empty'],
+    [' , ', 'empty'],
+    ['\u200B', 'empty'],
+    ['Trash', 'duplicate'],
+    ['a x11', 'weight-range'],
+    ['x'.repeat(MAX_LABEL_LENGTH + 1), 'label-too-long'],
+    ['x'.repeat(MAX_INPUT_CODE_UNITS + 1), 'input-too-long'],
+    ['a, b', 'several'],
+  ])('refuses %j as %s', (input, error) => {
+    expect(edit(input)).toEqual({ ok: false, error });
+  });
+
+  it('reports an option that has gone', () => {
+    expect(parseEdit('a', current, opts('trash'))).toEqual({ ok: false, error: 'missing' });
+  });
+
+  it.each([
+    'pizza',
+    'Model x2',
+    'cube \u00d73',
+    'dishes x99',
+    'x2',
+    'boxx2',
+    '\u200B',
+    'x'.repeat(MAX_LABEL_LENGTH),
+    `${'x'.repeat(MAX_LABEL_LENGTH - 3)} x2`,
+  ])('gives %j back from its own formatOption, at every weight', (label) => {
+    for (let weight = 1; weight <= MAX_WEIGHT; weight += 1) {
+      for (const paused of [false, true]) {
+        const option = { label, weight, paused };
+        expect(parseEdit(formatOption(option), option, [option])).toEqual({ ok: true, option });
+      }
+    }
   });
 });
