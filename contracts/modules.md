@@ -1,6 +1,6 @@
 # Wheel of Misfortune module contract
 
-- Contract version: **2.1.0**
+- Contract version: **3.0.0**
 - Scope: the public TypeScript surface that components depend on. Anything not listed is private to its module.
   Changing a signature here is a contract change: bump the version and note it in the PR.
 - Shapes: one file per `localStorage` key, one for files and links, and one option shape that they share.
@@ -15,6 +15,8 @@
 | `contracts/storage.schema.json`, `contracts/saved-wheels.schema.json` | The `:v1` keys. Read only; deleted from 4.6 |
 
 Changes
+- 3.0.0 (4.3b): `readState` returns null when storage can't be read, `WheelStore.saving` is new, and a stored `atMs` has a
+  lower maximum. Everything else is as in 2.1.0.
 - 2.1.0: `retireOldKeys` (4.6) is new, and `isShareableLabel` (4.4) allows the invisible characters that ordinary text needs.
   Nothing built so far changes.
 - 2.0.0: groups 3 to 6 (ADRs 0006 to 0009). **Breaking:** options are `WheelOption` objects in every signature that had
@@ -27,7 +29,7 @@ Changes
   under `wheelofmisfortune:v1` are unchanged.
 
 This version is ahead of the code. A number such as (3.2a) names the pull request that builds an entry
-(`docs/plans/groups-3-to-6.md`); until then the code has the 1.1.0 form or none. An entry with no number exists today.
+(`docs/plans/groups-3-to-6.md`); until then the code has the older form or none. Group 3 (3.1 to 3.5) is built. An entry with no number exists today.
 
 Conventions
 - `...Ms` = milliseconds; `...AtMs` = epoch milliseconds from `Platform.now()`.
@@ -155,8 +157,8 @@ export interface PersistedState { options: WheelOption[]; eliminate: boolean; hi
 export function defaultState(): PersistedState;
 export function parseState(raw: string | null): PersistedState;
 export function parseOldState(raw: string | null): PersistedState; // (3.2a) option strings become weight 1, not paused, never parsed
-export function readState(storage: Storage | null): PersistedState;
-export function writeState(storage: Storage | null, state: PersistedState): boolean;
+export function readState(storage: Storage | null): PersistedState | null; // (4.3b) null = a read threw; the defaults when storage is null
+export function writeState(storage: Storage | null, state: PersistedState): boolean; // false = nothing stored
 
 // src/app/storage/wheels-storage.ts
 export const WHEELS_KEY = 'wheelofmisfortune:wheels:v2';           // (3.2a)
@@ -232,6 +234,7 @@ export class WheelStore {
   readonly canSpin: Signal<boolean>;                     // not spinning and at least 2 active options
   readonly canUndoOptions: Signal<boolean>;              // (3.1)
   readonly canUndoHistory: Signal<boolean>;              // (3.1)
+  readonly saving: Signal<'ok' | 'unreadable' | 'failed'>; // (4.3b)
   add(input: string): AddResult;
   edit(label: string, input: string): EditResult;        // (3.3) keeps its place
   remove(label: string): void;
@@ -278,6 +281,9 @@ export class SavedWheelsStore {
   options undo. It lapses as soon as the options change in any other way, a load or misfortune mode included, and with a
   reload. `undoOptions` puts that list back as a new array, so an older undo never comes back to life.
 - `clearHistory` keeps the old results as the one history undo. It lapses with the next result and with a reload.
+- (4.3b) When `readState` returns null at start, the store holds `defaultState()`, `saving` is `'unreadable'` until the page
+  is reloaded, and the store never calls `writeState`. Without storage it is `'failed'` from the start.
+  Otherwise it says how the last write went.
 - An undo doesn't bring back the shown result, and doesn't touch storage any other way than a normal change.
 
 `SavedWheelsStore` rules

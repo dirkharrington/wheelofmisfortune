@@ -76,20 +76,45 @@ strip the weights from every saved wheel on its next save or delete.
 
 Reduced motion always means no animation and no confetti, whatever is stored.
 
+### When storage can't be read or written
+
+Decided after group 3's review, built as pull request 4.3b. It replaces ADR 0004's silence for the current wheel.
+
+- If the read at start throws, the app shows the default list but **writes the wheel nowhere until the page is reloaded**. Otherwise the
+  first change would store the defaults over a list that is still there, or hide it behind a new `:v2`.
+- The wheel's panel then says so: "Your saved options can't be read, so changes here aren't kept. Reload the page to try
+  again."
+- With no storage at all (`storage` is null, blocked for good) a reload doesn't help. The app starts with the defaults, as
+  today, and shows the next message from the start.
+- If a write fails, it says "Changes can't be saved: this browser's storage is blocked or full." The message goes with the
+  next write that works.
+- A result's time is at most 8,640,000,000,000,000, the last moment a JavaScript date can hold. Anything larger used to
+  pass and then stopped the page from showing its options. As with any bad entry, the results are then reset.
+
 ### Removing the old copy
 
 16. Until pull request 4.6, whatever was under `:v1` at the move stays on the device: options, results and saved wheels that
     the person has since cleared or deleted in the app are still in that old copy. Only clearing the site's data removes
     it. That is the price of an update that can be taken back, and it is limited in time.
-17. From 4.6 on, every start looks at the two `:v1` keys, before the stores read anything:
-    - It works on the stored text itself. `readState` won't do: it answers a failed read with the default list, which would
-      then be stored as if it were the person's. If any read throws, nothing is written or deleted.
-    - An old key that doesn't exist is skipped. One that does is replaced by the new keys it feeds: `wheelofmisfortune:v1`
-      by `:v2` and the settings, `wheelofmisfortune:wheels:v1` by `:wheels:v2`.
-    - A new key that is missing is written from the old data and compared with what is read back. **A start that had to
-      write one deletes nothing.**
-    - An old key is deleted only by a start that found all of its new keys already stored.
-    - If a write fails, the old key stays, and the app keeps reading it as before.
+17. From 4.6 on, every start looks at the two `:v1` keys, before the stores read anything. Each old key is handled on its own:
+    `wheelofmisfortune:v1` feeds `:v2` and the settings, `wheelofmisfortune:wheels:v1` feeds `:wheels:v2`.
+    - It works on the stored text itself, never on the defaults that `readState` puts in place of missing or damaged data.
+      If any read throws, nothing is written or deleted.
+    - A stored value is **usable** when the reader keeps all of it. `:v2` and the old wheel: the option list is accepted, and
+      an empty one counts. Saved wheels, old and new: every entry is kept, so no damaged wheel, no repeated name and no
+      eleventh. Settings: an object of at most 4,096 characters.
+    - A new key that is missing is written from the old data, if that is usable, and compared with what is read back. The
+      theme is taken over even when the old option list is damaged. **A start that had to write a new key deletes nothing.**
+    - An old key is deleted only by a start that found all of its new keys stored and usable. If a write fails, the old key
+      stays, and the app keeps reading it as before.
+    - The old wheel is also kept while `:v2` holds a sample option (`defaultState`) that the old list doesn't. That is what a
+      failed read in group 3's version leaves behind, or a damaged `:v2` after the next change: the samples, stored as if
+      they were the person's. Someone who typed a sample option themselves keeps an old copy for longer, which harms nothing.
+    - What can still be lost: the same failure when the person then removed every sample option, and a damaged saved wheel,
+      which the next save drops from `:wheels:v2`. A device can run group 3's version once more after 4.3b is released, so
+      the first can still happen then.
+    - What can stay for good: an old key that is damaged, or whose new keys are, until a change in the app stores usable
+      ones; and an old list kept for its sample options. Clearing the site's data removes them.
 18. This step stays in every later release. Someone may come back after years with only `:v1` data.
 
 ## An older version open beside the new one
