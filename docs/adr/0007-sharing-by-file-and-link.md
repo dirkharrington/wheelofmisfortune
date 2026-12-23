@@ -38,8 +38,11 @@ bring in text written by someone else, and both let text leave the device for th
    needs are fine: an emoji exactly as Unicode lists it (a red heart, a keycap, a flag, a family), and joiners where spelling
    uses them, in Arabic, Syriac, N'Ko, Mandaic and the scripts of India and Sri Lanka. `options.ts` has the exact rule. Known limits: text
    with Mongolian or Han variant selectors, a text-style selector on a symbol, Khmer zero-width spaces and emoji newer than the
-   browser can be typed and saved but not shared. After an Arabic letter that never joins, a non-joiner can't be seen, and is
-   accepted. Names in a file hide nothing either, or one could pass for a wheel the person already has. A link with a paused option breaks
+   browser can be typed and saved but not shared. So can a non-joiner at the
+   end of a word after a virama, and an emoji sequence without its selector. Some joiners that can't be seen are accepted, because the
+   rule goes by script and not by letter: a non-joiner after an Arabic letter that never joins, or between a Latin letter or
+   digit and an Arabic one; a joiner between Arabic letters that join anyway; and either one between letters of the Indian
+   scripts without a virama. Names in a file hide nothing either, or one could pass for a wheel the person already has. A link with a paused option breaks
    the rules too: the offer promises to show the real odds. Stored labels don't get the two visibility checks, because they
    would reset an existing list. So export and Copy link check first: if a label or a name would be refused on the way back in, they
    refuse, name the wheel, and ask for it to be edited. Copy link also needs an option that isn't

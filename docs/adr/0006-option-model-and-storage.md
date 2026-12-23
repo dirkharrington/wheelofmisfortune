@@ -118,8 +118,8 @@ Decided after group 3's review, built as pull request 4.3b. It replaces ADR 0004
     - What can still be lost: the same failure when the person then removed every sample option, and a damaged saved wheel,
       which the next save drops from `:wheels:v2`. If all of `:wheels:v2` is damaged, that save starts a new list, and
       the next start then deletes the old wheels too. The app no longer shows them by then, as point 11 says. The
-      rule looks at labels only: if the old list was exactly the samples and a failed read or a damaged `:v2` made the app
-      start over, the old recent results and misfortune mode go with the old key, and so do old results when only those in
+      rule looks at labels only: if a failed read or a damaged `:v2` made the app start over, and the list then has the same
+      labels as the old one again (at once when that was exactly the samples), the old recent results and misfortune mode go with the old key, and so do old results when only those in
       `:v2` are damaged. A device can run group 3's version once more after 4.3b is released, so
       the first can still happen then.
     - What can stay for good: a usable old list kept for the samples, and an old key, damaged or not, whose new keys never
