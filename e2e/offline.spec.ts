@@ -1,11 +1,8 @@
 import { expect, openApp, test } from './fixtures';
 
 test.describe('offline', () => {
-  test('works offline once loaded', async ({ page, context }, testInfo) => {
-    test.skip(
-      testInfo.project.name !== 'desktop',
-      'One project is enough for the service worker check.',
-    );
+  test('works offline once loaded', async ({ page, context, isMobile }) => {
+    test.skip(isMobile, 'One screen size is enough for the service worker check.');
     await openApp(page);
     // ngsw registers once the app is stable, installs after prefetching every file, then activates.
     await page.evaluate(async () => {
