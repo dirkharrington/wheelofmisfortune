@@ -5,6 +5,7 @@ import {
   type WheelOption,
   codePointLength,
   foldKey,
+  hasVisibleCharacter,
   normalizeLabel,
 } from './options';
 
@@ -35,13 +36,11 @@ export const WHEELS_ERROR_MESSAGES: Readonly<Record<WheelsError, string>> = {
 export type SaveCheck =
   { ok: true; name: string; replaces: SavedWheel | null } | { ok: false; error: SaveRuleError };
 
-const VISIBLE_CHARACTER = /[^\p{White_Space}\p{Cc}\p{Default_Ignorable_Code_Point}]/u;
-
 /** True for an already-normalised name of 1 to MAX_NAME_LENGTH code points that shows something. */
 export function isValidName(name: string): boolean {
   return (
     name.length <= MAX_LABEL_CODE_UNITS &&
-    VISIBLE_CHARACTER.test(name) &&
+    hasVisibleCharacter(name) &&
     name === normalizeLabel(name) &&
     codePointLength(name) <= MAX_NAME_LENGTH
   );
@@ -55,7 +54,7 @@ export function checkSave(
 ): SaveCheck {
   if (input.length > MAX_INPUT_CODE_UNITS) return { ok: false, error: 'name-too-long' };
   const name = normalizeLabel(input);
-  if (!VISIBLE_CHARACTER.test(name)) return { ok: false, error: 'empty-name' };
+  if (!hasVisibleCharacter(name)) return { ok: false, error: 'empty-name' };
   if (codePointLength(name) > MAX_NAME_LENGTH) return { ok: false, error: 'name-too-long' };
   if (options.length === 0) return { ok: false, error: 'no-options' };
   const key = foldKey(name);

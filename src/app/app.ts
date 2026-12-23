@@ -86,7 +86,7 @@ export class App {
     );
     return this.store
       .options()
-      .map(({ label }) => ({ label, colorIndex: colors.get(label) ?? null }));
+      .map(({ label, weight }) => ({ label, weight, colorIndex: colors.get(label) ?? null }));
   });
   protected readonly optionsStatus = computed(() => {
     const outcome = this.optionsOutcome();

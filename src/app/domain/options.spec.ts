@@ -9,6 +9,7 @@ import {
   isValidLabel,
   normalizeLabel,
   activeOptions,
+  formatOption,
   parseOptions,
   readOptions,
   sameOptions,
@@ -174,5 +175,74 @@ describe('readOptions and writeOption', () => {
     const stored = options.map(writeOption);
     expect(stored).toEqual([{ label: 'a' }, { label: 'b', weight: 7, paused: true }]);
     expect(readOptions(stored)).toEqual(options);
+  });
+});
+
+describe('typed weights', () => {
+  const typed = (input: string) => parseOptions(input, []);
+  const one = (label: string, weight: number) => ({
+    ok: true,
+    options: [{ label, weight, paused: false }],
+  });
+
+  it.each([
+    ['dishes x2', 'dishes', 2],
+    ['dishes \u00d710', 'dishes', 10],
+    ['  dishes   x3  ', 'dishes', 3],
+    ['dishes x1', 'dishes', 1],
+    ['Model x2 x1', 'Model x2', 1],
+    ['x2 x3', 'x2', 3],
+    ['X2', 'X2', 1],
+    ['dishes X2', 'dishes X2', 1],
+    ['boxx2', 'boxx2', 1],
+    ['iPhone X10', 'iPhone X10', 1],
+    ['x2', 'x2', 1],
+    ['x 2', 'x 2', 1],
+  ])('reads %j as %j with weight %i', (input, label, weight) => {
+    expect(typed(input)).toEqual(one(label, weight));
+  });
+
+  it.each(['dishes x0', 'dishes x11', 'ok, dishes x99999999999999999999'])(
+    'refuses %j',
+    (input) => {
+      expect(typed(input)).toEqual({ ok: false, error: 'weight-range' });
+    },
+  );
+
+  it('compares labels without their weights', () => {
+    expect(typed('dishes, Dishes x2')).toEqual({ ok: false, error: 'duplicate' });
+    expect(parseOptions('dishes x2', opts('dishes'))).toEqual({ ok: false, error: 'duplicate' });
+  });
+
+  it('measures the label without its weight', () => {
+    const longest = 'x'.repeat(MAX_LABEL_LENGTH);
+    expect(typed(`${longest} x10`)).toEqual(one(longest, 10));
+  });
+
+  it.each(['\u200B', 'ok, \u3164', '\u200B x2'])(
+    'refuses %j, which has nothing to see',
+    (input) => {
+      expect(typed(input)).toEqual({ ok: false, error: 'empty' });
+    },
+  );
+
+  it('still loads a stored label with nothing visible', () => {
+    expect(readOptions([{ label: '\u200B' }])).toEqual(opts('\u200B'));
+  });
+});
+
+describe('formatOption', () => {
+  it.each([
+    ['pizza', 1, 'pizza'],
+    ['dishes', 2, 'dishes x2'],
+    ['Model x2', 1, 'Model x2 x1'],
+    ['Model x2', 3, 'Model x2 x3'],
+    ['cube \u00d73', 1, 'cube \u00d73 x1'],
+    ['dishes x99', 1, 'dishes x99 x1'],
+    ['boxx2', 1, 'boxx2'],
+  ])('writes %j with weight %i as %j, which reads back the same', (label, weight, text) => {
+    const option = { label, weight, paused: false };
+    expect(formatOption(option)).toBe(text);
+    expect(parseOptions(text, [])).toEqual({ ok: true, options: [option] });
   });
 });

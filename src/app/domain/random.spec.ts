@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type FillRandom, randomFraction, randomIndex } from './random';
+import { type FillRandom, randomFraction, randomIndex, drawWeighted } from './random';
 
 /** A FillRandom that returns the given values in turn. */
 function sequence(...values: number[]): FillRandom {
@@ -42,5 +42,28 @@ describe('randomFraction', () => {
   it('returns thousandths in [0, 1)', () => {
     expect(randomFraction(sequence(0))).toBe(0);
     expect(randomFraction(sequence(1999))).toBe(0.999);
+  });
+});
+
+describe('drawWeighted', () => {
+  it.each([
+    [[1, 1, 1]],
+    [[2, 1]],
+    [[1, 10, 3, 1, 7]],
+    [Array.from({ length: 24 }, (_, i) => (i % 10) + 1)],
+  ])('lets each of %j win exactly its weight over every draw below the total', (weights) => {
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    const wins = weights.map(() => 0);
+    for (let draw = 0; draw < total; draw += 1) {
+      let calls = 0;
+      const winner = drawWeighted(weights, (array) => {
+        calls += 1;
+        array[0] = draw;
+        return array;
+      });
+      expect(calls).toBe(1);
+      wins[winner] = (wins[winner] ?? 0) + 1;
+    }
+    expect(wins).toEqual(weights);
   });
 });

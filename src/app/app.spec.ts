@@ -180,6 +180,22 @@ describe('App', () => {
   });
 
   describe('options', () => {
+    it('shows a weight beside the label, and nothing for weight 1', async () => {
+      const { fixture, host, store } = await setup();
+      store.clear();
+      store.add('dishes x2, trash');
+      await fixture.whenStable();
+      const rows = [...host.querySelectorAll('.option-list .option')];
+      expect(rows.map((row) => row.querySelector('.option-weight') !== null)).toEqual([
+        true,
+        false,
+      ]);
+      expect(textOf(required(rows[0]?.querySelector('[aria-hidden]:not(.swatch)') ?? null))).toBe(
+        '\u00d72',
+      );
+      expect(textOf(required(rows[0]?.querySelector('.visually-hidden') ?? null))).toBe('weight 2');
+    });
+
     it('lists a paused option, without a slice', async () => {
       writeState(platform.storage, {
         ...defaultState(),

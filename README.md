@@ -9,8 +9,10 @@ offline, remembers your wheel, and needs no account.
 
 - **Quick entry.** One bar takes one option or several at once: `pizza, tacos, sushi`. A live line under the bar says
   what will be added, or why not (duplicate, too long, wheel full).
-- **Fair spins.** The winner is drawn with `crypto.getRandomValues` and rejection sampling, so every slice has exactly
-  the same chance. The animation only shows the result; it doesn't decide it.
+- **Weights.** End an option with `x2` to `x10` (`dishes x2`) to make it that many times as likely. To keep such an
+  ending as part of the name, add `x1`: `Model x2 x1` is an option called `Model x2`.
+- **Fair spins.** The winner is drawn with `crypto.getRandomValues` and rejection sampling, so every option's chance is
+  exactly its weight out of the total. The animation only shows the result; it doesn't decide it.
 - **Saved wheels.** Name the current wheel, keep up to 10, and load one with a click. The last load, replace or delete
   can be undone until you reload the page; undoing a load also ends when you change the options.
 - **Undo.** Removing an option, clearing all of them or clearing the recent results can be undone. It lasts until the

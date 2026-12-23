@@ -4,9 +4,8 @@ export const MAX_OPTIONS = 24;
 export const MAX_LABEL_LENGTH = 40;
 /** Longest input the option bar accepts, in UTF-16 code units. Checked first, in O(1). */
 export const MAX_INPUT_CODE_UNITS = 400;
-
 /** Largest weight an option can have (ADR 0006). */
-const HIGHEST_WEIGHT = 10;
+export const MAX_WEIGHT = 10;
 
 export interface WheelOption {
   readonly label: string;
@@ -16,7 +15,13 @@ export interface WheelOption {
 }
 
 export type AddError =
-  'empty' | 'input-too-long' | 'label-too-long' | 'duplicate' | 'too-many' | 'spinning';
+  | 'empty'
+  | 'input-too-long'
+  | 'label-too-long'
+  | 'duplicate'
+  | 'too-many'
+  | 'spinning'
+  | 'weight-range';
 
 export type AddResult =
   { ok: true; options: readonly WheelOption[] } | { ok: false; error: AddError };
@@ -28,6 +33,7 @@ export const ADD_ERROR_MESSAGES: Readonly<Record<AddError, string>> = {
   duplicate: 'That option is already on the wheel.',
   'too-many': `The wheel holds ${String(MAX_OPTIONS)} options at most.`,
   spinning: 'Wait for the wheel to stop.',
+  'weight-range': `A weight goes from 1 to ${String(MAX_WEIGHT)}. To keep the number in the name, add x1 after it.`,
 };
 
 /** Most UTF-16 code units a valid label or name can have. Checked first: normalising a huge string is slow. */
@@ -68,27 +74,62 @@ export function isValidLabel(label: string): boolean {
   );
 }
 
-/**
- * Parses the option bar's input: one option, or several separated by commas. Blank parts are skipped.
- * Fails as a whole (adds nothing) if any part is too long or a duplicate, or the wheel would overflow.
- */
-export function parseOptions(input: string, existing: readonly WheelOption[]): AddResult {
-  if (input.length > MAX_INPUT_CODE_UNITS) return { ok: false, error: 'input-too-long' };
-  const parts = input
+const VISIBLE_CHARACTER = /[^\p{White_Space}\p{Cc}\p{Default_Ignorable_Code_Point}]/u;
+/** A typed weight: a final space, a lower-case x or a times sign, and digits. */
+const TYPED_WEIGHT = /^(.*) [x\u00d7](\d+)$/u;
+
+export function hasVisibleCharacter(text: string): boolean {
+  return VISIBLE_CHARACTER.test(text);
+}
+
+/** The normalised parts of typed text, without the blank ones. */
+function typedParts(input: string): string[] {
+  return input
     .split(',')
     .map(normalizeLabel)
     .filter((part) => part.length > 0);
+}
+
+/**
+ * One typed part as an option that isn't paused, or the rule it breaks. `kept` is the label an edit started from:
+ * a stored one with nothing visible stays valid.
+ */
+function typedOption(part: string, kept?: string): WheelOption | AddError {
+  const match = TYPED_WEIGHT.exec(part);
+  const label = match?.[1] ?? part;
+  const weight = Number(match?.[2] ?? 1);
+  if (weight < 1 || weight > MAX_WEIGHT) return 'weight-range';
+  if (label !== kept && !hasVisibleCharacter(label)) return 'empty';
+  if (codePointLength(label) > MAX_LABEL_LENGTH) return 'label-too-long';
+  return { label, weight, paused: false };
+}
+
+/**
+ * Parses the option bar's input: one option, or several separated by commas, each with an optional weight. Blank parts
+ * are skipped. Fails as a whole (adds nothing) if any part breaks a rule or the wheel would overflow.
+ */
+export function parseOptions(input: string, existing: readonly WheelOption[]): AddResult {
+  if (input.length > MAX_INPUT_CODE_UNITS) return { ok: false, error: 'input-too-long' };
+  const parts = typedParts(input);
   if (parts.length === 0) return { ok: false, error: 'empty' };
 
   const seen = new Set(existing.map((option) => foldKey(option.label)));
+  const options: WheelOption[] = [];
   for (const part of parts) {
-    if (codePointLength(part) > MAX_LABEL_LENGTH) return { ok: false, error: 'label-too-long' };
-    const key = foldKey(part);
+    const option = typedOption(part);
+    if (typeof option === 'string') return { ok: false, error: option };
+    const key = foldKey(option.label);
     if (seen.has(key)) return { ok: false, error: 'duplicate' };
     seen.add(key);
+    options.push(option);
   }
-  if (existing.length + parts.length > MAX_OPTIONS) return { ok: false, error: 'too-many' };
-  return { ok: true, options: parts.map((label) => ({ label, weight: 1, paused: false })) };
+  if (existing.length + options.length > MAX_OPTIONS) return { ok: false, error: 'too-many' };
+  return { ok: true, options };
+}
+
+/** What to type to get this option. A label that would read as a weight gets an explicit one. */
+export function formatOption({ label, weight }: WheelOption): string {
+  return weight === 1 && !TYPED_WEIGHT.test(label) ? label : `${label} x${String(weight)}`;
 }
 
 export function activeOptions(options: readonly WheelOption[]): readonly WheelOption[] {
@@ -118,7 +159,7 @@ function readOption(value: unknown): WheelOption | null {
   const { label, weight = 1, paused = false } = value;
   if (typeof label !== 'string' || !isValidLabel(label) || typeof paused !== 'boolean') return null;
   if (typeof weight !== 'number' || !Number.isInteger(weight)) return null;
-  return weight >= 1 && weight <= HIGHEST_WEIGHT ? { label, weight, paused } : null;
+  return weight >= 1 && weight <= MAX_WEIGHT ? { label, weight, paused } : null;
 }
 
 /** Stored options, or null when the list breaks any rule (it is then refused as a whole). */

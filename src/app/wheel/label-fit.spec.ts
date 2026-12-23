@@ -68,7 +68,7 @@ describe('fitFontSize', () => {
       for (let count = 2; count <= 24; count += 1) {
         for (const slice of buildSlices(opts(...Array.from({ length: count }, () => label)))) {
           const { shortLabel, labelX, labelY } = slice;
-          const size = fitFontSize(slice, labelFontSize(count));
+          const size = fitFontSize(slice, labelFontSize(360 / count));
           const radius = Math.hypot(labelX, labelY);
           const half = (labelWidth(shortLabel) * size) / 2;
           expect(radius + half).toBeLessThanOrEqual(LABEL_OUTER_RADIUS + 0.001);

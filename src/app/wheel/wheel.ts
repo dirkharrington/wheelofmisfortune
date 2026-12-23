@@ -18,10 +18,9 @@ export class Wheel {
 
   protected readonly radius = WHEEL_RADIUS;
   protected readonly slices = computed(() => {
-    const max = labelFontSize(this.options().length);
     return buildSlices(this.options()).map((slice) => ({
       ...slice,
-      fontSize: fitFontSize(slice, max),
+      fontSize: fitFontSize(slice, labelFontSize(slice.sweepDeg)),
     }));
   });
   protected readonly transform = computed(() => `rotate(${String(this.rotation())}deg)`);
@@ -29,7 +28,7 @@ export class Wheel {
     const options = this.options();
     return options.length === 0
       ? 'Empty wheel'
-      : `Wheel with ${String(options.length)} options: ${options.map((option) => option.label).join(', ')}`;
+      : `Wheel with ${String(options.length)} options: ${options.map(({ label, weight }) => (weight === 1 ? label : `${label} \u00d7${String(weight)}`)).join(', ')}`;
   });
 
   protected labelTransform({ labelRotation, labelX, labelY }: Slice): string {

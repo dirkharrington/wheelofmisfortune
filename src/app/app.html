@@ -91,6 +91,12 @@
         <li class="option">
           <span class="swatch" [attr.data-color]="row.colorIndex" aria-hidden="true"></span>
           <span class="option-label">{{ row.label }}</span>
+          @if (row.weight > 1) {
+          <span class="option-weight">
+            <span aria-hidden="true">&times;{{ row.weight }}</span>
+            <span class="visually-hidden">weight {{ row.weight }}</span>
+          </span>
+          }
           <button
             #removeButton
             type="button"

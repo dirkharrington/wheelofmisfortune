@@ -51,6 +51,14 @@ test.describe('accessibility (axe)', () => {
     });
   }
 
+  test('weighted options', async ({ page }) => {
+    await openApp(page);
+    await page.getByLabel('Add options').fill('pizza x10');
+    await page.getByLabel('Add options').press('Enter');
+    await expect(page.locator('.option-weight')).toBeVisible();
+    await expectNoViolations(page);
+  });
+
   test('empty wheel', async ({ page }) => {
     await openApp(page);
     await page.getByRole('button', { name: 'Clear all' }).click();

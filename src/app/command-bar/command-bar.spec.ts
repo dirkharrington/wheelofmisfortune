@@ -88,6 +88,21 @@ describe('CommandBar', () => {
     expect(textOf(status)).toBe('Added pizza.');
   });
 
+  it('says the weight before and after adding', async () => {
+    const { status, type, submit } = await setup();
+    await type('dishes x2');
+    expect(textOf(status)).toBe('Press Enter to add dishes (weight 2).');
+    await type('pizza, dishes x2');
+    expect(textOf(status)).toBe('Press Enter to add pizza, dishes (weight 2).');
+    await type('dishes x2');
+    await submit();
+    expect(textOf(status)).toBe('Added dishes (weight 2).');
+    await type('trash x11');
+    expect(textOf(status)).toBe(
+      'A weight goes from 1 to 10. To keep the number in the name, add x1 after it.',
+    );
+  });
+
   it('adds several options and counts them', async () => {
     const { status, type, submit, store } = await setup();
     await type('a, b, c');

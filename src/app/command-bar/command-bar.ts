@@ -7,9 +7,21 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { ADD_ERROR_MESSAGES, MAX_INPUT_CODE_UNITS, parseOptions } from '../domain/options';
+import {
+  ADD_ERROR_MESSAGES,
+  MAX_INPUT_CODE_UNITS,
+  type WheelOption,
+  parseOptions,
+} from '../domain/options';
 import { ignoreRepeatClick } from '../repeat-click';
 import { WheelStore } from '../wheel/wheel.store';
+
+/** Each label, with its weight where it has one: what will be, or was, added. */
+function describe(options: readonly WheelOption[]): string {
+  return options
+    .map(({ label, weight }) => (weight === 1 ? label : `${label} (weight ${String(weight)})`))
+    .join(', ');
+}
 
 /** The option bar: type one option or several (comma-separated) and press Enter. */
 @Component({
@@ -36,7 +48,7 @@ export class CommandBar {
     const result = parseOptions(value, this.store.options());
     return result.ok
       ? {
-          text: `Press Enter to add ${result.options.map((option) => option.label).join(', ')}.`,
+          text: `Press Enter to add ${describe(result.options)}.`,
           error: false,
         }
       : { text: ADD_ERROR_MESSAGES[result.error], error: true };
@@ -64,9 +76,7 @@ export class CommandBar {
       const count = result.options.length;
       this.outcome.set({
         text:
-          count === 1
-            ? `Added ${result.options.map((option) => option.label).join('')}.`
-            : `Added ${String(count)} options.`,
+          count === 1 ? `Added ${describe(result.options)}.` : `Added ${String(count)} options.`,
         error: false,
       });
     } else {

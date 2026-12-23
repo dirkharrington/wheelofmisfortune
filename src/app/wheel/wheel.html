@@ -8,6 +8,7 @@
     <path class="slice" [attr.d]="slice.path" [attr.data-color]="slice.colorIndex">
       <title>{{ slice.label }}</title>
     </path>
+    @if (slice.fontSize > 0) {
     <text
       class="slice-label"
       [attr.x]="slice.labelX"
@@ -20,7 +21,7 @@
     >
       {{ slice.shortLabel }}
     </text>
-    } @empty {
+    } } @empty {
     <circle class="slice-empty" [attr.r]="radius" />
     }
   </g>

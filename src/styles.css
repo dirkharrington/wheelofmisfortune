@@ -586,6 +586,13 @@ kbd {
   overflow-wrap: anywhere;
 }
 
+.option-weight {
+  flex: none;
+  color: var(--wom-text-muted);
+  font-size: var(--wom-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 .history-list {
   gap: var(--wom-space-2);
 }

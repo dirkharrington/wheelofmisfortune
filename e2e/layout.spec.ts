@@ -163,4 +163,35 @@ test.describe('layout', () => {
     await page.getByRole('button', { name: 'Spin' }).click();
     await expectClear();
   });
+
+  test('keeps labels on their slices with one x10 among 24', async ({ page }) => {
+    await openApp(page);
+    await clearAll(page);
+    // Short enough for all 24 to fit the bar at once.
+    const names = Array.from({ length: 23 }, (_, i) => `${String(i)} ${'W'.repeat(11)}`);
+    const input = page.getByLabel('Add options');
+    await input.fill(['Take out the trash x10', ...names].join(','));
+    await input.press('Enter');
+    await expect(page.locator('wom-wheel path.slice')).toHaveCount(24);
+    // The thin slices are 10.9 degrees: smaller labels, but still labels.
+    const labels = page.locator('wom-wheel text.slice-label');
+    await expect(labels).toHaveCount(24);
+    const radii = await labels.evaluateAll((elements) =>
+      elements.map((element) => {
+        const text = element as SVGTextElement;
+        const radius = Math.hypot(Number(text.getAttribute('x')), Number(text.getAttribute('y')));
+        const half = text.getBBox().width / 2;
+        return { inner: radius - half, outer: radius + half };
+      }),
+    );
+    for (const { inner, outer } of radii) {
+      expect(outer).toBeLessThanOrEqual(96);
+      expect(inner).toBeGreaterThanOrEqual(9);
+    }
+    await expect(page.locator('.option').first().locator('.option-weight')).toContainText(
+      '\u00d710',
+    );
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+  });
 });

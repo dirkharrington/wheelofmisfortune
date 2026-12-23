@@ -53,6 +53,30 @@ describe('Wheel', () => {
     expect(label?.getAttribute('y')).toBe('40');
   });
 
+  it('sizes slices by weight, names the weights, and leaves thin slices unlabelled', async () => {
+    const fixture = TestBed.createComponent(Wheel);
+    fixture.componentRef.setInput('options', [
+      { label: 'a', weight: 10, paused: false },
+      { label: 'b', weight: 10, paused: false },
+      { label: 'c', weight: 10, paused: false },
+      { label: 'd', weight: 10, paused: false },
+      // 360 / 41 = 8.8 degrees.
+      { label: 'thin', weight: 1, paused: false },
+    ]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('path.slice')).toHaveLength(5);
+    expect([...element.querySelectorAll('text.slice-label')].map(textOf)).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+    ]);
+    expect(element.querySelector('svg')?.getAttribute('aria-label')).toBe(
+      'Wheel with 5 options: a \u00d710, b \u00d710, c \u00d710, d \u00d710, thin',
+    );
+  });
+
   it('draws an empty wheel', async () => {
     const element = await render([]);
     expect(element.querySelectorAll('path.slice')).toHaveLength(0);

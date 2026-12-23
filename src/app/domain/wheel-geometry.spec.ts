@@ -31,13 +31,21 @@ describe('shortLabel', () => {
 });
 
 describe('labelFontSize', () => {
-  it('stays between 5 and 11', () => {
-    expect(labelFontSize(0)).toBe(11);
-    expect(labelFontSize(2)).toBe(11);
-    expect(labelFontSize(8)).toBe(11);
-    expect(labelFontSize(14)).toBe(8);
-    expect(labelFontSize(24)).toBe(6.333);
-    expect(labelFontSize(100)).toBe(5);
+  it('is what it was for equal slices, from 15 degrees up', () => {
+    const forCount = (count: number) => labelFontSize(360 / count);
+    expect(forCount(1)).toBe(11);
+    expect(forCount(2)).toBe(11);
+    expect(forCount(8)).toBe(11);
+    expect(forCount(14)).toBe(8);
+    expect(forCount(24)).toBe(6.333);
+    expect(labelFontSize(15)).toBe(6.333);
+  });
+
+  it('gets smaller below 15 degrees, and gives no label under 10', () => {
+    expect(labelFontSize(12)).toBe(5.067);
+    expect(labelFontSize(10)).toBe(4.222);
+    expect(labelFontSize(9.99)).toBe(0);
+    expect(labelFontSize(360 / 231)).toBe(0);
   });
 });
 
@@ -89,14 +97,41 @@ describe('buildSlices', () => {
   });
 });
 
+describe('weighted slices', () => {
+  const heavy = [
+    { label: 'a', weight: 3, paused: false },
+    { label: 'b', weight: 1, paused: false },
+  ];
+
+  it('gives each slice its share of the circle', () => {
+    const slices = buildSlices(heavy);
+    expect(slices.map((s) => s.sweepDeg)).toEqual([270, 90]);
+  });
+
+  it('draws a slice over 180 degrees the long way round', () => {
+    expect(buildSlices(heavy).map((s) => s.path)).toEqual([
+      'M 0 0 L 0 -96 A 96 96 0 1 1 -96 0 Z',
+      'M 0 0 L -96 0 A 96 96 0 0 1 0 -96 Z',
+    ]);
+  });
+});
+
 describe('targetRotation and indexAtPointer', () => {
-  it('lands on the winner for every slice count, winner and jitter', () => {
+  const mixes: [string, (i: number) => number][] = [
+    ['equal', () => 1],
+    ['mixed', (i) => ((i * 7) % 10) + 1],
+    ['one heavy', (i) => (i === 0 ? 10 : 1)],
+    ['one light among heavy', (i) => (i === 1 ? 1 : 10)],
+  ];
+
+  it.each(mixes)('lands on the winner at both ends of the jitter: %s weights', (_, weightOf) => {
     for (let count = 2; count <= 24; count += 1) {
+      const weights = Array.from({ length: count }, (_, i) => weightOf(i));
       for (let winner = 0; winner < count; winner += 1) {
         for (const jitter of [-0.4, 0, 0.4]) {
           const current = (count * 37 + winner * 11) % 1000;
-          const target = targetRotation(current, winner, count, jitter, 5);
-          expect(indexAtPointer(target, count)).toBe(winner);
+          const target = targetRotation(current, winner, weights, jitter, 5);
+          expect(indexAtPointer(target, weights)).toBe(winner);
           expect(target).toBeGreaterThanOrEqual(current + 5 * 360);
           expect(target).toBeLessThan(current + 6 * 360);
         }
@@ -105,8 +140,10 @@ describe('targetRotation and indexAtPointer', () => {
   });
 
   it('reads the slice under the pointer', () => {
-    expect(indexAtPointer(0, 4)).toBe(0);
-    expect(indexAtPointer(-100, 4)).toBe(1);
-    expect(indexAtPointer(10, 4)).toBe(3);
+    expect(indexAtPointer(0, [1, 1, 1, 1])).toBe(0);
+    expect(indexAtPointer(-100, [1, 1, 1, 1])).toBe(1);
+    expect(indexAtPointer(10, [1, 1, 1, 1])).toBe(3);
+    expect(indexAtPointer(-260, [3, 1])).toBe(0);
+    expect(indexAtPointer(-270, [3, 1])).toBe(1);
   });
 });

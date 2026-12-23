@@ -93,7 +93,7 @@ describe('WheelStore', () => {
     expect(store.canSpin()).toBe(false);
     expect(store.spinDurationMs()).toBe(SPIN_MS);
     expect(store.rotation()).toBeGreaterThanOrEqual(EXTRA_TURNS * 360);
-    expect(indexAtPointer(store.rotation(), 4)).toBe(2);
+    expect(indexAtPointer(store.rotation(), [1, 1, 1, 1])).toBe(2);
     expect(platform.timers.map((t) => t.delayMs)).toEqual([SPIN_MS]);
     expect(store.result()).toBeNull();
 
@@ -103,6 +103,20 @@ describe('WheelStore', () => {
     expect(store.history()).toEqual([{ label: 'c', atMs: 123 }]);
     expect(store.options()).toEqual(opts('a', 'b', 'c', 'd'));
     expect(stored().history).toEqual([{ label: 'c', atMs: 123 }]);
+  });
+
+  it('draws by weight, turns to the winner, and removes it whatever its weight', () => {
+    const store = createStore();
+    store.clear();
+    store.add('a x2, b x7, c');
+    store.setEliminate(true);
+    // randomIndex(10) takes 8, which is in b's 2..8; randomFraction takes 500, so no jitter.
+    platform.randomValues = [8, 500];
+    store.spin();
+    expect(indexAtPointer(store.rotation(), [2, 7, 1])).toBe(1);
+    platform.flushTimers();
+    expect(store.result()).toBe('b');
+    expect(labelsOf(store.options())).toEqual(['a', 'c']);
   });
 
   it('removes the winner in misfortune mode', () => {

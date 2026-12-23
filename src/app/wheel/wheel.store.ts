@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { type AddResult, type WheelOption, activeOptions, parseOptions } from '../domain/options';
-import { randomFraction, randomIndex } from '../domain/random';
+import { drawWeighted, randomFraction } from '../domain/random';
 import { targetRotation } from '../domain/wheel-geometry';
 import { PLATFORM } from '../platform/platform';
 import { type HistoryEntry, MAX_HISTORY, readState, writeState } from '../storage/persisted-state';
@@ -128,7 +128,8 @@ export class WheelStore {
   spin(): boolean {
     if (!this.canSpin()) return false;
     const options = this.active();
-    const winner = randomIndex(options.length, this.platform.fillRandom);
+    const weights = options.map((option) => option.weight);
+    const winner = drawWeighted(weights, this.platform.fillRandom);
     const jitter = (randomFraction(this.platform.fillRandom) * 2 - 1) * MAX_JITTER;
     const durationMs = this.platform.prefersReducedMotion() ? 0 : SPIN_MS;
     const label = options
@@ -137,7 +138,7 @@ export class WheelStore {
       .join('');
 
     this.rotationState.set(
-      targetRotation(this.rotationState(), winner, options.length, jitter, EXTRA_TURNS),
+      targetRotation(this.rotationState(), winner, weights, jitter, EXTRA_TURNS),
     );
     this.spinDurationState.set(durationMs);
     this.spinningState.set(true);
