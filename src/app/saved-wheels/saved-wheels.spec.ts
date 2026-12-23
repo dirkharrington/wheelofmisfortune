@@ -734,6 +734,27 @@ describe('SavedWheels', () => {
       });
     });
 
+    it('is fixed by typing a name with a hidden character again under Edit', async () => {
+      const view = await files(wheel('Din\u200Bner', 'x'));
+      const { click, exportButton, fileStatus, button, host, stable } = view;
+      await click(exportButton());
+      expect(fileStatus()).toBe(
+        'The name of "Din\u200Bner" has a hidden character, so nothing was exported. ' +
+          'Choose Edit on that wheel, type its name again, save it, then export.',
+      );
+      await click(button('Edit saved wheel Din\u200Bner'));
+      const field = required(host.querySelector<HTMLInputElement>('#wom-rename-input'));
+      field.value = 'Dinner';
+      field.dispatchEvent(new Event('input'));
+      await stable();
+      required(field.form).dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      await stable();
+      await click(exportButton());
+      expect(platform.savedFiles).toEqual([
+        { name: 'wheels.json', text: json(wheel('Dinner', 'x')) },
+      ]);
+    });
+
     describe('import', () => {
       const dinner: SavedWheel = {
         name: 'Dinner',

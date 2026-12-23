@@ -365,6 +365,10 @@ export class SavedWheels {
   private exportProblem(
     result: Exclude<ReturnType<SavedWheelsStore['exportText']>, { ok: true }>,
   ): string {
+    if (result.error === 'hidden-name') {
+      // What is hidden can't be seen, so typing the whole name again is the way to be rid of it.
+      return `The name of "${result.wheel}" has a hidden character, so nothing was exported. Choose Edit on that wheel, type its name again, save it, then export.`;
+    }
     if (result.error === 'hidden-label') {
       return `"${result.wheel}" has an option with a hidden character or nothing to see, so nothing was exported. Load that wheel, edit or remove the option, save it again, then export.`;
     }

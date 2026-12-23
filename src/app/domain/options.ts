@@ -99,23 +99,38 @@ export function hasVisibleCharacter(text: string): boolean {
  */
 const HIDDEN_CHARACTER =
   /(?![\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u{110BD}\u{110CD}])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
-/** A keycap, a flag written with tag characters, or pictures joined into one. */
+/**
+ * A keycap, one of the three flags Unicode recommends writing with tag characters (England, Scotland, Wales: the black
+ * flag, then 'gbeng', 'gbsct' or 'gbwls' in tags, then the end tag), or pictures joined into one.
+ */
 const EMOJI =
-  /[#*0-9]\uFE0F?\u20E3|\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{3,6}\u{E007F}|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*/gu;
-/** A joiner or non-joiner between two letters, as Persian and Sinhala need; the first may carry marks. */
-const LETTER_JOINER = /(?<=\p{L}\p{M}*)[\u200C\u200D](?=\p{L})/gu;
+  /[#*0-9]\uFE0F?\u20E3|\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}|\u{E0073}\u{E0063}\u{E0074}|\u{E0077}\u{E006C}\u{E0073})\u{E007F}|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*/gu;
+/**
+ * A letter of a script that uses joiners. Latin, Greek and Cyrillic don't, and there one would make two labels that look
+ * the same differ. Nor do the letters that belong to no script, such as the mathematical alphabets.
+ */
+const JOINING_LETTER = String.raw`(?![\p{sc=Latin}\p{sc=Greek}\p{sc=Cyrillic}\p{sc=Common}])\p{L}`;
+/** A joiner or non-joiner between two such letters, as Persian and Sinhala need; the first may carry marks. */
+const LETTER_JOINER = new RegExp(
+  String.raw`(?<=${JOINING_LETTER}\p{M}*)[\u200C\u200D](?=${JOINING_LETTER})`,
+  'gu',
+);
+
+/**
+ * True when nothing in the text is hidden but what ordinary text needs (ADR 0007). Pass only text that has already
+ * passed a length check.
+ */
+export function hidesNothing(text: string): boolean {
+  // An emoji is put aside as a symbol, so that a joiner next to it doesn't count as being between letters.
+  return !HIDDEN_CHARACTER.test(text.replace(EMOJI, '\u25A1').replace(LETTER_JOINER, ''));
+}
 
 /**
  * For files and links, never for stored labels (ADR 0007): a valid label that shows something and hides nothing but
  * what ordinary text needs.
  */
 export function isShareableLabel(label: string): boolean {
-  // An emoji is put aside as a symbol, so that a joiner next to it doesn't count as being between letters.
-  return (
-    isValidLabel(label) &&
-    hasVisibleCharacter(label) &&
-    !HIDDEN_CHARACTER.test(label.replace(EMOJI, '\u25A1').replace(LETTER_JOINER, ''))
-  );
+  return isValidLabel(label) && hasVisibleCharacter(label) && hidesNothing(label);
 }
 
 /** The normalised parts of typed text, without the blank ones. */

@@ -6,6 +6,7 @@ import {
   type SavedWheel,
   WHEELS_ERROR_MESSAGES,
   checkSave,
+  isShareableName,
   isValidName,
   planImport,
 } from './saved-wheel';
@@ -121,4 +122,20 @@ describe('planImport', () => {
       error: 'full',
     });
   });
+});
+
+describe('isShareableName', () => {
+  it.each(['Dinner', 'Fish, chips', '\u0645\u06CC\u200C\u062E', '\u{1F468}\u200D\u{1F373} night'])(
+    'allows %j',
+    (name) => {
+      expect(isShareableName(name)).toBe(true);
+    },
+  );
+
+  it.each(['Din\u200Bner', 'Din\u200Cner', 'Dinner\u2060', ' Dinner', '\u200B', 'x'.repeat(41)])(
+    'refuses %j',
+    (name) => {
+      expect(isShareableName(name)).toBe(false);
+    },
+  );
 });

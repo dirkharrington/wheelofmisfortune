@@ -80,6 +80,20 @@ describe('writeFileText and readFileText', () => {
   });
 });
 
+describe('a name with a hidden character', () => {
+  it('is not written, and the wheel is named', () => {
+    const wheels = [
+      { name: 'Fine', options: opts('a') },
+      { name: 'Din\u200Bner', options: opts('b') },
+    ];
+    expect(writeFileText(wheels)).toEqual({
+      ok: false,
+      error: 'hidden-name',
+      wheel: 'Din\u200Bner',
+    });
+  });
+});
+
 describe('readFileText refuses', () => {
   const error = (text: string) => {
     const result = readFileText(text);
@@ -125,6 +139,7 @@ describe('readFileText refuses', () => {
     ['a name that is not text', name(5)],
     ['a name that is not normalised', name(' Dinner ')],
     ['a name with nothing to see', name('\u200B')],
+    ['a name with a hidden character', name('Din\u200Bner')],
     ['a name that is too long', name('x'.repeat(MAX_NAME_LENGTH + 1))],
     ['two names equal without case', file([dinner, { ...dinner, name: 'dinner' }])],
     ['no options', options()],

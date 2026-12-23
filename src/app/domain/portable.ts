@@ -1,5 +1,5 @@
 import { foldKey, isRecord, isShareableLabel, readOptions, writeOption } from './options';
-import { MAX_WHEELS, type SavedWheel, isValidName } from './saved-wheel';
+import { MAX_WHEELS, type SavedWheel, isShareableName } from './saved-wheel';
 
 /** The only reader and writer of portable-wheels.schema.json. Everything it reads is untrusted (ADR 0007). */
 
@@ -21,13 +21,16 @@ export const PORTABLE_ERROR_MESSAGES: Readonly<Record<PortableError, string>> = 
     'A wheel in it breaks a rule, such as a repeated name, too many options or a hidden character. Nothing was changed.',
 };
 
-/** Wheel is the name of the wheel with the label that can't be shared; '' for a link. */
-export type ShareError = { error: 'hidden-label'; wheel: string } | { error: 'no-options' };
+/** Wheel is the name of the wheel that can't be shared; '' for a link. */
+export type ShareError =
+  { error: 'hidden-label' | 'hidden-name'; wheel: string } | { error: 'no-options' };
 
-/** Refuses a label that the reader would refuse, so that whatever is written can be read back. */
+/** Refuses a name or label that the reader would refuse, so that whatever is written can be read back. */
 export function writeFileText(
   wheels: readonly SavedWheel[],
 ): { ok: true; text: string } | ({ ok: false } & ShareError) {
+  const misnamed = wheels.find((wheel) => !isShareableName(wheel.name));
+  if (misnamed !== undefined) return { ok: false, error: 'hidden-name', wheel: misnamed.name };
   const hidden = wheels.find((wheel) =>
     wheel.options.some((option) => !isShareableLabel(option.label)),
   );
@@ -40,7 +43,7 @@ export function writeFileText(
 function readWheel(value: unknown): SavedWheel | null {
   if (!isRecord(value)) return null;
   const name = value['name'];
-  if (typeof name !== 'string' || !isValidName(name)) return null;
+  if (typeof name !== 'string' || !isShareableName(name)) return null;
   const options = readOptions(value['options']);
   if (options === null || options.length === 0) return null;
   return options.every((option) => isShareableLabel(option.label)) ? { name, options } : null;

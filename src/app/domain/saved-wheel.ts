@@ -6,6 +6,7 @@ import {
   codePointLength,
   foldKey,
   hasVisibleCharacter,
+  hidesNothing,
   normalizeLabel,
   sameOptions,
 } from './options';
@@ -45,6 +46,11 @@ export function isValidName(name: string): boolean {
     name === normalizeLabel(name) &&
     codePointLength(name) <= MAX_NAME_LENGTH
   );
+}
+
+/** For files only (ADR 0007): a valid name that hides nothing, so that it can't pass for another. */
+export function isShareableName(name: string): boolean {
+  return isValidName(name) && hidesNothing(name);
 }
 
 /** What saving the options under this name would do, or the first rule it breaks. */
