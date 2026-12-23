@@ -95,7 +95,7 @@ Decided after group 3's review, built as pull request 4.3b. It replaces ADR 0004
 
 16. Until pull request 4.6, whatever was under `:v1` at the move stays on the device: options, results and saved wheels that
     the person has since cleared or deleted in the app are still in that old copy. Only clearing the site's data removes
-    it. That is the price of an update that can be taken back, and it is limited in time.
+    it. That is the price of an update that can be taken back. From 4.6 on it goes, with the exceptions in point 17.
 17. From 4.6 on, every start looks at the two `:v1` keys, before the stores read anything. Each old key is handled on its own:
     `wheelofmisfortune:v1` feeds `:v2` and the settings, `wheelofmisfortune:wheels:v1` feeds `:wheels:v2`.
     - It works on the stored text itself, never on the defaults that `readState` puts in place of missing or damaged data.
@@ -107,14 +107,18 @@ Decided after group 3's review, built as pull request 4.3b. It replaces ADR 0004
       theme is taken over even when the old option list is damaged. **A start that had to write a new key deletes nothing.**
     - An old key is deleted only by a start that found all of its new keys stored and usable. If a write fails, the old key
       stays, and the app keeps reading it as before.
-    - The old wheel is also kept while `:v2` holds a sample option (`defaultState`) that the old list doesn't. That is what a
-      failed read in group 3's version leaves behind, or a damaged `:v2` after the next change: the samples, stored as if
-      they were the person's. Someone who typed a sample option themselves keeps an old copy for longer, which harms nothing.
+    - A usable old wheel is also kept while `:v2` holds a sample option and either that sample isn't in the old list, or the
+      old list has a label that `:v2` lacks. That is what a failed read in group 3's version leaves behind, or a damaged
+      `:v2` after the next change: the samples, stored as if they were the person's. The second half covers people whose old
+      list has all the samples and their own options too. Labels are compared exactly; weight and pause don't matter. The
+      six samples are written out in `old-keys.ts`, so that a later change to `defaultState` doesn't change this rule.
+    - The price is an old copy kept for longer than needed, for someone who still has a sample option and deleted another
+      one. It stays on the device and no screen shows it.
     - What can still be lost: the same failure when the person then removed every sample option, and a damaged saved wheel,
       which the next save drops from `:wheels:v2`. A device can run group 3's version once more after 4.3b is released, so
       the first can still happen then.
-    - What can stay for good: an old key that is damaged, or whose new keys are, until a change in the app stores usable
-      ones; and an old list kept for its sample options. Clearing the site's data removes them.
+    - What can stay for good: a usable old list kept for the samples, and an old key, damaged or not, whose new keys never
+      become usable. A damaged old key goes as soon as they are. Clearing the site's data removes everything.
 18. This step stays in every later release. Someone may come back after years with only `:v1` data.
 
 ## An older version open beside the new one
