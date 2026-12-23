@@ -67,6 +67,29 @@
           {{ row.paused ? 'Resume' : 'Pause' }}
         </button>
       </div>
+      <!-- Never wrapped: one above the other, a double-click could move the row and then move it back. -->
+      <div class="option-edit-actions option-move">
+        <button
+          #upButton
+          type="button"
+          class="button button-ghost"
+          [disabled]="store.spinning() || $first"
+          [attr.aria-label]="'Move up ' + row.label"
+          (click)="move(row.label, -1)"
+        >
+          Move up
+        </button>
+        <button
+          #downButton
+          type="button"
+          class="button button-ghost"
+          [disabled]="store.spinning() || $last"
+          [attr.aria-label]="'Move down ' + row.label"
+          (click)="move(row.label, 1)"
+        >
+          Move down
+        </button>
+      </div>
       }
     </form>
     } @else {
@@ -112,14 +135,38 @@
   }
 </ul>
 @if (store.options().length > 0) {
-<button
-  #clearButton
-  type="button"
-  class="button button-ghost"
-  [disabled]="store.spinning()"
-  (click)="clear($event)"
-  (keydown)="ignoreKeyRepeat($event)"
->
-  Clear all
-</button>
+<div class="option-actions">
+  @if (store.options().length > 1) {
+  <button
+    #sortButton
+    type="button"
+    class="button button-ghost"
+    [disabled]="store.spinning()"
+    (click)="sort($event)"
+    (keydown)="ignoreKeyRepeat($event)"
+  >
+    Sort A to Z
+  </button>
+  <button
+    #shuffleButton
+    type="button"
+    class="button button-ghost"
+    [disabled]="store.spinning()"
+    (click)="shuffle($event)"
+    (keydown)="ignoreKeyRepeat($event)"
+  >
+    Shuffle
+  </button>
+  }
+  <button
+    #clearButton
+    type="button"
+    class="button button-ghost"
+    [disabled]="store.spinning()"
+    (click)="clear($event)"
+    (keydown)="ignoreKeyRepeat($event)"
+  >
+    Clear all
+  </button>
+</div>
 }

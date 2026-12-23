@@ -249,7 +249,9 @@ describe('App', () => {
       const options = store.options();
       const targets = [
         required(host.querySelector<HTMLButtonElement>('.option .icon-button')),
-        ...host.querySelectorAll<HTMLButtonElement>('.button-ghost'),
+        ...[...host.querySelectorAll<HTMLButtonElement>('.button-ghost')].filter((button) =>
+          textOf(button).startsWith('Clear'),
+        ),
       ];
       expect(targets).toHaveLength(3);
       for (const target of targets) {

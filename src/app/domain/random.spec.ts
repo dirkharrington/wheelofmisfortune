@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type FillRandom, randomFraction, randomIndex, drawWeighted } from './random';
+import { type FillRandom, randomFraction, randomIndex, drawWeighted, shuffled } from './random';
 
 /** A FillRandom that returns the given values in turn. */
 function sequence(...values: number[]): FillRandom {
@@ -65,5 +65,32 @@ describe('drawWeighted', () => {
       wins[winner] = (wins[winner] ?? 0) + 1;
     }
     expect(wins).toEqual(weights);
+  });
+});
+
+describe('shuffled', () => {
+  it('gives each order of three once over every possible draw', () => {
+    const orders: string[] = [];
+    // The first item takes no draw; the second has two places and the third three.
+    for (let second = 0; second < 2; second += 1) {
+      for (let third = 0; third < 3; third += 1) {
+        const draws = [second, third];
+        const order = shuffled(3, (array) => {
+          array[0] = draws.shift() ?? Number.NaN;
+          return array;
+        });
+        expect(draws).toEqual([]);
+        orders.push(order.join(''));
+      }
+    }
+    expect([...orders].sort()).toEqual(['012', '021', '102', '120', '201', '210']);
+  });
+
+  it('keeps every item, and needs no draw for fewer than two', () => {
+    const unused = () => {
+      throw new Error('drawn');
+    };
+    expect(shuffled(0, unused)).toEqual([]);
+    expect(shuffled(1, unused)).toEqual([0]);
   });
 });

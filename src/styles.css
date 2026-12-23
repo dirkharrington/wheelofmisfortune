@@ -636,11 +636,16 @@ kbd {
   border: 2px solid var(--wom-text-muted);
 }
 
+.option-actions,
 .option-edit-actions {
   display: flex;
   flex-wrap: wrap;
   flex-basis: 100%;
   gap: var(--wom-space-2);
+}
+
+.option-move {
+  flex-wrap: nowrap;
 }
 
 .option-weight {

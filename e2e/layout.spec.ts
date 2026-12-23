@@ -208,6 +208,7 @@ test.describe('layout', () => {
 
     await page.getByRole('button', { name: `Edit ${label}` }).click();
     await expect(page.getByRole('textbox', { name: `Edit ${label}` })).toBeFocused();
+    await expect(page.getByRole('button', { name: `Move up ${label}` })).toBeVisible();
     expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
     await expectTargets(page);
   });

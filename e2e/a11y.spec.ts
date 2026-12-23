@@ -88,6 +88,14 @@ test.describe('accessibility (axe)', () => {
     });
   }
 
+  test('after sorting, with a row open for moving', async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: 'Sort A to Z' }).click();
+    await page.getByRole('button', { name: 'Edit Walk the dog' }).click();
+    await expect(page.getByRole('button', { name: 'Move up Walk the dog' })).toBeVisible();
+    await expectNoViolations(page);
+  });
+
   test('empty wheel', async ({ page }) => {
     await openApp(page);
     await clearAll(page);

@@ -119,6 +119,64 @@ test.describe('wheel', () => {
     await expect(page.locator('wom-wheel path.slice')).toHaveCount(DEFAULTS.length);
   });
 
+  test('moves an option by keyboard, and announces where it is', async ({ page }) => {
+    await openApp(page);
+    const labels = optionItems(page).locator('.option-label, input');
+    await page.getByRole('button', { name: 'Edit Fold the laundry' }).press('Enter');
+    const up = page.getByRole('button', { name: 'Move up Fold the laundry' });
+    const down = page.getByRole('button', { name: 'Move down Fold the laundry' });
+    const status = optionsPanel(page).locator('.options-status');
+    await up.press('Enter');
+    await expect(up).toBeFocused();
+    await expect(status).toHaveText('Moved "Fold the laundry" to position 2 of 6.');
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('Moved "Fold the laundry" to position 1 of 6.');
+    await expect(down).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(down).toBeFocused();
+    await expect(status).toHaveText('Moved "Fold the laundry" to position 2 of 6.');
+    await page.reload();
+    await expect(labels.nth(1)).toHaveText('Fold the laundry');
+  });
+
+  for (const direction of ['up', 'down'] as const) {
+    test(`moves one place ${direction} for a double-click, and nothing else happens`, async ({
+      page,
+    }) => {
+      await openApp(page);
+      await page.getByRole('button', { name: 'Edit Fold the laundry' }).click();
+      const move = page.getByRole('button', { name: `Move ${direction} Fold the laundry` });
+      await move.scrollIntoViewIfNeeded();
+      const box = await move.boundingBox();
+      expect(box).not.toBeNull();
+      if (box === null) return;
+      // By position: the row has gone from under the pointer by the second click.
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 60 });
+      const place = direction === 'up' ? 2 : 4;
+      await expect(optionsPanel(page).locator('.options-status')).toHaveText(
+        `Moved "Fold the laundry" to position ${String(place)} of 6.`,
+      );
+      await expect(move).toBeFocused();
+      await expect(page.getByRole('button', { name: /^Pause/ })).toBeVisible();
+      await expect(optionItems(page)).toHaveCount(DEFAULTS.length);
+    });
+  }
+
+  test('sorts and shuffles, with a way back', async ({ page }) => {
+    await openApp(page);
+    const labels = optionItems(page).locator('.option-label');
+    const undo = optionsPanel(page).getByRole('button', { name: 'Undo' });
+    await page.getByRole('button', { name: 'Sort A to Z' }).click();
+    await expect(labels).toHaveText([...DEFAULTS].sort((a, b) => a.localeCompare(b)));
+    await undo.click();
+    await expect(labels).toHaveText(DEFAULTS);
+    await expect(page.getByRole('button', { name: 'Sort A to Z' })).toBeFocused();
+    // One order in 720 is the one it started in.
+    await page.getByRole('button', { name: 'Shuffle' }).click();
+    await expect(optionsPanel(page).locator('.options-status')).toContainText('huffle');
+    await expect(labels).toHaveCount(DEFAULTS.length);
+  });
+
   test('edits an option in place from the keyboard', async ({ page }) => {
     await openApp(page);
     const edit = page.getByRole('button', { name: 'Edit Walk the dog' });

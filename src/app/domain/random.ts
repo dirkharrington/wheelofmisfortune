@@ -34,3 +34,10 @@ export function drawWeighted(weights: readonly number[], fill: FillRandom): numb
     return left < 0;
   });
 }
+
+/** 0 to n - 1 in an order where every order is equally likely: each goes into any gap among those before it. */
+export function shuffled(n: number, fill: FillRandom): number[] {
+  const order: number[] = [];
+  for (let i = 0; i < n; i += 1) order.splice(randomIndex(i + 1, fill), 0, i);
+  return order;
+}

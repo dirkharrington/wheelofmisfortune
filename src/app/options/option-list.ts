@@ -50,6 +50,12 @@ export class OptionList {
   private readonly injector = inject(Injector);
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
   private readonly undoButton = viewChild<ElementRef<HTMLButtonElement>>('undoButton');
+  private readonly upButton = viewChild<ElementRef<HTMLButtonElement>>('upButton');
+  private readonly downButton = viewChild<ElementRef<HTMLButtonElement>>('downButton');
+  private readonly sortButton = viewChild<ElementRef<HTMLButtonElement>>('sortButton');
+  private readonly shuffleButton = viewChild<ElementRef<HTMLButtonElement>>('shuffleButton');
+  /** Which of the two last changed the order, for where focus goes when that is undone. */
+  private shuffledLast = false;
   private readonly clearButton = viewChild<ElementRef<HTMLButtonElement>>('clearButton');
   private readonly editButtons = viewChildren<ElementRef<HTMLButtonElement>>('editButton');
   private readonly removeButtons = viewChildren<ElementRef<HTMLButtonElement>>('removeButton');
@@ -144,14 +150,43 @@ export class OptionList {
 
   /** Takes effect at once, apart from the edit, so what was typed stays in the field. */
   protected togglePause(row: Row, event: MouseEvent): void {
+    // A move's second click can land here, and must not take focus from the Move button.
+    if (isRepeatClick(event)) return;
     // Safari doesn't focus a clicked button, and focus left on the page body would let Space spin.
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
-    if (isRepeatClick(event)) return;
     this.store.setPaused(row.label, !row.paused);
     this.outcome.set({
       text: `${row.paused ? 'Resumed' : 'Paused'} "${row.label}".`,
       of: this.store.options(),
     });
+  }
+
+  /**
+   * Takes every click, a double-click's second one too: only this row has Move buttons, and they sit side by side, so a
+   * click can't find the opposite one where the row used to be, or move another row.
+   * Focus follows the button to the row's new place; at the end of the list it goes to the other one.
+   */
+  protected move(label: string, by: -1 | 1): void {
+    this.store.move(label, by);
+    const options = this.store.options();
+    const position = options.findIndex((option) => option.label === label) + 1;
+    this.outcome.set({
+      text: `Moved "${label}" to position ${String(position)} of ${String(options.length)}.`,
+      of: options,
+    });
+    this.focusAfterRender(() => {
+      const [same, other] =
+        by < 0 ? [this.upButton(), this.downButton()] : [this.downButton(), this.upButton()];
+      return same?.nativeElement.disabled ? other : same;
+    });
+  }
+
+  protected sort(event: MouseEvent): void {
+    this.reorder(event, false);
+  }
+
+  protected shuffle(event: MouseEvent): void {
+    this.reorder(event, true);
   }
 
   protected cancel(event: Event, label: string): void {
@@ -181,10 +216,33 @@ export class OptionList {
     const options = this.store.options();
     const restored =
       before.length === 0 ? undefined : options.find((option) => !before.includes(option));
+    // Nothing went and nothing came back: only the order changed.
+    const reordered = before.length === options.length && restored === undefined;
     this.outcome.set({ text: 'Your earlier options are back.', of: options });
-    this.focusAfterRender(
-      () => this.button(this.removeButtons(), 'Remove', restored?.label) ?? this.clearButton(),
-    );
+    this.focusAfterRender(() => {
+      if (reordered) return this.shuffledLast ? this.shuffleButton() : this.sortButton();
+      return this.button(this.removeButtons(), 'Remove', restored?.label) ?? this.clearButton();
+    });
+  }
+
+  private reorder(event: MouseEvent, shuffle: boolean): void {
+    // A second shuffle would replace the undo, and with it the way back to the first order. Nor does a second click
+    // that only landed here take focus, or the next Space would press this button.
+    if (isRepeatClick(event)) return;
+    // Safari doesn't focus a clicked button, and focus left on the page body would let Space spin.
+    (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+    const before = this.store.options();
+    if (shuffle) this.store.shuffle();
+    else this.store.sort();
+    const options = this.store.options();
+    if (options === before) {
+      const text = shuffle ? 'The shuffle kept the same order.' : 'Already sorted.';
+      this.outcome.set({ text, of: options });
+      return;
+    }
+    this.shuffledLast = shuffle;
+    const done = shuffle ? 'Shuffled the options.' : 'Sorted A to Z.';
+    this.outcome.set({ text: `${done} You can undo this.`, of: options });
   }
 
   /** The stored option, or a stand-in for one that has gone. */

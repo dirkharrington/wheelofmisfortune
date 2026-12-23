@@ -251,6 +251,72 @@ describe('OptionList', () => {
     expect(text('Pause')).toBeNull();
   });
 
+  it('moves the open row, says where it went, and keeps focus on a Move button', async () => {
+    const { store, editButton, field, panelStatus, click, type, text } = await setup();
+    await click(editButton('pizza'));
+    await type('half typed');
+    expect(required(text('Move up')).disabled).toBe(true);
+    await click(text('Move down'));
+    expect(labelsOf(store.options())).toEqual(['tacos', 'pizza', 'soup']);
+    expect(panelStatus()).toBe('Moved "pizza" to position 2 of 3.');
+    expect(document.activeElement).toBe(text('Move down'));
+    expect(field()?.value).toBe('half typed');
+
+    // A second click in quick succession moves it again; at the end, focus goes to the other button.
+    await click(text('Move down'), 2);
+    expect(labelsOf(store.options())).toEqual(['tacos', 'soup', 'pizza']);
+    expect(document.activeElement).toBe(text('Move up'));
+    await click(text('Move up'));
+    expect(document.activeElement).toBe(text('Move up'));
+    await click(text('Move up'));
+    expect(document.activeElement).toBe(text('Move down'));
+    expect(panelStatus()).toBe('Moved "pizza" to position 1 of 3.');
+  });
+
+  it.each([
+    ['Sort A to Z', 'Sorted A to Z.', ['pizza', 'soup', 'tacos']],
+    ['Shuffle', 'Shuffled the options.', ['soup', 'tacos', 'pizza']],
+  ])('%s can be undone, with focus back on it', async (name, done, order) => {
+    const { store, panelStatus, click, text } = await setup();
+    await click(text(name));
+    expect(labelsOf(store.options())).toEqual(order);
+    expect(panelStatus()).toBe(`${done} You can undo this.`);
+    expect(document.activeElement).toBe(text(name));
+
+    // A double-click's second click would replace the undo with one for the new order.
+    await click(text(name), 2);
+    await click(text('Undo'));
+    expect(labelsOf(store.options())).toEqual(['pizza', 'tacos', 'soup']);
+    expect(document.activeElement).toBe(text(name));
+  });
+
+  it('says when sorting or shuffling changed nothing', async () => {
+    const { panelStatus, click, text } = await setup('a, b');
+    await click(text('Sort A to Z'));
+    expect(panelStatus()).toBe('Already sorted.');
+    platform.randomValues = [1];
+    await click(text('Shuffle'));
+    expect(panelStatus()).toBe('The shuffle kept the same order.');
+    expect(text('Undo')).toBeNull();
+  });
+
+  it('offers no order buttons for one option, and disables them during a spin', async () => {
+    const { fixture, store, editButton, click, text } = await setup('a, b');
+    await click(editButton('a'));
+    store.spin();
+    await fixture.whenStable();
+    for (const name of ['Sort A to Z', 'Shuffle', 'Move down']) {
+      expect(required(text(name)).disabled).toBe(true);
+    }
+    platform.flushTimers();
+    store.remove('b');
+    await fixture.whenStable();
+    expect(text('Sort A to Z')).toBeNull();
+    expect(text('Shuffle')).toBeNull();
+    expect(required(text('Move up')).disabled).toBe(true);
+    expect(required(text('Move down')).disabled).toBe(true);
+  });
+
   it('ignores a held Enter on Edit and in the field', async () => {
     const { editButton, field, click, key } = await setup();
     const held = { key: 'Enter', repeat: true };

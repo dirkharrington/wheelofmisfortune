@@ -17,8 +17,9 @@ offline, remembers your wheel, and needs no account.
   can be undone until you reload the page; undoing a load also ends when you change the options.
 - **Edit in place.** Rename an option or change its weight where it is in the list.
 - **Pause.** Leave an option off the wheel for now, without removing it (open it with Edit).
-- **Undo.** Removing an option, clearing all of them or clearing the recent results can be undone. It lasts until the
-  next change to the options (or the next result), or a reload.
+- **Order.** Move an option up or down (in Edit), or sort the list A to Z or shuffle it.
+- **Undo.** Removing an option, clearing all of them, sorting, shuffling or clearing the recent results can be
+  undone. It lasts until the next change to the options (or the next result), or a reload.
 - **Misfortune mode.** Optionally remove the winner after each spin, until nobody is left to blame.
 - **Recent results.** The last 10 winners, newest first.
 - **Light, Dark or System theme.**

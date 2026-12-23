@@ -420,6 +420,75 @@ describe('WheelStore', () => {
       expect(labelsOf(store.options())).toEqual(['a', 'b']);
     });
 
+    it('moves an option one place, ending the undo, but not past either end', () => {
+      const store = withOptions('a, b, c, d');
+      store.remove('d');
+      const options = store.options();
+      store.move('a', -1);
+      store.move('c', 1);
+      store.move('gone', 1);
+      expect(store.options()).toBe(options);
+      expect(store.canUndoOptions()).toBe(true);
+
+      store.move('c', -1);
+      expect(labelsOf(store.options())).toEqual(['a', 'c', 'b']);
+      expect(labelsOf(stored().options)).toEqual(['a', 'c', 'b']);
+      expect(store.canUndoOptions()).toBe(false);
+      store.move('a', 1);
+      expect(labelsOf(store.options())).toEqual(['c', 'a', 'b']);
+    });
+
+    it('sorts by label, ignoring case, with accents and numbers in their places', () => {
+      const store = withOptions('Zebra, \u00e9clair, apple 10, Eel, apple 2, \u00c4pfel, ebb');
+      const before = labelsOf(store.options());
+      store.sort();
+      const sorted = ['\u00c4pfel', 'apple 2', 'apple 10', 'ebb', '\u00e9clair', 'Eel', 'Zebra'];
+      expect(labelsOf(store.options())).toEqual(sorted);
+      expect(labelsOf(stored().options)).toEqual(sorted);
+      expect(store.undoOptions()).toBe(true);
+      expect(labelsOf(store.options())).toEqual(before);
+    });
+
+    it('keeps the order of labels that compare as equal', () => {
+      // A soft hyphen is no duplicate, but the collator ignores it.
+      const store = withOptions('b, a\u00adx, ax');
+      store.sort();
+      expect(labelsOf(store.options())).toEqual(['a\u00adx', 'ax', 'b']);
+    });
+
+    it('shuffles with the platform randomness, and can be undone', () => {
+      const store = withOptions('a, b, c');
+      platform.randomValues = [0, 0];
+      store.shuffle();
+      expect(labelsOf(store.options())).toEqual(['c', 'b', 'a']);
+      expect(labelsOf(stored().options)).toEqual(['c', 'b', 'a']);
+      store.undoOptions();
+      expect(labelsOf(store.options())).toEqual(['a', 'b', 'c']);
+    });
+
+    it('keeps the earlier undo when sorting or shuffling leaves the order as it is', () => {
+      const store = withOptions('a, b, c');
+      store.remove('c');
+      const options = store.options();
+      store.sort();
+      platform.randomValues = [1];
+      store.shuffle();
+      expect(store.options()).toBe(options);
+      store.undoOptions();
+      expect(labelsOf(store.options())).toEqual(['a', 'b', 'c']);
+    });
+
+    it('does not move, sort or shuffle while spinning', () => {
+      const store = withOptions('b, a');
+      store.spin();
+      const options = store.options();
+      store.move('b', 1);
+      store.sort();
+      store.shuffle();
+      expect(store.options()).toBe(options);
+      expect(platform.timers).toHaveLength(1);
+    });
+
     it('is refused while the wheel spins', () => {
       const store = withOptions('a, b, c');
       store.spin();

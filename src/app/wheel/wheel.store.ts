@@ -8,7 +8,7 @@ import {
   parseOptions,
   sameOptions,
 } from '../domain/options';
-import { drawWeighted, randomFraction } from '../domain/random';
+import { drawWeighted, randomFraction, shuffled } from '../domain/random';
 import { targetRotation } from '../domain/wheel-geometry';
 import { PLATFORM } from '../platform/platform';
 import { type HistoryEntry, MAX_HISTORY, readState, writeState } from '../storage/persisted-state';
@@ -107,6 +107,32 @@ export class WheelStore {
     this.persist();
   }
 
+  /** Swaps an option with its neighbour. At either end nothing changes. */
+  move(label: string, by: -1 | 1): void {
+    if (this.spinningState()) return;
+    const options = this.optionsState();
+    const from = options.findIndex((option) => option.label === label);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= options.length) return;
+    const next = [...options];
+    next.splice(to, 0, ...next.splice(from, 1));
+    this.optionsState.set(next);
+    this.persist();
+  }
+
+  /** By label, in the browser's language, ignoring case, with 2 before 10. Equal labels keep their order. */
+  sort(): void {
+    const { compare } = new Intl.Collator(undefined, { sensitivity: 'accent', numeric: true });
+    this.reorder([...this.optionsState()].sort((a, b) => compare(a.label, b.label)));
+  }
+
+  shuffle(): void {
+    if (this.spinningState()) return;
+    const options = this.optionsState();
+    const order = shuffled(options.length, this.platform.fillRandom);
+    this.reorder(order.flatMap((i) => options.slice(i, i + 1)));
+  }
+
   clear(): void {
     if (this.spinningState()) return;
     this.changeUndoably([]);
@@ -195,6 +221,14 @@ export class WheelStore {
     if (this.eliminateState()) {
       this.optionsState.update((options) => options.filter((option) => option.label !== label));
     }
+    this.persist();
+  }
+
+  /** Undoable. The same order again is no change, so it leaves a pending undo alone. */
+  private reorder(next: readonly WheelOption[]): void {
+    const options = this.optionsState();
+    if (this.spinningState() || next.every((option, i) => option === options[i])) return;
+    this.changeUndoably(next);
     this.persist();
   }
 
