@@ -142,7 +142,11 @@ test.describe('wheel links', () => {
 
   test('copies a link that offers the same wheel, and takes it by keyboard with Undo', async ({
     page,
+    context,
+    browserName,
   }) => {
+    // Playwright's own Chromium refuses a copy without this; the other browsers don't know the name.
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-write']);
     await openApp(page);
     await button(page, 'Remove Walk the dog').click();
     // Focus moves to Undo a moment later; taken before that, it would be lost again.
