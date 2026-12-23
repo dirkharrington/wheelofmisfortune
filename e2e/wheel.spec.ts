@@ -97,6 +97,44 @@ test.describe('wheel', () => {
     });
   }
 
+  test('never switches misfortune mode on by a double-click on an option', async ({ page }) => {
+    await openApp(page);
+    const box = page.getByLabel('Misfortune mode: remove the winner after each spin');
+    // Removing a row shortens the page. At its end everything then moves down, and the box can land under the pointer.
+    for (let up = 0; up <= 40; up += 8) {
+      await page.evaluate(() => {
+        const state = { options: ['a', 'b'], eliminate: false, history: [], theme: 'system' };
+        localStorage.setItem('wheelofmisfortune:v1', JSON.stringify(state));
+      });
+      await page.reload();
+      await page.evaluate((y) => {
+        window.scrollTo(0, document.documentElement.scrollHeight - window.innerHeight - y);
+      }, up);
+      const button = await optionItems(page).first().getByRole('button').boundingBox();
+      expect(button).not.toBeNull();
+      if (button === null) return;
+      // The pause lets the page move between the clicks, as it does for a person.
+      await page.mouse.dblclick(button.x + button.width / 2, button.y + button.height / 2, {
+        delay: 60,
+      });
+      await expect(optionItems(page)).toHaveCount(1);
+      await expect(box).not.toBeChecked();
+    }
+  });
+
+  test('spins once on a double-click, and removes one option in misfortune mode', async ({
+    page,
+  }) => {
+    await openApp(page);
+    const box = page.getByLabel('Misfortune mode: remove the winner after each spin');
+    await box.dblclick();
+    await expect(box).toBeChecked();
+    await page.getByRole('button', { name: 'Spin' }).dblclick();
+    await expect(result(page)).toContainText('Fate has chosen:');
+    await expect(optionItems(page)).toHaveCount(DEFAULTS.length - 1);
+    await expect(page.locator('.history-item')).toHaveCount(1);
+  });
+
   test('adds once on a double-click on Add', async ({ page }) => {
     await openApp(page);
     await page.getByLabel('Add options').fill('pizza');

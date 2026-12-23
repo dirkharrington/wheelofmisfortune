@@ -129,6 +129,19 @@ describe('App', () => {
       expect(textOf(required(item.querySelector('time')))).not.toBe('');
     });
 
+    it('spins once on a double-click, even when the spin ends at once', async () => {
+      platform.reducedMotion = true;
+      const { fixture, store, spinButton, settle } = await setup();
+      store.setEliminate(true);
+      for (const detail of [1, 2]) {
+        spinButton.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+        await fixture.whenStable();
+        await settle();
+      }
+      expect(store.history()).toHaveLength(1);
+      expect(store.options()).toHaveLength(defaultState().options.length - 1);
+    });
+
     it('asks for more options when there are fewer than two', async () => {
       const { fixture, host, store, spinButton, result } = await setup();
       store.clear();
@@ -137,6 +150,17 @@ describe('App', () => {
       expect(spinButton.disabled).toBe(true);
       expect(textOf(result)).toBe('Add at least two options to spin.');
       expect(host.querySelector('.history-empty')).not.toBeNull();
+    });
+
+    it('ignores the second click of a double-click on the misfortune mode box or its label', async () => {
+      const { fixture, host, store } = await setup();
+      for (const selector of ['.toggle-input', '.toggle span']) {
+        required(host.querySelector<HTMLElement>(selector)).dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 }),
+        );
+        await fixture.whenStable();
+        expect(store.eliminate()).toBe(false);
+      }
     });
 
     it('turns misfortune mode on and off', async () => {

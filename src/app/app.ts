@@ -15,7 +15,7 @@ import { MAX_OPTIONS } from './domain/options';
 import { buildSlices } from './domain/wheel-geometry';
 import { ignoreKeyRepeat } from './ignore-key-repeat';
 import { PLATFORM } from './platform/platform';
-import { isRepeatClick } from './repeat-click';
+import { ignoreRepeatClick, isRepeatClick } from './repeat-click';
 import { SavedWheels } from './saved-wheels/saved-wheels';
 import { type HistoryEntry, isTheme } from './storage/persisted-state';
 import { Wheel } from './wheel/wheel';
@@ -53,6 +53,7 @@ export class App {
 
   protected readonly maxOptions = MAX_OPTIONS;
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
+  protected readonly ignoreRepeatClick = ignoreRepeatClick;
   protected readonly themes = [
     { value: 'system', label: 'System' },
     { value: 'light', label: 'Light' },
@@ -73,8 +74,9 @@ export class App {
     inject(DestroyRef).onDestroy(unsubscribe);
   }
 
-  protected spin(): void {
-    this.store.spin();
+  /** With reduced motion a spin ends at once, so the button is ready again before the second click. */
+  protected spin(event: MouseEvent): void {
+    if (!isRepeatClick(event)) this.store.spin();
   }
 
   protected remove(label: string, event: MouseEvent): void {

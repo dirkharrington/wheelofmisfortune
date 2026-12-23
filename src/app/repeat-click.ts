@@ -6,7 +6,7 @@ export function isRepeatClick(event: MouseEvent): boolean {
   return event.detail > 1;
 }
 
-/** For a submit button: stops the second click from submitting the form again. */
+/** For a submit button or a checkbox: stops the second click from submitting the form or changing the box again. */
 export function ignoreRepeatClick(event: MouseEvent): void {
   if (isRepeatClick(event)) event.preventDefault();
 }
