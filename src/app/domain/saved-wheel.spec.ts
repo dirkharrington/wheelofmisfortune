@@ -8,8 +8,9 @@ import {
   checkSave,
   isValidName,
 } from './saved-wheel';
+import { opts } from '../testing/options';
 
-const options = ['pizza', 'tacos'];
+const options = opts('pizza', 'tacos');
 const full: SavedWheel[] = Array.from({ length: MAX_WHEELS }, (_, i) => ({
   name: `Wheel ${String(i)}`,
   options,
@@ -45,7 +46,7 @@ describe('checkSave', () => {
   });
 
   it('finds the wheel a name would replace, ignoring case', () => {
-    const dinner = { name: 'Dinner', options: ['sushi'] };
+    const dinner = { name: 'Dinner', options: opts('sushi') };
     expect(checkSave('dINNER', options, [dinner])).toEqual({
       ok: true,
       name: 'dINNER',

@@ -5,6 +5,7 @@ import { FakePlatform } from '../testing/fake-platform';
 import { required, textOf } from '../testing/dom';
 import { WheelStore } from '../wheel/wheel.store';
 import { CommandBar } from './command-bar';
+import { opts } from '../testing/options';
 
 describe('CommandBar', () => {
   let platform: FakePlatform;
@@ -68,7 +69,7 @@ describe('CommandBar', () => {
     await type('pizza');
     const event = await submit();
     expect(event.defaultPrevented).toBe(true);
-    expect(store.options()).toEqual(['pizza']);
+    expect(store.options()).toEqual(opts('pizza'));
     expect(input.value).toBe('');
     expect(textOf(status)).toBe('Added pizza.');
   });
@@ -83,7 +84,7 @@ describe('CommandBar', () => {
       add.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
       await fixture.whenStable();
     }
-    expect(store.options()).toEqual(['pizza']);
+    expect(store.options()).toEqual(opts('pizza'));
     expect(textOf(status)).toBe('Added pizza.');
   });
 
@@ -91,7 +92,7 @@ describe('CommandBar', () => {
     const { status, type, submit, store } = await setup();
     await type('a, b, c');
     await submit();
-    expect(store.options()).toEqual(['a', 'b', 'c']);
+    expect(store.options()).toEqual(opts('a', 'b', 'c'));
     expect(textOf(status)).toBe('Added 3 options.');
   });
 

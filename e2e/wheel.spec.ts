@@ -167,8 +167,8 @@ test.describe('wheel', () => {
     // Removing a row shortens the page. At its end everything then moves down, and the box can land under the pointer.
     for (let up = 0; up <= 40; up += 8) {
       await page.evaluate(() => {
-        const state = { options: ['a', 'b'], eliminate: false, history: [], theme: 'system' };
-        localStorage.setItem('wheelofmisfortune:v1', JSON.stringify(state));
+        const state = { options: [{ label: 'a' }, { label: 'b' }], eliminate: false, history: [] };
+        localStorage.setItem('wheelofmisfortune:v2', JSON.stringify(state));
       });
       await page.reload();
       await page.evaluate((y) => {

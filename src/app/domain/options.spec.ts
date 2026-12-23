@@ -8,8 +8,13 @@ import {
   foldKey,
   isValidLabel,
   normalizeLabel,
+  activeOptions,
   parseOptions,
+  readOptions,
+  sameOptions,
+  writeOption,
 } from './options';
+import { opts } from '../testing/options';
 
 describe('normalizeLabel', () => {
   it('trims and collapses whitespace', () => {
@@ -27,7 +32,7 @@ describe('normalizeLabel', () => {
 
   it('composes a letter and accent that a dropped character had kept apart', () => {
     const accepted = parseOptions('Cafe\u200E\u0301', []);
-    expect(accepted).toEqual({ ok: true, labels: ['Caf\u00e9'] });
+    expect(accepted).toEqual({ ok: true, options: opts('Caf\u00e9') });
     expect(isValidLabel(normalizeLabel('Cafe\u200E\u0301'))).toBe(true);
   });
 
@@ -79,13 +84,13 @@ describe('isValidLabel', () => {
 
 describe('parseOptions', () => {
   it('parses one option', () => {
-    expect(parseOptions(' pizza ', [])).toEqual({ ok: true, labels: ['pizza'] });
+    expect(parseOptions(' pizza ', [])).toEqual({ ok: true, options: opts('pizza') });
   });
 
   it('parses several, skipping blank parts', () => {
     expect(parseOptions('pizza, , tacos,sushi,', [])).toEqual({
       ok: true,
-      labels: ['pizza', 'tacos', 'sushi'],
+      options: opts('pizza', 'tacos', 'sushi'),
     });
   });
 
@@ -109,11 +114,11 @@ describe('parseOptions', () => {
 
   it('accepts a label of exactly the limit in code points', () => {
     const label = '\u{1F355}'.repeat(MAX_LABEL_LENGTH);
-    expect(parseOptions(label, [])).toEqual({ ok: true, labels: [label] });
+    expect(parseOptions(label, [])).toEqual({ ok: true, options: opts(label) });
   });
 
   it('rejects duplicates of existing options, ignoring case', () => {
-    expect(parseOptions('PIZZA', ['pizza'])).toEqual({ ok: false, error: 'duplicate' });
+    expect(parseOptions('PIZZA', opts('pizza'))).toEqual({ ok: false, error: 'duplicate' });
   });
 
   it('rejects duplicates within the input', () => {
@@ -121,8 +126,10 @@ describe('parseOptions', () => {
   });
 
   it('rejects input that would overflow the wheel', () => {
-    const existing = Array.from({ length: MAX_OPTIONS - 1 }, (_, i) => `option ${String(i)}`);
-    expect(parseOptions('one', existing)).toEqual({ ok: true, labels: ['one'] });
+    const existing = opts(
+      ...Array.from({ length: MAX_OPTIONS - 1 }, (_, i) => `option ${String(i)}`),
+    );
+    expect(parseOptions('one', existing)).toEqual({ ok: true, options: opts('one') });
     expect(parseOptions('one, two', existing)).toEqual({ ok: false, error: 'too-many' });
   });
 
@@ -130,5 +137,42 @@ describe('parseOptions', () => {
     for (const message of Object.values(ADD_ERROR_MESSAGES)) {
       expect(message.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('activeOptions', () => {
+  it('leaves out the paused ones, in order', () => {
+    const options = [...opts('a'), { label: 'b', weight: 1, paused: true }, ...opts('c')];
+    expect(activeOptions(options)).toEqual(opts('a', 'c'));
+  });
+});
+
+describe('sameOptions', () => {
+  const list = opts('a', 'b');
+
+  it('compares every field, in order', () => {
+    expect(sameOptions(list, opts('a', 'b'))).toBe(true);
+    for (const other of [
+      opts('a'),
+      opts('a', 'b', 'c'),
+      opts('b', 'a'),
+      opts('a', 'B'),
+      [...opts('a'), { label: 'b', weight: 2, paused: false }],
+      [...opts('a'), { label: 'b', weight: 1, paused: true }],
+    ]) {
+      expect(sameOptions(list, other)).toBe(false);
+    }
+  });
+});
+
+describe('readOptions and writeOption', () => {
+  it('leaves out weight 1 and paused false, and reads them back', () => {
+    const options = [
+      { label: 'a', weight: 1, paused: false },
+      { label: 'b', weight: 7, paused: true },
+    ];
+    const stored = options.map(writeOption);
+    expect(stored).toEqual([{ label: 'a' }, { label: 'b', weight: 7, paused: true }]);
+    expect(readOptions(stored)).toEqual(options);
   });
 });

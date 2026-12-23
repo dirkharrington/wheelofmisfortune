@@ -18,7 +18,8 @@ import { ignoreKeyRepeat } from './ignore-key-repeat';
 import { PLATFORM } from './platform/platform';
 import { ignoreRepeatClick, isRepeatClick } from './repeat-click';
 import { SavedWheels } from './saved-wheels/saved-wheels';
-import { type HistoryEntry, isTheme } from './storage/persisted-state';
+import { SettingsStore } from './settings/settings.store';
+import type { HistoryEntry } from './storage/persisted-state';
 import { Wheel } from './wheel/wheel';
 import { WheelStore } from './wheel/wheel.store';
 
@@ -49,6 +50,7 @@ function isInteractive(target: EventTarget | null): boolean {
 })
 export class App {
   protected readonly store = inject(WheelStore);
+  protected readonly settingsStore = inject(SettingsStore);
   private readonly platform = inject(PLATFORM);
   private readonly injector = inject(Injector);
   private readonly commandBar = viewChild.required(CommandBar);
@@ -77,7 +79,15 @@ export class App {
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ] as const;
-  protected readonly slices = computed(() => buildSlices(this.store.options()));
+  /** The list, each option with its slice's colour. A paused one has no slice. */
+  protected readonly rows = computed(() => {
+    const colors = new Map(
+      buildSlices(this.store.active()).map((slice) => [slice.label, slice.colorIndex]),
+    );
+    return this.store
+      .options()
+      .map(({ label }) => ({ label, colorIndex: colors.get(label) ?? null }));
+  });
   protected readonly optionsStatus = computed(() => {
     const outcome = this.optionsOutcome();
     return outcome?.of === this.store.options() ? outcome.text : '';
@@ -88,7 +98,7 @@ export class App {
   });
   /** The theme in effect: the saved preference, or the system's when that is "system". */
   protected readonly resolvedTheme = computed(() => {
-    const theme = this.store.theme();
+    const { theme } = this.settingsStore.settings();
     if (theme !== 'system') return theme;
     return this.systemDark() ? 'dark' : 'light';
   });
@@ -168,7 +178,8 @@ export class App {
 
   protected onThemeChange(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
-    if (isTheme(value)) this.store.setTheme(value);
+    const theme = this.themes.find((choice) => choice.value === value)?.value;
+    if (theme) this.settingsStore.set({ theme });
   }
 
   protected onEliminateChange(event: Event): void {

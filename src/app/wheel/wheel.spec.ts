@@ -2,10 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { textOf } from '../testing/dom';
 import { Wheel } from './wheel';
+import { opts } from '../testing/options';
 
-async function render(options: readonly string[], rotation = 0, durationMs = 0) {
+async function render(labels: readonly string[], rotation = 0, durationMs = 0) {
   const fixture = TestBed.createComponent(Wheel);
-  fixture.componentRef.setInput('options', options);
+  fixture.componentRef.setInput('options', opts(...labels));
   fixture.componentRef.setInput('rotation', rotation);
   fixture.componentRef.setInput('durationMs', durationMs);
   await fixture.whenStable();

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import type { WheelOption } from '../domain/options';
 import { fitFontSize } from './label-fit';
 import { WHEEL_RADIUS, buildSlices, labelFontSize, type Slice } from '../domain/wheel-geometry';
 
@@ -9,7 +10,7 @@ import { WHEEL_RADIUS, buildSlices, labelFontSize, type Slice } from '../domain/
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Wheel {
-  readonly options = input.required<readonly string[]>();
+  readonly options = input.required<readonly WheelOption[]>();
   /** Clockwise, in degrees. */
   readonly rotation = input(0);
   /** Transition time for the next rotation change; 0 for none. */
@@ -28,7 +29,7 @@ export class Wheel {
     const options = this.options();
     return options.length === 0
       ? 'Empty wheel'
-      : `Wheel with ${String(options.length)} options: ${options.join(', ')}`;
+      : `Wheel with ${String(options.length)} options: ${options.map((option) => option.label).join(', ')}`;
   });
 
   protected labelTransform({ labelRotation, labelX, labelY }: Slice): string {

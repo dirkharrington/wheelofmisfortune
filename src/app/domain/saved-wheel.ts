@@ -2,6 +2,7 @@ import {
   MAX_INPUT_CODE_UNITS,
   MAX_LABEL_CODE_UNITS,
   MAX_LABEL_LENGTH,
+  type WheelOption,
   codePointLength,
   foldKey,
   normalizeLabel,
@@ -14,7 +15,7 @@ export const MAX_NAME_LENGTH = MAX_LABEL_LENGTH;
 
 export interface SavedWheel {
   readonly name: string;
-  readonly options: readonly string[];
+  readonly options: readonly WheelOption[];
 }
 
 export type SaveRuleError = 'empty-name' | 'name-too-long' | 'no-options' | 'full';
@@ -49,7 +50,7 @@ export function isValidName(name: string): boolean {
 /** What saving the options under this name would do, or the first rule it breaks. */
 export function checkSave(
   input: string,
-  options: readonly string[],
+  options: readonly WheelOption[],
   wheels: readonly SavedWheel[],
 ): SaveCheck {
   if (input.length > MAX_INPUT_CODE_UNITS) return { ok: false, error: 'name-too-long' };

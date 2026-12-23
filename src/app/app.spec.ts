@@ -4,10 +4,13 @@ import { App } from './app';
 import { appConfig } from './app.config';
 import { PLATFORM } from './platform/platform';
 import { writeState, defaultState } from './storage/persisted-state';
+import { readSettings, writeSetting } from './storage/settings-storage';
+import { SettingsStore } from './settings/settings.store';
 import { writeWheels } from './storage/wheels-storage';
 import { FakePlatform } from './testing/fake-platform';
 import { required, textOf } from './testing/dom';
 import { WheelStore } from './wheel/wheel.store';
+import { labelsOf, opts } from './testing/options';
 
 describe('App', () => {
   let platform: FakePlatform;
@@ -72,19 +75,20 @@ describe('App', () => {
     });
 
     it('uses and saves the chosen theme', async () => {
-      const { fixture, host, store } = await setup();
+      const { fixture, host } = await setup();
       const select = required(host.querySelector('select'));
       select.value = 'light';
       select.dispatchEvent(new Event('change'));
       await fixture.whenStable();
-      expect(store.theme()).toBe('light');
+      expect(TestBed.inject(SettingsStore).settings().theme).toBe('light');
+      expect(readSettings(platform.storage).theme).toBe('light');
       platform.setDark(true);
       await fixture.whenStable();
       expect(host.getAttribute('data-theme')).toBe('light');
     });
 
     it('ignores a value that is not a theme', async () => {
-      const { fixture, host, store } = await setup();
+      const { fixture, host } = await setup();
       const select = required(host.querySelector('select'));
       const option = document.createElement('option');
       option.value = 'neon';
@@ -92,11 +96,11 @@ describe('App', () => {
       select.value = 'neon';
       select.dispatchEvent(new Event('change'));
       await fixture.whenStable();
-      expect(store.theme()).toBe('system');
+      expect(TestBed.inject(SettingsStore).settings().theme).toBe('system');
     });
 
     it('marks the saved theme as selected', async () => {
-      writeState(platform.storage, { ...defaultState(), theme: 'dark' });
+      writeSetting(platform.storage, { theme: 'dark' });
       const { host } = await setup();
       expect(required(host.querySelector('select')).value).toBe('dark');
     });
@@ -176,13 +180,27 @@ describe('App', () => {
   });
 
   describe('options', () => {
+    it('lists a paused option, without a slice', async () => {
+      writeState(platform.storage, {
+        ...defaultState(),
+        options: [...opts('a'), { label: 'b', weight: 1, paused: true }],
+      });
+      const { host, spinButton, result } = await setup();
+      const swatches = [...host.querySelectorAll('.option-list .swatch')];
+      expect(swatches.map((swatch) => swatch.getAttribute('data-color'))).toEqual(['0', null]);
+      expect(host.querySelectorAll('wom-wheel path.slice')).toHaveLength(1);
+      expect(textOf(required(host.querySelector('.panel-count')))).toBe('2 / 24');
+      expect(spinButton.disabled).toBe(true);
+      expect(textOf(result)).toBe('Add at least two options to spin.');
+    });
+
     it('removes one option and clears all', async () => {
       const { fixture, host, store } = await setup();
       required(
         host.querySelector<HTMLButtonElement>('[aria-label="Remove Do the dishes"]'),
       ).click();
       await fixture.whenStable();
-      expect(store.options()).not.toContain('Do the dishes');
+      expect(labelsOf(store.options())).not.toContain('Do the dishes');
 
       const clearAll = [...host.querySelectorAll<HTMLButtonElement>('.button-ghost')].find(
         (button) => textOf(button) === 'Clear all',
@@ -344,13 +362,13 @@ describe('App', () => {
       await click(remove('Walk the dog'));
       await click(optionsUndo(), 2);
       await click(historyUndo(), 2);
-      expect(store.options()).not.toContain('Walk the dog');
+      expect(labelsOf(store.options())).not.toContain('Walk the dog');
       expect(store.history()).toEqual([]);
 
       // The second click of the double-click lands on the next row.
       await click(remove('Buy the snacks'), 2);
       expect(document.activeElement).toBe(required(optionsUndo()));
-      expect(store.options()).toContain('Buy the snacks');
+      expect(labelsOf(store.options())).toContain('Buy the snacks');
     });
 
     it('keeps focus on a button through the second press of a double-click', async () => {
@@ -393,8 +411,8 @@ describe('App', () => {
   });
 
   describe('saved wheels', () => {
-    async function withSaved(...options: string[]) {
-      writeWheels(platform.storage, [{ name: 'Dinner', options }]);
+    async function withSaved(...labels: string[]) {
+      writeWheels(platform.storage, [{ name: 'Dinner', options: opts(...labels) }]);
       const app = await setup();
       const load = required(app.host.querySelector<HTMLButtonElement>('.saved-load'));
       return { ...app, load };

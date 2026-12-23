@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { foldKey } from '../domain/options';
+import { type WheelOption, foldKey, sameOptions } from '../domain/options';
 import { MAX_WHEELS, type SavedWheel, type WheelsError, checkSave } from '../domain/saved-wheel';
 import { PLATFORM } from '../platform/platform';
 import { readWheels, writeWheels } from '../storage/wheels-storage';
@@ -10,7 +10,7 @@ export type WheelsResult =
   { ok: true; action: WheelsAction; name: string } | { ok: false; error: WheelsError };
 
 type Undo =
-  | { kind: 'load'; name: string; before: readonly string[]; after: readonly string[] }
+  | { kind: 'load'; name: string; before: readonly WheelOption[]; after: readonly WheelOption[] }
   | { kind: 'replace'; before: SavedWheel; after: SavedWheel }
   | { kind: 'delete'; wheel: SavedWheel };
 
@@ -20,10 +20,6 @@ function done(action: WheelsAction, name: string): WheelsResult {
 
 function refused(error: WheelsError): WheelsResult {
   return { ok: false, error };
-}
-
-function sameList(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((item, i) => item === b[i]);
 }
 
 function findWheel(wheels: readonly SavedWheel[], name: string): SavedWheel | undefined {
@@ -86,7 +82,7 @@ export class SavedWheelsStore {
     if (wheel === undefined) return refused('missing');
 
     const before = this.wheelStore.options();
-    if (sameList(before, wheel.options)) {
+    if (sameOptions(before, wheel.options)) {
       if (this.undoState()?.kind !== 'load') this.undoState.set(null);
     } else {
       this.wheelStore.replaceOptions(wheel.options);
@@ -125,7 +121,7 @@ export class SavedWheelsStore {
       const current = findWheel(stored, undo.after.name);
       if (current === undefined) return refused('missing');
       // Only while it is still what this tab wrote, so another tab's newer version isn't lost.
-      if (current.name !== undo.after.name || !sameList(current.options, undo.after.options)) {
+      if (current.name !== undo.after.name || !sameOptions(current.options, undo.after.options)) {
         return refused('exists');
       }
       restored = undo.before;

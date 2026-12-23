@@ -1,3 +1,5 @@
+import type { WheelOption } from './options';
+
 /** Radius of the wheel in SVG user units; the viewBox is -100..100 on both axes. */
 export const WHEEL_RADIUS = 96;
 /** Number of slice colour tokens (--wom-slice-0 .. --wom-slice-7). */
@@ -58,10 +60,10 @@ function colorFor(index: number, count: number): number {
  * One slice per option, clockwise from 12 o'clock. A single option is a full circle. Labels sit on the radius through
  * the slice centre and are turned so they never read upside down; a lone label is level, below the hub.
  */
-export function buildSlices(options: readonly string[]): Slice[] {
+export function buildSlices(options: readonly WheelOption[]): Slice[] {
   const count = options.length;
   const sweep = 360 / count;
-  return options.map((label, index) => {
+  return options.map(({ label }, index) => {
     const start = index * sweep;
     const centre = start + sweep / 2;
     const from = point(start, WHEEL_RADIUS);

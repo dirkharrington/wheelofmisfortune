@@ -42,7 +42,7 @@ export function result(page: Page) {
   return page.locator('.result');
 }
 
-export const WHEELS_KEY = 'wheelofmisfortune:wheels:v1';
+export const WHEELS_KEY = 'wheelofmisfortune:wheels:v2';
 
 /** Writes the saved wheels straight to storage, as another tab would. */
 export async function storeWheels(page: Page, wheels: [string, string[]][]): Promise<void> {

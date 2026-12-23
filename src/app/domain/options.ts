@@ -5,10 +5,21 @@ export const MAX_LABEL_LENGTH = 40;
 /** Longest input the option bar accepts, in UTF-16 code units. Checked first, in O(1). */
 export const MAX_INPUT_CODE_UNITS = 400;
 
+/** Largest weight an option can have (ADR 0006). */
+const HIGHEST_WEIGHT = 10;
+
+export interface WheelOption {
+  readonly label: string;
+  readonly weight: number;
+  /** In the list but not on the wheel. */
+  readonly paused: boolean;
+}
+
 export type AddError =
   'empty' | 'input-too-long' | 'label-too-long' | 'duplicate' | 'too-many' | 'spinning';
 
-export type AddResult = { ok: true; labels: readonly string[] } | { ok: false; error: AddError };
+export type AddResult =
+  { ok: true; options: readonly WheelOption[] } | { ok: false; error: AddError };
 
 export const ADD_ERROR_MESSAGES: Readonly<Record<AddError, string>> = {
   empty: 'Type an option first.',
@@ -61,7 +72,7 @@ export function isValidLabel(label: string): boolean {
  * Parses the option bar's input: one option, or several separated by commas. Blank parts are skipped.
  * Fails as a whole (adds nothing) if any part is too long or a duplicate, or the wheel would overflow.
  */
-export function parseOptions(input: string, existing: readonly string[]): AddResult {
+export function parseOptions(input: string, existing: readonly WheelOption[]): AddResult {
   if (input.length > MAX_INPUT_CODE_UNITS) return { ok: false, error: 'input-too-long' };
   const parts = input
     .split(',')
@@ -69,7 +80,7 @@ export function parseOptions(input: string, existing: readonly string[]): AddRes
     .filter((part) => part.length > 0);
   if (parts.length === 0) return { ok: false, error: 'empty' };
 
-  const seen = new Set(existing.map(foldKey));
+  const seen = new Set(existing.map((option) => foldKey(option.label)));
   for (const part of parts) {
     if (codePointLength(part) > MAX_LABEL_LENGTH) return { ok: false, error: 'label-too-long' };
     const key = foldKey(part);
@@ -77,5 +88,58 @@ export function parseOptions(input: string, existing: readonly string[]): AddRes
     seen.add(key);
   }
   if (existing.length + parts.length > MAX_OPTIONS) return { ok: false, error: 'too-many' };
-  return { ok: true, labels: parts };
+  return { ok: true, options: parts.map((label) => ({ label, weight: 1, paused: false })) };
+}
+
+export function activeOptions(options: readonly WheelOption[]): readonly WheelOption[] {
+  return options.filter((option) => !option.paused);
+}
+
+/** Every field, in order. */
+export function sameOptions(a: readonly WheelOption[], b: readonly WheelOption[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (option, i) =>
+        option.label === b[i]?.label &&
+        option.weight === b[i].weight &&
+        option.paused === b[i].paused,
+    )
+  );
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** One stored option (option.schema.json), or null. The label is taken as it is, never parsed for a weight. */
+function readOption(value: unknown): WheelOption | null {
+  if (!isRecord(value)) return null;
+  const { label, weight = 1, paused = false } = value;
+  if (typeof label !== 'string' || !isValidLabel(label) || typeof paused !== 'boolean') return null;
+  if (typeof weight !== 'number' || !Number.isInteger(weight)) return null;
+  return weight >= 1 && weight <= HIGHEST_WEIGHT ? { label, weight, paused } : null;
+}
+
+/** Stored options, or null when the list breaks any rule (it is then refused as a whole). */
+export function readOptions(value: unknown): WheelOption[] | null {
+  if (!Array.isArray(value) || value.length > MAX_OPTIONS) return null;
+  const seen = new Set<string>();
+  const options: WheelOption[] = [];
+  for (const item of value) {
+    const option = readOption(item);
+    if (option === null || seen.has(foldKey(option.label))) return null;
+    seen.add(foldKey(option.label));
+    options.push(option);
+  }
+  return options;
+}
+
+/** The stored form: weight 1 and paused false are left out. */
+export function writeOption({ label, weight, paused }: WheelOption): {
+  label: string;
+  weight?: number;
+  paused?: true;
+} {
+  return { label, ...(weight === 1 ? {} : { weight }), ...(paused ? { paused } : {}) };
 }

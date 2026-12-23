@@ -1,15 +1,9 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { type AddResult, parseOptions } from '../domain/options';
+import { type AddResult, type WheelOption, activeOptions, parseOptions } from '../domain/options';
 import { randomFraction, randomIndex } from '../domain/random';
 import { targetRotation } from '../domain/wheel-geometry';
 import { PLATFORM } from '../platform/platform';
-import {
-  type HistoryEntry,
-  MAX_HISTORY,
-  type ThemePreference,
-  readState,
-  writeState,
-} from '../storage/persisted-state';
+import { type HistoryEntry, MAX_HISTORY, readState, writeState } from '../storage/persisted-state';
 
 /** How long a spin animates (ms). Matches the CSS easing curve in styles.css. */
 export const SPIN_MS = 4200;
@@ -25,30 +19,31 @@ export class WheelStore {
   private readonly initial = readState(this.platform.storage);
   private cancelSpin: (() => void) | null = null;
 
-  private readonly optionsState = signal<readonly string[]>(this.initial.options);
+  private readonly optionsState = signal<readonly WheelOption[]>(this.initial.options);
   private readonly eliminateState = signal(this.initial.eliminate);
   private readonly historyState = signal<readonly HistoryEntry[]>(this.initial.history);
-  private readonly themeState = signal<ThemePreference>(this.initial.theme);
   private readonly rotationState = signal(0);
   private readonly spinDurationState = signal(0);
   private readonly spinningState = signal(false);
   private readonly resultState = signal<string | null>(null);
   /** The list before the last removal and the list it left behind. In memory only (ADR 0006). */
   private readonly optionsUndo = signal<{
-    before: readonly string[];
-    after: readonly string[];
+    before: readonly WheelOption[];
+    after: readonly WheelOption[];
   } | null>(null);
   private readonly historyUndo = signal<readonly HistoryEntry[] | null>(null);
 
+  /** The whole list, paused options included. */
   readonly options = this.optionsState.asReadonly();
+  /** What is on the wheel. */
+  readonly active = computed(() => activeOptions(this.optionsState()));
   readonly eliminate = this.eliminateState.asReadonly();
   readonly history = this.historyState.asReadonly();
-  readonly theme = this.themeState.asReadonly();
   readonly rotation = this.rotationState.asReadonly();
   readonly spinDurationMs = this.spinDurationState.asReadonly();
   readonly spinning = this.spinningState.asReadonly();
   readonly result = this.resultState.asReadonly();
-  readonly canSpin = computed(() => !this.spinningState() && this.optionsState().length >= 2);
+  readonly canSpin = computed(() => !this.spinningState() && this.active().length >= 2);
   // Every change to the options makes a new array, so the undo lapses with the next one.
   readonly canUndoOptions = computed(() => this.optionsUndo()?.after === this.optionsState());
   readonly canUndoHistory = computed(() => this.historyUndo() !== null);
@@ -64,7 +59,7 @@ export class WheelStore {
     if (this.spinningState()) return { ok: false, error: 'spinning' };
     const result = parseOptions(input, this.optionsState());
     if (result.ok) {
-      this.optionsState.update((options) => [...options, ...result.labels]);
+      this.optionsState.update((options) => [...options, ...result.options]);
       this.persist();
     }
     return result;
@@ -72,7 +67,7 @@ export class WheelStore {
 
   remove(label: string): void {
     if (this.spinningState()) return;
-    this.changeUndoably(this.optionsState().filter((option) => option !== label));
+    this.changeUndoably(this.optionsState().filter((option) => option.label !== label));
     this.persist();
   }
 
@@ -91,7 +86,7 @@ export class WheelStore {
   }
 
   /** Puts a whole set of options on the wheel. Returns false, changing nothing, while it spins. */
-  replaceOptions(options: readonly string[], undoable = false): boolean {
+  replaceOptions(options: readonly WheelOption[], undoable = false): boolean {
     if (this.spinningState()) return false;
     if (undoable) this.changeUndoably([...options]);
     else this.optionsState.set([...options]);
@@ -126,22 +121,20 @@ export class WheelStore {
     this.persist();
   }
 
-  setTheme(theme: ThemePreference): void {
-    this.themeState.set(theme);
-    this.persist();
-  }
-
   /**
    * Draws the winner first, then turns the wheel to it (ADR 0003). Returns false when the wheel can't spin
    * (already spinning, or fewer than two options).
    */
   spin(): boolean {
     if (!this.canSpin()) return false;
-    const options = this.optionsState();
+    const options = this.active();
     const winner = randomIndex(options.length, this.platform.fillRandom);
     const jitter = (randomFraction(this.platform.fillRandom) * 2 - 1) * MAX_JITTER;
     const durationMs = this.platform.prefersReducedMotion() ? 0 : SPIN_MS;
-    const label = options.slice(winner, winner + 1).join('');
+    const label = options
+      .slice(winner, winner + 1)
+      .map((option) => option.label)
+      .join('');
 
     this.rotationState.set(
       targetRotation(this.rotationState(), winner, options.length, jitter, EXTRA_TURNS),
@@ -163,12 +156,12 @@ export class WheelStore {
     this.historyState.update((history) => [entry, ...history].slice(0, MAX_HISTORY));
     this.historyUndo.set(null);
     if (this.eliminateState()) {
-      this.optionsState.update((options) => options.filter((option) => option !== label));
+      this.optionsState.update((options) => options.filter((option) => option.label !== label));
     }
     this.persist();
   }
 
-  private changeUndoably(options: readonly string[]): void {
+  private changeUndoably(options: readonly WheelOption[]): void {
     const before = this.optionsState();
     this.optionsState.set(options);
     this.optionsUndo.set({ before, after: options });
@@ -179,7 +172,6 @@ export class WheelStore {
       options: [...this.optionsState()],
       eliminate: this.eliminateState(),
       history: [...this.historyState()],
-      theme: this.themeState(),
     });
   }
 }

@@ -6,6 +6,7 @@ import { SavedWheelsStore } from '../saved-wheels/saved-wheels.store';
 import { STORAGE_KEY, defaultState, readState, writeState } from '../storage/persisted-state';
 import { FakePlatform } from '../testing/fake-platform';
 import { EXTRA_TURNS, SPIN_MS, WheelStore } from './wheel.store';
+import { labelsOf, opts } from '../testing/options';
 
 describe('WheelStore', () => {
   let platform: FakePlatform;
@@ -28,7 +29,6 @@ describe('WheelStore', () => {
     expect(store.options()).toEqual(defaultState().options);
     expect(store.eliminate()).toBe(false);
     expect(store.history()).toEqual([]);
-    expect(store.theme()).toBe('system');
     expect(store.rotation()).toBe(0);
     expect(store.spinDurationMs()).toBe(0);
     expect(store.spinning()).toBe(false);
@@ -38,24 +38,22 @@ describe('WheelStore', () => {
 
   it('starts from stored state', () => {
     writeState(platform.storage, {
-      options: ['A', 'B'],
+      options: opts('A', 'B'),
       eliminate: true,
       history: [{ label: 'A', atMs: 5 }],
-      theme: 'dark',
     });
     const store = createStore();
-    expect(store.options()).toEqual(['A', 'B']);
+    expect(store.options()).toEqual(opts('A', 'B'));
     expect(store.eliminate()).toBe(true);
     expect(store.history()).toEqual([{ label: 'A', atMs: 5 }]);
-    expect(store.theme()).toBe('dark');
   });
 
   it('adds options and persists them', () => {
     const store = createStore();
     store.clear();
-    expect(store.add('pizza, tacos')).toEqual({ ok: true, labels: ['pizza', 'tacos'] });
-    expect(store.options()).toEqual(['pizza', 'tacos']);
-    expect(stored().options).toEqual(['pizza', 'tacos']);
+    expect(store.add('pizza, tacos')).toEqual({ ok: true, options: opts('pizza', 'tacos') });
+    expect(store.options()).toEqual(opts('pizza', 'tacos'));
+    expect(stored().options).toEqual(opts('pizza', 'tacos'));
   });
 
   it('adds nothing for invalid input', () => {
@@ -68,21 +66,18 @@ describe('WheelStore', () => {
   it('removes and clears options', () => {
     const store = createStore();
     store.remove('Do the dishes');
-    expect(store.options()).not.toContain('Do the dishes');
-    expect(stored().options).not.toContain('Do the dishes');
+    expect(labelsOf(store.options())).not.toContain('Do the dishes');
+    expect(labelsOf(stored().options)).not.toContain('Do the dishes');
     store.clear();
-    expect(store.options()).toEqual([]);
+    expect(store.options()).toEqual(opts());
     expect(store.canSpin()).toBe(false);
   });
 
-  it('saves settings', () => {
+  it('saves misfortune mode', () => {
     const store = createStore();
     store.setEliminate(true);
-    store.setTheme('light');
     expect(store.eliminate()).toBe(true);
-    expect(store.theme()).toBe('light');
     expect(stored().eliminate).toBe(true);
-    expect(stored().theme).toBe('light');
   });
 
   it('spins to the drawn winner and records it when the timer fires', () => {
@@ -106,7 +101,7 @@ describe('WheelStore', () => {
     expect(store.spinning()).toBe(false);
     expect(store.result()).toBe('c');
     expect(store.history()).toEqual([{ label: 'c', atMs: 123 }]);
-    expect(store.options()).toEqual(['a', 'b', 'c', 'd']);
+    expect(store.options()).toEqual(opts('a', 'b', 'c', 'd'));
     expect(stored().history).toEqual([{ label: 'c', atMs: 123 }]);
   });
 
@@ -119,8 +114,8 @@ describe('WheelStore', () => {
     store.spin();
     platform.flushTimers();
     expect(store.result()).toBe('b');
-    expect(store.options()).toEqual(['a', 'c']);
-    expect(stored().options).toEqual(['a', 'c']);
+    expect(store.options()).toEqual(opts('a', 'c'));
+    expect(stored().options).toEqual(opts('a', 'c'));
   });
 
   it('skips the animation with reduced motion', () => {
@@ -148,26 +143,24 @@ describe('WheelStore', () => {
   it('replaces the options, clearing the result and keeping everything else', () => {
     const store = createStore();
     store.setEliminate(true);
-    store.setTheme('dark');
     store.spin();
     platform.flushTimers();
     const rotation = store.rotation();
     const history = store.history();
 
-    expect(store.replaceOptions(['x', 'y'])).toBe(true);
-    expect(store.options()).toEqual(['x', 'y']);
+    expect(store.replaceOptions(opts('x', 'y'))).toBe(true);
+    expect(store.options()).toEqual(opts('x', 'y'));
     expect(store.result()).toBeNull();
     expect(store.eliminate()).toBe(true);
-    expect(store.theme()).toBe('dark');
     expect(store.rotation()).toBe(rotation);
     expect(store.history()).toBe(history);
-    expect(stored().options).toEqual(['x', 'y']);
+    expect(stored().options).toEqual(opts('x', 'y'));
   });
 
   it('does not replace the options while spinning', () => {
     const store = createStore();
     store.spin();
-    expect(store.replaceOptions(['x'])).toBe(false);
+    expect(store.replaceOptions(opts('x'))).toBe(false);
     expect(store.options()).toEqual(defaultState().options);
   });
 
@@ -179,6 +172,36 @@ describe('WheelStore', () => {
     store.remove('Do the dishes');
     store.clear();
     expect(store.options()).toEqual(defaultState().options);
+  });
+
+  describe('paused options', () => {
+    const paused = { label: 'b', weight: 3, paused: true };
+
+    function withPaused(...more: string[]): WheelStore {
+      writeState(platform.storage, {
+        ...defaultState(),
+        options: [...opts('a'), paused, ...opts(...more)],
+      });
+      return createStore();
+    }
+
+    it('keeps them in the list and leaves them off the wheel and out of the draw', () => {
+      const store = withPaused('c');
+      expect(labelsOf(store.options())).toEqual(['a', 'b', 'c']);
+      expect(labelsOf(store.active())).toEqual(['a', 'c']);
+      store.setEliminate(true);
+      platform.randomValues = [1];
+      store.spin();
+      platform.flushTimers();
+      expect(store.result()).toBe('c');
+      // The paused one keeps its weight through the write.
+      expect(stored().options).toEqual([...opts('a'), paused]);
+    });
+
+    it('needs two options that are not paused to spin', () => {
+      const store = withPaused();
+      expect(store.canSpin()).toBe(false);
+    });
   });
 
   it('refuses to spin with fewer than two options', () => {
@@ -193,8 +216,8 @@ describe('WheelStore', () => {
     platform.storage = null;
     const store = createStore();
     store.clear();
-    expect(store.add('a, b')).toEqual({ ok: true, labels: ['a', 'b'] });
-    expect(store.options()).toEqual(['a', 'b']);
+    expect(store.add('a, b')).toEqual({ ok: true, options: opts('a', 'b') });
+    expect(store.options()).toEqual(opts('a', 'b'));
   });
 
   it('destroys cleanly when idle', () => {
@@ -229,8 +252,8 @@ describe('WheelStore', () => {
       expect(store.canUndoOptions()).toBe(true);
 
       expect(store.undoOptions()).toBe(true);
-      expect(store.options()).toEqual(['a', 'b', 'c']);
-      expect(stored().options).toEqual(['a', 'b', 'c']);
+      expect(store.options()).toEqual(opts('a', 'b', 'c'));
+      expect(stored().options).toEqual(opts('a', 'b', 'c'));
       expect(store.canUndoOptions()).toBe(false);
       expect(store.undoOptions()).toBe(false);
     });
@@ -242,7 +265,7 @@ describe('WheelStore', () => {
       store.clear();
 
       expect(store.undoOptions()).toBe(true);
-      expect(store.options()).toEqual(['c', 'a', 'b']);
+      expect(store.options()).toEqual(opts('c', 'a', 'b'));
       expect(store.result()).toBeNull();
     });
 
@@ -251,29 +274,29 @@ describe('WheelStore', () => {
       store.remove('a');
       store.remove('b');
       store.undoOptions();
-      expect(store.options()).toEqual(['b', 'c']);
+      expect(store.options()).toEqual(opts('b', 'c'));
       expect(store.canUndoOptions()).toBe(false);
     });
 
     it('keeps the list from before an undoable replace only', () => {
       const store = withOptions('a, b');
-      expect(store.replaceOptions(['x'], true)).toBe(true);
+      expect(store.replaceOptions(opts('x'), true)).toBe(true);
       expect(store.undoOptions()).toBe(true);
-      expect(store.options()).toEqual(['a', 'b']);
+      expect(store.options()).toEqual(opts('a', 'b'));
     });
 
     it('lapses when the options change in any other way', () => {
       const store = withOptions('a, b, c');
       for (const change of [
         () => store.add('d'),
-        () => store.replaceOptions(['p', 'q', 'r']),
+        () => store.replaceOptions(opts('p', 'q', 'r')),
         () => {
           store.setEliminate(true);
           store.spin();
           platform.flushTimers();
         },
       ]) {
-        store.remove(store.options()[0] ?? '');
+        store.remove(store.options()[0]?.label ?? '');
         expect(store.canUndoOptions()).toBe(true);
         change();
         expect(store.canUndoOptions()).toBe(false);
@@ -301,7 +324,7 @@ describe('WheelStore', () => {
 
       expect(store.undoOptions()).toBe(false);
       expect(store.undoHistory()).toBe(false);
-      expect(store.options()).toEqual(['b', 'c']);
+      expect(store.options()).toEqual(opts('b', 'c'));
     });
 
     it('puts cleared results back, once', () => {
@@ -355,7 +378,7 @@ describe('WheelStore', () => {
       store.remove('x');
       expect(saved.canUndo()).toBe(false);
       store.undoOptions();
-      expect(store.options()).toEqual(['x', 'y']);
+      expect(store.options()).toEqual(opts('x', 'y'));
       expect(saved.canUndo()).toBe(false);
     });
   });

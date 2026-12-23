@@ -9,6 +9,7 @@ import {
   shortLabel,
   targetRotation,
 } from './wheel-geometry';
+import { opts } from '../testing/options';
 
 describe('mod', () => {
   it('is never negative', () => {
@@ -46,7 +47,7 @@ describe('buildSlices', () => {
   });
 
   it('draws one option as a full circle with a level label below the hub', () => {
-    const [slice] = buildSlices(['Only me']);
+    const [slice] = buildSlices(opts('Only me'));
     expect(slice?.path).toBe(
       `M 0 -${String(WHEEL_RADIUS)} A 96 96 0 1 1 0 96 A 96 96 0 1 1 0 -96 Z`,
     );
@@ -57,7 +58,7 @@ describe('buildSlices', () => {
   });
 
   it('draws two halves, the first on the right', () => {
-    const slices = buildSlices(['a', 'b']);
+    const slices = buildSlices(opts('a', 'b'));
     expect(slices.map((s) => s.path)).toEqual([
       'M 0 0 L 0 -96 A 96 96 0 0 1 0 96 Z',
       'M 0 0 L 0 96 A 96 96 0 0 1 0 -96 Z',
@@ -67,20 +68,22 @@ describe('buildSlices', () => {
   });
 
   it('turns labels on the left half so they never read upside down', () => {
-    const slices = buildSlices(['a', 'b', 'c', 'd']);
+    const slices = buildSlices(opts('a', 'b', 'c', 'd'));
     // Centres at 45, 135, 225 and 315 degrees.
     expect(slices.map((s) => s.labelRotation)).toEqual([-45, 45, 315, 405]);
   });
 
   it('cycles colours and keeps the last slice off the first colour', () => {
-    const nine = buildSlices(Array.from({ length: SEGMENT_COLORS + 1 }, (_, i) => String(i)));
+    const nine = buildSlices(
+      opts(...Array.from({ length: SEGMENT_COLORS + 1 }, (_, i) => String(i))),
+    );
     expect(nine.map((s) => s.colorIndex)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 1]);
-    const three = buildSlices(['a', 'b', 'c']);
+    const three = buildSlices(opts('a', 'b', 'c'));
     expect(three.map((s) => s.colorIndex)).toEqual([0, 1, 2]);
   });
 
   it('keeps the full label and a short one', () => {
-    const [slice] = buildSlices(['Reorganise the whole garage', 'b']);
+    const [slice] = buildSlices(opts('Reorganise the whole garage', 'b'));
     expect(slice?.label).toBe('Reorganise the whole garage');
     expect(slice?.shortLabel).toBe('Reorganise the \u2026');
   });

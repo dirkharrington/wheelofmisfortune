@@ -35,7 +35,10 @@ export class CommandBar {
     if (value.trim() === '') return { text: '', error: false };
     const result = parseOptions(value, this.store.options());
     return result.ok
-      ? { text: `Press Enter to add ${result.labels.join(', ')}.`, error: false }
+      ? {
+          text: `Press Enter to add ${result.options.map((option) => option.label).join(', ')}.`,
+          error: false,
+        }
       : { text: ADD_ERROR_MESSAGES[result.error], error: true };
   });
 
@@ -58,9 +61,12 @@ export class CommandBar {
     const result = this.store.add(this.value());
     if (result.ok) {
       this.value.set('');
-      const count = result.labels.length;
+      const count = result.options.length;
       this.outcome.set({
-        text: count === 1 ? `Added ${result.labels.join('')}.` : `Added ${String(count)} options.`,
+        text:
+          count === 1
+            ? `Added ${result.options.map((option) => option.label).join('')}.`
+            : `Added ${String(count)} options.`,
         error: false,
       });
     } else {

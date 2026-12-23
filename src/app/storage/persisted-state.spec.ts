@@ -3,42 +3,53 @@ import { MAX_OPTIONS, parseOptions } from '../domain/options';
 import { MemoryStorage } from '../testing/fake-platform';
 import {
   MAX_HISTORY,
+  OLD_STORAGE_KEY,
   STORAGE_KEY,
   defaultState,
+  parseOldState,
   parseState,
   readState,
   writeState,
 } from './persisted-state';
+import { labelsOf, opts } from '../testing/options';
 
-const good = {
-  options: ['Dishes', 'Trash'],
-  eliminate: true,
-  history: [{ label: 'Dishes', atMs: 1_700_000_000_000 }],
-  theme: 'dark',
-};
+const history = [{ label: 'Dishes', atMs: 1_700_000_000_000 }];
+/** As stored, and as read. */
+const good = { options: [{ label: 'Dishes' }, { label: 'Trash' }], eliminate: true, history };
+const goodState = { options: opts('Dishes', 'Trash'), eliminate: true, history };
 
 describe('defaultState', () => {
   it('returns a fresh copy each time', () => {
     const a = defaultState();
-    a.options.push('mutated');
-    expect(defaultState().options).not.toContain('mutated');
+    a.options.push(...opts('mutated'));
+    expect(labelsOf(defaultState().options)).not.toContain('mutated');
     expect(defaultState().options.length).toBeGreaterThanOrEqual(2);
   });
 });
 
 describe('parseState', () => {
   it('reads a valid value', () => {
-    expect(parseState(JSON.stringify(good))).toEqual(good);
+    expect(parseState(JSON.stringify(good))).toEqual(goodState);
   });
 
-  it('accepts an empty option list and every theme', () => {
-    for (const theme of ['system', 'light', 'dark']) {
-      expect(parseState(JSON.stringify({ ...good, options: [], theme }))).toEqual({
-        ...good,
-        options: [],
-        theme,
-      });
-    }
+  it('reads weights and paused options, and never parses a label', () => {
+    const options = [
+      { label: 'dishes x2' },
+      { label: 'trash', weight: 10 },
+      { label: 'laundry', paused: true },
+    ];
+    expect(parseState(JSON.stringify({ ...good, options })).options).toEqual([
+      { label: 'dishes x2', weight: 1, paused: false },
+      { label: 'trash', weight: 10, paused: false },
+      { label: 'laundry', weight: 1, paused: true },
+    ]);
+  });
+
+  it('accepts an empty option list', () => {
+    expect(parseState(JSON.stringify({ ...good, options: [] }))).toEqual({
+      ...goodState,
+      options: [],
+    });
   });
 
   it('falls back to defaults for missing, unparsable or non-object values', () => {
@@ -50,23 +61,31 @@ describe('parseState', () => {
   });
 
   it('replaces only the invalid fields', () => {
-    const state = parseState(JSON.stringify({ ...good, eliminate: 'yes', theme: 'neon' }));
-    expect(state.options).toEqual(good.options);
-    expect(state.history).toEqual(good.history);
+    const state = parseState(JSON.stringify({ ...good, eliminate: 'yes' }));
+    expect(state.options).toEqual(goodState.options);
+    expect(state.history).toEqual(history);
     expect(state.eliminate).toBe(false);
-    expect(state.theme).toBe('system');
   });
 
   it('rejects an invalid option list as a whole', () => {
     const defaults = defaultState().options;
-    const tooMany = Array.from({ length: MAX_OPTIONS + 1 }, (_, i) => `o${String(i)}`);
+    const tooMany = Array.from({ length: MAX_OPTIONS + 1 }, (_, i) => ({ label: `o${String(i)}` }));
+    const bad = (option: unknown) => [{ label: 'Dishes' }, option];
     for (const options of [
       'Dishes',
       tooMany,
-      ['Dishes', 3],
-      ['Dishes', ' padded '],
-      ['Dishes', 'a,b'],
-      ['Dishes', 'dishes'],
+      ['Dishes'],
+      bad(null),
+      bad({ label: 3 }),
+      bad({ label: ' padded ' }),
+      bad({ label: 'a,b' }),
+      bad({ label: 'dishes' }),
+      bad({ label: 'x', weight: 0 }),
+      bad({ label: 'x', weight: 11 }),
+      bad({ label: 'x', weight: 1.5 }),
+      bad({ label: 'x', weight: '2' }),
+      bad({ label: 'x', weight: null }),
+      bad({ label: 'x', paused: 'yes' }),
     ]) {
       expect(parseState(JSON.stringify({ ...good, options })).options).toEqual(defaults);
     }
@@ -97,14 +116,77 @@ describe('parseState', () => {
   });
 });
 
+describe('parseOldState', () => {
+  it('turns each label into an option of weight 1, without parsing it', () => {
+    const raw = JSON.stringify({ ...good, options: ['dishes x2', 'Trash'], theme: 'dark' });
+    expect(parseOldState(raw)).toEqual({ ...goodState, options: opts('dishes x2', 'Trash') });
+  });
+
+  it('falls back to the default list for anything that is not a list of labels', () => {
+    for (const options of ['Dishes', [{ label: 'Dishes' }], ['a', 'A']]) {
+      expect(parseOldState(JSON.stringify({ ...good, options })).options).toEqual(
+        defaultState().options,
+      );
+    }
+    expect(parseOldState(null)).toEqual(defaultState());
+  });
+});
+
 describe('readState and writeState', () => {
-  it('round-trips through storage', () => {
+  const old = JSON.stringify({
+    options: ['dishes x2', 'Trash'],
+    eliminate: true,
+    history,
+    theme: 'dark',
+  });
+  const fromOld = { ...goodState, options: opts('dishes x2', 'Trash') };
+
+  function withOld(): MemoryStorage {
     const storage = new MemoryStorage();
-    const state = { ...defaultState(), options: ['A', 'B'], theme: 'light' as const };
+    storage.setItem(OLD_STORAGE_KEY, old);
+    return storage;
+  }
+
+  it('writes the documented shape and reads it back', () => {
+    const storage = new MemoryStorage();
+    const state = {
+      options: [
+        { label: 'dishes', weight: 2, paused: false },
+        { label: 'trash', weight: 1, paused: false },
+        { label: 'laundry', weight: 1, paused: true },
+      ],
+      eliminate: false,
+      history,
+    };
     expect(writeState(storage, state)).toBe(true);
-    expect(storage.getItem(STORAGE_KEY)).toBe(JSON.stringify(state));
+    expect(STORAGE_KEY).toBe('wheelofmisfortune:v2');
+    expect(storage.getItem(STORAGE_KEY)).toBe(
+      '{"options":[{"label":"dishes","weight":2},{"label":"trash"},{"label":"laundry","paused":true}],' +
+        '"eliminate":false,"history":[{"label":"Dishes","atMs":1700000000000}]}',
+    );
     expect(readState(storage)).toEqual(state);
   });
+
+  it('reads the old key while the new one is absent', () => {
+    expect(OLD_STORAGE_KEY).toBe('wheelofmisfortune:v1');
+    expect(readState(withOld())).toEqual(fromOld);
+  });
+
+  it('never writes or removes the old key', () => {
+    const storage = withOld();
+    writeState(storage, defaultState());
+    expect(storage.getItem(OLD_STORAGE_KEY)).toBe(old);
+    expect(readState(storage)).toEqual(defaultState());
+  });
+
+  it.each(['', '{no', '[]', '{}'])(
+    'does not use the old key when the new one holds %j',
+    (value) => {
+      const storage = withOld();
+      storage.setItem(STORAGE_KEY, value);
+      expect(readState(storage)).toEqual(defaultState());
+    },
+  );
 
   it('uses defaults and reports failure without storage', () => {
     expect(readState(null)).toEqual(defaultState());
@@ -114,9 +196,9 @@ describe('readState and writeState', () => {
   it('reads back an accented label typed with a bidi mark inside it', () => {
     const storage = new MemoryStorage();
     const added = parseOptions('Cafe\u200E\u0301, tea', []);
-    const options = added.ok ? [...added.labels] : [];
+    const options = added.ok ? [...added.options] : [];
     writeState(storage, { ...defaultState(), options });
-    expect(readState(storage).options).toEqual(['Caf\u00e9', 'tea']);
+    expect(readState(storage).options).toEqual(opts('Caf\u00e9', 'tea'));
   });
 
   it('never throws when storage does', () => {

@@ -7,8 +7,12 @@ import { WHEELS_KEY, readWheels, writeWheels } from '../storage/wheels-storage';
 import { FakePlatform, MemoryStorage } from '../testing/fake-platform';
 import { WheelStore } from '../wheel/wheel.store';
 import { SavedWheelsStore } from './saved-wheels.store';
+import { opts } from '../testing/options';
 
-const wheel = (name: string, ...options: string[]): SavedWheel => ({ name, options });
+const wheel = (name: string, ...labels: string[]): SavedWheel => ({
+  name,
+  options: opts(...labels),
+});
 const ten = Array.from({ length: 10 }, (_, i) => wheel(`Wheel ${String(i)}`, 'a', 'b'));
 const defaults = defaultState().options;
 
@@ -95,7 +99,7 @@ describe('SavedWheelsStore', () => {
       otherTab(wheel('Dinner', 'pizza', 'tacos'));
       const { saved, wheels } = create();
       expect(saved.load('DINNER')).toEqual({ ok: true, action: 'loaded', name: 'Dinner' });
-      expect(wheels.options()).toEqual(['pizza', 'tacos']);
+      expect(wheels.options()).toEqual(opts('pizza', 'tacos'));
       expect(saved.canUndo()).toBe(true);
       expect(saved.undo()).toEqual({ ok: true, action: 'load-undone', name: 'Dinner' });
       expect(wheels.options()).toEqual(defaults);
@@ -124,7 +128,7 @@ describe('SavedWheelsStore', () => {
     });
 
     it('treats the same options in another order as a change', () => {
-      otherTab(wheel('Reversed', ...[...defaults].reverse()));
+      otherTab({ name: 'Reversed', options: [...defaults].reverse() });
       const { saved, wheels } = create();
       saved.load('Reversed');
       expect(wheels.options()).toEqual([...defaults].reverse());
@@ -151,7 +155,7 @@ describe('SavedWheelsStore', () => {
       wheels.remove('soup');
       expect(saved.canUndo()).toBe(false);
       expect(saved.undo()).toBeNull();
-      expect(wheels.options()).toEqual(['pizza']);
+      expect(wheels.options()).toEqual(opts('pizza'));
     });
 
     it('reports a wheel deleted elsewhere as missing', () => {
@@ -216,7 +220,7 @@ describe('SavedWheelsStore', () => {
 
     it.each([
       ['options', wheel('dinner', 'sushi')],
-      ['name', wheel('DINNER', ...defaults)],
+      ['name', { name: 'DINNER', options: defaults }],
     ])('leaves a wheel whose %s another tab changed', (_, theirs) => {
       const { saved } = replaced();
       otherTab(theirs);
@@ -273,7 +277,7 @@ describe('SavedWheelsStore', () => {
     saved.load('Dinner');
     wheels.spin();
     expect(saved.undo()).toEqual({ ok: false, error: 'spinning' });
-    expect(wheels.options()).toEqual(['pizza', 'soup']);
+    expect(wheels.options()).toEqual(opts('pizza', 'soup'));
   });
 
   describe('when storage fails', () => {
