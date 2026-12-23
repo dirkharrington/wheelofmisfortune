@@ -42,7 +42,8 @@ strip the weights from every saved wheel on its next save or delete.
 
 ### Storage
 
-10. Three new keys. The `:v1` keys are never written or deleted again by the new version.
+10. Three new keys. The `:v1` keys are never written again. They are read until pull request 4.0, which removes them
+    (point 16).
 
 | Key | Holds | Read when it is absent |
 |---|---|---|
@@ -73,6 +74,15 @@ strip the weights from every saved wheel on its next save or delete.
 | `volume` (5.5) | 10 to 100 in steps of 10 | 50 |
 | `confetti` (5.5) | on, off | off |
 
+### Removing the old copy
+
+16. Until 4.0, whatever was under `:v1` at the move stays on the device: options, results and saved wheels that the person
+    has since cleared or deleted in the app are still in that old copy. Only clearing the site's data removes it. That is
+    the price of an update that can be taken back, and it is limited in time.
+17. On start, 4.0 writes any new key that is still missing from its `:v1` data, reads all three back, and only then deletes
+    both `:v1` keys. If a write or a read fails it deletes nothing and tries again on the next start. From then on the
+    app no longer reads `:v1`.
+
 Reduced motion always means no animation and no confetti, whatever is stored.
 
 ## An older version open beside the new one
@@ -87,11 +97,16 @@ after a release still runs the old version, and after that only a tab that was n
 | **What is lost** | **Changes made in the old tab from then on don't reach the new version** | **A wheel saved, replaced or deleted in the old tab from then on is not saved, replaced or deleted in the new version** |
 | The old tab reloads | It becomes the new version and shows `:v2` | The same |
 | The release is rolled back | The old version shows the list as it was before the upgrade. `:v2` is kept for the next release | The same |
+| **The release comes back after a rollback** | **`:v2` wins again, so changes made during the rollback disappear from view** | **The same** |
 
 The app shows no message in the "lost" row. The old code is already shipped. The new version could notice, because the
 browser sends a `storage` event to other tabs when `:v1` changes, but that needs a new `Platform` method and a message for
 a case that ends with one reload. Nothing is erased; the old tab's data stays under `:v1`, but no screen shows it. The
 release note must say "close or reload other tabs".
+
+So a release that contains 3.2a isn't rolled back: fix it with another release. If a rollback can't be avoided, the
+release that brings the new format back must use new keys and read the newest data first. After 4.0 a rollback to before
+3.2a would show an empty app.
 
 Two tabs that both run the new version behave as today: the last to write wins for the current wheel, and saved wheels
 read before each write.
@@ -106,13 +121,16 @@ read before each write.
 | Draw | One number below the total | Repeat an option in the list: the same odds, but N slices. Floating-point weights: not exact |
 | Current wheel | New key | Same key, objects: an old tab resets the list to the defaults, then saves that. Same key, weights in a second field: an old tab drops the field on its next spin |
 | Saved wheels | New key | Same key (ADR 0005's first idea): one save in an old tab strips every wheel's weights without a word |
-| Old data | Leave it | Delete `:v1` after the move: a rollback would show an empty app. Merge it later: deleted wheels would come back |
+| Old data | Leave it until 4.0 | Delete `:v1` at once: a rollback would show an empty app. Never delete it: cleared words would stay for good. Merge it later: deleted wheels would come back |
 | Settings | Own key, unknown fields kept | With the wheel: every spin in another tab would put old settings back |
 
 ## Consequences
 
 - The module contract goes to 2.0.0, because options change type in most signatures.
-- After the move, Clear all doesn't clear the old copy under `:v1`. Clearing the site's data does.
+- ADR 0005 counts on "each wheel can be deleted in the app" (ASVS 8.3.2). Between 3.2a and 4.0 that isn't fully true, as
+  point 16 says.
+- A label with nothing visible in it is refused when typed, from 3.2b. Stored ones stay valid, because refusing them would
+  reset the list; ADR 0007 says what happens when one is shared.
 - A wider range or a new option field later needs another key, or a tab without it would reset or skip those lists.
 - "Saving misfortune mode with a wheel" (Later) also needs a new saved-wheels key or an accepted loss. Nothing else in
   "Later" is blocked.

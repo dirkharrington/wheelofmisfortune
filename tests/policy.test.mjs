@@ -139,8 +139,9 @@ test('every screen size in CI has both its Playwright projects, and nothing else
  * or adds a hidden mark to the one before it. Code with one can read differently from what runs.
  */
 function hiddenCharacters(text) {
-  const hidden =
-    /[\uFE00-\uFE0F\0\u061C\u115F\u1160\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u3164\uFEFF\uFFA0\u{E0000}-\u{E01EF}]/u;
+  // By class, so that a character added to Unicode later is covered: control characters but tab and newline, format
+  // characters, line and paragraph separators, everything a font may ignore, and the blank braille pattern.
+  const hidden = /(?![\t\n])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
   return text.split('\n').flatMap((line, index) => {
     const found = hidden.exec(line);
     if (!found) return [];
@@ -162,7 +163,7 @@ const utf8 = (bytes) => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true 
 test('no file hides characters from the reader (Trojan Source, CVE-2021-42574)', () => {
   // Written as escapes, so this file passes its own check.
   const planted =
-    '\0\u061C\u115F\u200B\u200D\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2060\u2066\u2067\u2068\u2069\u3164\uFE0F\uFEFF\uFFA0\u{E0041}\u{E0100}';
+    '\0\u061C\u115F\u200B\u200D\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2060\u2066\u2067\u2068\u2069\u3164\uFE0F\uFEFF\uFFA0\u{E0041}\u{E0100}\b\r\u001B\u00AD\u034F\u180B\u206A\u2028\u2029\u2800';
   for (const char of planted) {
     assert.equal(hiddenCharacters(`safe\nif (a) { ${char}\n`).length, 1, JSON.stringify(char));
   }

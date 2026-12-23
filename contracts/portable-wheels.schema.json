@@ -33,7 +33,7 @@
             "maxItems": 24,
             "x-data-class": "public",
             "items": { "$ref": "urn:wheelofmisfortune:option:1" },
-            "description": "No case-insensitive duplicate labels, and every label has a visible character. Links are written without paused options."
+            "description": "No case-insensitive duplicate labels, and every label has a visible character. A link has no paused option: writers leave them out, and a reader refuses a link that has one."
           }
         }
       }

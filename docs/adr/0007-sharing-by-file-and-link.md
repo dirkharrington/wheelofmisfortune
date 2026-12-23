@@ -34,7 +34,11 @@ bring in text written by someone else, and both let text leave the device for th
    nobody is there to ask; here the person can be told.
 5. The rules are those of typed options: normalised labels of 1 to 40 code points without commas, weights 1 to 10, no
    duplicates by label, at most 24 options. Names follow ADR 0005, and no two are equal without case. Labels also need a
-   visible character. (Stored labels don't get this last check: it would reset an existing list.)
+   visible character, and no invisible character inside except those that join an emoji. A link with a paused option breaks
+   the rules too: the offer promises to show the real odds. Stored labels don't get the two visibility checks, because they
+   would reset an existing list. So export and Copy link check first: if a label would be refused on the way back in, they
+   refuse, name the wheel, and ask for the option to be edited or removed. Copy link also needs an option that isn't
+   paused. Whatever the app exports, it can import.
 6. Unknown fields are ignored and never copied. An unknown higher `version` is refused with "made by a newer version of
    the app". So a later change that affects the odds or the meaning must raise `version`; one that doesn't may add a field.
 
@@ -42,8 +46,9 @@ bring in text written by someone else, and both let text leave the device for th
 
 7. Import merges. A new name is added at the end. The same name with different content replaces the wheel in place. An
    identical wheel is left alone. If the result is over 10 wheels, it is refused before anything is asked.
-8. A preview names the wheels it adds and the ones it replaces, then the person chooses Import or Cancel. The store reads
-   storage again on Import, and refuses if that would replace a wheel the preview didn't name.
+8. A preview names the wheels it adds and the ones it replaces, and lists each one's options with their weights, then the
+   person chooses Import or Cancel. The store reads storage again on Import, and refuses if that would replace a wheel that
+   isn't exactly as the preview saw it.
 9. The whole import is one step in the saved-wheels undo, allowed only while the stored list is still what it wrote.
 
 ### Opening a link
@@ -53,7 +58,10 @@ bring in text written by someone else, and both let text leave the device for th
     Focus goes to the heading, never to a button, and Space doesn't spin while the question is open.
 11. **Use this wheel** replaces the current options, with Undo. It never touches saved wheels.
 12. The `#` part is removed after either choice, and at once when the link is refused. A reload before choosing asks again.
-    Other `#` parts are ignored and left alone.
+    Other `#` parts are ignored and left alone, whatever their length: the prefix is checked first, then the length, and
+    only then is anything decoded. In a frame, links aren't read at all (ADR 0008).
+    If a second link replaces the one on offer, both buttons are off for a second and focus goes back to the heading: a page
+    that opened the app can change its `#` part just before a click.
 13. Copying a link writes to the clipboard only on a click. If the browser refuses, the link appears in a read-only field to
     copy by hand. The app never reads the clipboard: pasting a list is the person's own paste event.
 
@@ -91,8 +99,9 @@ clipboard (write only), and `localStorage` (ADR 0005). ASVS 4.0.3 Level 1.
 | Script or markup in a label or name | Interpolation only. CSP, Trusted Types and the policy test back it up | frontend | 5.3.3 |
 | Huge or deeply nested input freezes the page | Size limits before decoding; every parse error is caught | frontend | 12.1.1, 5.5.4 |
 | Wrong shape, extra fields, `__proto__` | One validator that copies known fields by name | frontend | 5.1.3, 5.1.4, 5.5.3 |
-| Misleading text: direction marks, invisible labels, look-alikes | Labels must already be normalised and have a visible character. Look-alike letters can't be ruled out; the preview shows every label | frontend | 5.1.3 |
+| Misleading text: direction marks, invisible labels, look-alikes | Labels must already be normalised, have a visible character and hide no others. Look-alike letters can't be ruled out; the preview shows every label | frontend | 5.1.3 |
 | A stacked wheel: weights that favour one option | The preview shows every weight, and so do the wheel and the list | frontend | - |
+| A page that opened the app swaps the link just before the click | The buttons pause when the offer changes; Undo afterwards | frontend | 5.1.3 |
 | A link that changes the wheel on its own | Nothing changes without a click; Undo afterwards | frontend | - |
 | A link that makes our site show offensive text | Accepted: text only, no links or images, shown under a heading that says someone else made it | architect | - |
 | Private words sent by mistake | Paused options and the wheel's name stay out of links; the panel says who can read it | frontend | 8.3.1 |

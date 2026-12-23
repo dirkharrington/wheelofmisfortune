@@ -36,8 +36,8 @@ Groups 4 to 6 need the address, the clipboard, files, full screen, sound and app
    - Only a click on the prompt reloads, and the button is disabled during a spin. The prompt says that Undo is lost.
 6. **Real globals are read in `platform.ts` only.** `app.config.ts` reads `window` today because Angular takes the service
    worker's address as a string before injection exists, so it can't be a `Platform` method. The read moves to
-   `browserServiceWorkerScript()` in `platform.ts`, and a policy test then fails on `window`, `document`, `navigator`,
-   `location`, `history` or `localStorage` as a global anywhere else. The rule in `CLAUDE.md` becomes "Only
+   `browserServiceWorkerScript()` in `platform.ts`, and ESLint's `no-restricted-globals` then refuses `window`, `document`,
+   `navigator`, `crypto` and the rest of the list in the plan anywhere else. The rule in `CLAUDE.md` becomes "Only
    `platform.ts` reads real globals".
    Plain computation such as `Intl`, `TextEncoder` and `atob` isn't a browser API in this sense and stays allowed.
 

@@ -28,7 +28,7 @@ After group 3, because the portable format carries weights. Files: `src/app/save
 
 | PR | Feature | Size | Done when |
 |---|---|---|---|
-| 4.0 | Don't run inside another site's frame; read real globals only in `platform.ts` | S | A page that frames the app gets no wheel and no button; a policy test fails on `window` elsewhere |
+| 4.0 | Don't run inside another site's frame; read real globals only in `platform.ts`; remove the old storage keys | M | A page that frames the app gets no wheel and no button; a policy test fails on `window` elsewhere |
 | 4.1 | Paste a list with one option per line | S | Lines and commas both work, all or nothing |
 | 4.2 | Rename and reorder saved wheels | M | Safe with two tabs open |
 | 4.3 | Starter wheels: dinner, chores, yes or no | S | One click to load, with Undo |

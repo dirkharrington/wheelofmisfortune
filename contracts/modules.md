@@ -53,9 +53,11 @@ export function normalizeLabel(raw: string): string;  // drops control and bidi 
 export function codePointLength(text: string): number;
 export function foldKey(label: string): string;       // duplicate key (lower case)
 export function isValidLabel(label: string): boolean; // already normalised, 1..40 code points, no comma
-export function hasVisibleCharacter(text: string): boolean;                                   // (4.4) moved from saved-wheel.ts
+export function hasVisibleCharacter(text: string): boolean;                                   // (3.2b) moved from saved-wheel.ts
+export function isShareableLabel(label: string): boolean;                                     // (4.4) isValidLabel, a visible character, and none
+  // invisible inside but those that join an emoji. For files and links, never for stored labels
 export function parseOptions(input: string, existing: readonly WheelOption[]): AddResult;
-  // Comma-separated, and one per line from 4.1. New options aren't paused.
+  // Comma-separated, and one per line from 4.1. New options aren't paused. A label with nothing visible is 'empty' (3.2b).
 export function parseEdit(input: string, current: WheelOption, existing: readonly WheelOption[]): EditResult; // (3.3)
   // Keeps `paused`. No weight typed means 1. `current` itself is no duplicate.
 export function formatOption(option: WheelOption): string;                                    // (3.2b)
@@ -92,11 +94,13 @@ export const LINK_PREFIX = '#wheel=';
 export const EXPORT_FILE_NAME = 'wheels.json';
 export type PortableError = 'too-large' | 'damaged' | 'not-a-wheel' | 'newer-version' | 'broken-rule';
 export const PORTABLE_ERROR_MESSAGES: Readonly<Record<PortableError, string>>;
-export function writeFileText(wheels: readonly SavedWheel[]): string;
+export type ShareError = { error: 'hidden-label'; wheel: string } | { error: 'no-options' };  // wheel = its name, '' for a link
+export function writeFileText(wheels: readonly SavedWheel[]): { ok: true; text: string } | ({ ok: false } & ShareError);
 export function readFileText(text: string): { ok: true; wheels: readonly SavedWheel[] } | { ok: false; error: PortableError };
-export function writeLink(options: readonly WheelOption[]): string;                           // the fragment; leaves out paused options
+export function writeLink(options: readonly WheelOption[]): { ok: true; fragment: string } | ({ ok: false } & ShareError);
+  // Leaves out paused options; 'no-options' when none is left. Whatever the writers return, the readers accept.
 export function readLink(fragment: string): { ok: true; options: readonly WheelOption[] } | { ok: false; error: PortableError } | null;
-  // null = not one of our links, so leave the address alone. Checks the length first.
+  // null = no LINK_PREFIX, so not ours: leave the address alone. Then the length, then decoding. A paused option is 'broken-rule'.
 
 // src/app/domain/random.ts
 export type FillRandom = (array: Uint32Array) => Uint32Array;
@@ -255,9 +259,9 @@ export class SavedWheelsStore {
   remove(name: string): WheelsResult;
   rename(name: string, input: string): WheelsResult;     // (4.2)
   move(name: string, by: -1 | 1): WheelsResult;          // (4.2)
-  exportText(): { ok: true; text: string } | { ok: false; error: WheelsError }; // (4.4) reads storage first; 'missing' when none is saved
+  exportText(): { ok: true; text: string } | { ok: false; error: WheelsError } | ({ ok: false } & ShareError); // (4.4) reads storage first; 'missing' when none is saved
   planImport(incoming: readonly SavedWheel[]): ImportPlan | { ok: false; error: 'storage' }; // (4.4) for the preview; reads storage first
-  importWheels(incoming: readonly SavedWheel[], mayReplace: readonly string[]): WheelsResult; // (4.4) mayReplace = the names the preview showed
+  importWheels(incoming: readonly SavedWheel[], mayReplace: readonly SavedWheel[]): WheelsResult; // (4.4) mayReplace = the stored wheels the preview showed as replaced
   undo(): WheelsResult | null;                           // null when canUndo() is false
 }
 ```
@@ -285,8 +289,8 @@ export class SavedWheelsStore {
 - `rename` follows the name rules of `save` and keeps the place and options. A name that another wheel has is `'exists'`;
   changing only the case of its own name is fine.
 - `move` shifts the wheel by one place in the stored list. At either end it succeeds and changes nothing.
-- `importWheels` runs `planImport` again on the stored list. It returns `'exists'` if that would replace a name that isn't in
-  `mayReplace`, and `'full'` if the list would pass 10.
+- `importWheels` runs `planImport` again on the stored list. It returns `'exists'` if that would replace a wheel whose name and
+  options (`sameOptions`) aren't in `mayReplace`, and `'full'` if the list would pass 10.
 - Undoing a replace puts the old name and options back over that wheel, but only if the stored wheel still has the name and
   options this tab wrote. If another tab changed it, the answer is `'exists'`; if it is gone, `'missing'`. Undoing a delete
   saves the wheel again as a new one, at the end, so it can be refused with `'exists'` or `'full'`. Undoing an import puts
@@ -298,4 +302,6 @@ Links (4.5)
 - The app calls `readLink(readFragment())` on start and in `onFragmentChange`. `null`: nothing happens. An error: the message
   is shown and `clearFragment()` runs at once. A wheel: it is offered, and `clearFragment()` runs after either answer.
 - Accepting calls `replaceOptions(options, true)`. While the wheel spins the accept button is disabled.
-- A second link that arrives while one is offered takes its place.
+- A second link that arrives while one is offered takes its place. Both buttons are then off for a second, and focus goes to
+  the heading.
+- When `isFramed()` is true, none of this runs.
