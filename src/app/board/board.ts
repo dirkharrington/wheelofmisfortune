@@ -24,6 +24,7 @@ import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from '../repeat-cli
 import { SaveWarning } from '../save-warning/save-warning';
 import { LinkOffer } from '../sharing/link-offer';
 import { ShareLink } from '../sharing/share-link';
+import { UpdatePrompt } from '../update-prompt/update-prompt';
 import { SavedWheels } from '../saved-wheels/saved-wheels';
 import { SettingsStore } from '../settings/settings.store';
 import type { HistoryEntry } from '../storage/persisted-state';
@@ -62,6 +63,7 @@ function isWithin(target: EventTarget | null, selector: string): boolean {
     Draws,
     Confetti,
     ShortcutsHelp,
+    UpdatePrompt,
   ],
   templateUrl: './board.html',
   providers: [Presenter],
@@ -281,6 +283,17 @@ export class Board {
         const button = this.spinButton().nativeElement;
         if (!button.disabled) button.focus({ preventScroll: true });
         else if (this.presenter.on()) this.presentButton().nativeElement.focus();
+        else this.commandBar().focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** After the update prompt is put off: it had the focus, which mustn't fall to the page. */
+  protected onUpdatePutOff(): void {
+    afterNextRender(
+      () => {
+        if (!this.spinButton().nativeElement.disabled) this.focusStage();
         else this.commandBar().focus();
       },
       { injector: this.injector },

@@ -1,0 +1,33 @@
+<p class="visually-hidden update-news" role="status" aria-live="polite">{{ news() }}</p>
+@if (shown()) {
+<section class="panel update-card" aria-labelledby="wom-update-title">
+  <h2 id="wom-update-title" class="help-title">A new version is ready</h2>
+  <p>{{ warning() }}</p>
+  @if (spinning()) {
+  <p class="import-note">You can reload once the wheel has stopped.</p>
+  }
+  <p class="link-refusal update-failed" role="status" aria-live="polite">
+    @if (failed()) { This browser didn't reload. Reload the page yourself. }
+  </p>
+  <div class="option-edit-actions">
+    <button
+      type="button"
+      class="button button-primary update-reload"
+      [disabled]="paused() || spinning()"
+      (click)="reload($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Reload now
+    </button>
+    <button
+      type="button"
+      class="button button-ghost update-later"
+      [disabled]="paused()"
+      (click)="later($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      Later
+    </button>
+  </div>
+</section>
+}

@@ -239,6 +239,134 @@ describe('Board', () => {
     });
   });
 
+  describe('update prompt', () => {
+    async function updated() {
+      const app = await setup();
+      platform.updateReady();
+      await app.fixture.whenStable();
+      const card = () => app.host.querySelector('.update-card');
+      const reload = () => app.find('.update-reload') as HTMLButtonElement;
+      const later = () => app.find('.update-later') as HTMLButtonElement;
+      const news = () => textOf(app.find('.update-news'));
+      return { ...app, card, reload, later, news };
+    }
+
+    it('shows when a version is ready, reads itself out, and takes no focus', async () => {
+      const { card, news, reload, later, finish, find } = await updated();
+      expect(textOf(required(card()))).toContain('Reloading loses Undo');
+      expect(news()).toContain('A new version of Wheel of Misfortune is ready. Reloading loses');
+      expect(document.activeElement).toBe(document.body);
+      expect([reload().disabled, later().disabled]).toEqual([true, true]);
+      await finish();
+      expect([reload().disabled, later().disabled]).toEqual([false, false]);
+      expect(platform.reloads).toBe(0);
+      expect(find('.update-news').closest('[hidden]')).toBeNull();
+    });
+
+    it('reloads on a click and on nothing else, and says when that fails', async () => {
+      const { click, reload, finish, find } = await updated();
+      await finish();
+      await click(reload(), 2);
+      expect(platform.reloads).toBe(0);
+      await click(reload());
+      expect(platform.reloads).toBe(1);
+      expect(textOf(find('.update-failed'))).toBe('');
+      platform.reloadFails = true;
+      await click(reload());
+      expect(textOf(find('.update-failed'))).toBe(
+        "This browser didn't reload. Reload the page yourself.",
+      );
+    });
+
+    it('never reloads during a spin', async () => {
+      const { click, reload, finish, spin, card } = await updated();
+      await finish();
+      await click(spin);
+      expect(reload().disabled).toBe(true);
+      expect(textOf(required(card()))).toContain('once the wheel has stopped');
+      // Even if something gets a click to it.
+      reload().disabled = false;
+      await click(reload());
+      expect(platform.reloads).toBe(0);
+      await finish();
+      expect(reload().disabled).toBe(false);
+    });
+
+    it('hides on Later until the next version, and moves focus on to Spin', async () => {
+      const { click, later, card, news, finish, fixture, spin } = await updated();
+      await finish();
+      await click(later(), 2);
+      expect(card()).not.toBeNull();
+      later().focus();
+      await click(later());
+      expect(card()).toBeNull();
+      expect(news()).toBe('');
+      expect(document.activeElement).toBe(spin);
+      expect(platform.reloads).toBe(0);
+      platform.updateReady();
+      await fixture.whenStable();
+      expect(card()).not.toBeNull();
+    });
+
+    it('leaves focus where it is when Later is clicked without taking it, and uses the bar otherwise', async () => {
+      const { click, later, finish, find, store, fixture } = await updated();
+      await finish();
+      const bar = find('#wom-option-input');
+      bar.focus();
+      await click(later());
+      expect(document.activeElement).toBe(bar);
+      platform.updateReady();
+      await fixture.whenStable();
+      await finish();
+      store.clear();
+      bar.blur();
+      await click(later());
+      expect(document.activeElement).toBe(bar);
+    });
+
+    it('waits while the presenter view is on, and is read out once', async () => {
+      const { find, click, news, card, fixture, finish } = await setup().then(async (app) => {
+        await app.click(app.find('.present-button'));
+        platform.updateReady();
+        await app.fixture.whenStable();
+        return {
+          ...app,
+          card: () => app.host.querySelector('.update-card'),
+          news: () => textOf(app.find('.update-news')),
+        };
+      });
+      expect(card()).toBeNull();
+      expect(news()).toBe('');
+      await click(find('.present-button'));
+      await fixture.whenStable();
+      expect(card()).not.toBeNull();
+      const said = news();
+      expect(said).not.toBe('');
+      await click(find('.present-button'));
+      expect(card()).toBeNull();
+      expect(news()).toBe(said);
+      await click(find('.present-button'));
+      expect(card()).not.toBeNull();
+      expect(news()).toBe(said);
+      await finish();
+    });
+
+    it('says when a reload would lose everything', async () => {
+      (platform.storage as MemoryStorage).failWrites = true;
+      const { card, store, fixture } = await updated();
+      store.add('curry');
+      await fixture.whenStable();
+      expect(textOf(required(card()))).toContain("Your changes aren't being saved");
+    });
+
+    it('stops listening with the board', async () => {
+      const { fixture } = await updated();
+      expect(platform.updateListenerCount).toBe(1);
+      fixture.destroy();
+      expect(platform.updateListenerCount).toBe(0);
+    });
+  });
+
   describe('spin length', () => {
     it('offers four lengths, saves the choice and spins for it', async () => {
       const { length, store, choose, spin, click } = await setup();

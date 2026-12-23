@@ -206,6 +206,34 @@ export class FakePlatform implements Platform {
     };
   }
 
+  /** How often the page was asked to load again; refused while reloadFails is set. */
+  reloads = 0;
+  reloadFails = false;
+  private readonly updateListeners = new Set<() => void>();
+
+  onUpdateReady(listener: () => void): () => void {
+    this.updateListeners.add(listener);
+    return () => {
+      this.updateListeners.delete(listener);
+    };
+  }
+
+  /** As when the service worker has installed a new version. */
+  updateReady(): void {
+    this.updateListeners.forEach((listener) => {
+      listener();
+    });
+  }
+
+  get updateListenerCount(): number {
+    return this.updateListeners.size;
+  }
+
+  reload(): boolean {
+    this.reloads += 1;
+    return !this.reloadFails;
+  }
+
   readTextFile(): Promise<FileText> {
     return Promise.resolve(this.fileText);
   }

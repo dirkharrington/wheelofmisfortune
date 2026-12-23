@@ -1,12 +1,12 @@
 // Serves dist/ under /wheelofmisfortune/ (the GitHub Pages sub-path) for the e2e tests. No dependencies.
-// Usage: node scripts/serve-dist.mjs [port]
+// Usage: node scripts/serve-dist.mjs [port, 0 for any free one] [directory instead of dist/]
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BASE = '/wheelofmisfortune/';
-const root = fileURLToPath(new URL('../dist/', import.meta.url));
+const root = resolve(process.argv[3] ?? fileURLToPath(new URL('../dist/', import.meta.url))) + sep;
 const port = Number(process.argv[2] ?? 4173);
 
 const TYPES = {
@@ -55,6 +55,6 @@ createServer((req, res) => {
     'X-Content-Type-Options': 'nosniff',
   });
   createReadStream(file).pipe(res);
-}).listen(port, '127.0.0.1', () => {
-  console.log(`Serving ${root} at http://localhost:${port}${BASE}`);
+}).listen(port, '127.0.0.1', function listening() {
+  console.log(`Serving ${root} at http://localhost:${this.address().port}${BASE}`);
 });

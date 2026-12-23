@@ -1,4 +1,6 @@
-import { InjectionToken } from '@angular/core';
+import { InjectionToken, inject } from '@angular/core';
+import { SwUpdate } from '@angular/service-worker';
+import { filter } from 'rxjs';
 import type { FillRandom } from '../domain/random';
 import { serviceWorkerScript } from './service-worker-script';
 
@@ -55,6 +57,10 @@ export interface Platform {
    * click or key handler the first time, or the browser keeps the sound off.
    */
   playTones(tones: readonly Tone[]): (() => void) | null;
+  /** Calls the listener when a new version is installed; returns a function that unsubscribes. */
+  onUpdateReady(listener: () => void): () => void;
+  /** Loads the page again, which gives it the newest version. False when the browser won't. */
+  reload(): boolean;
 }
 
 /** A sound no longer than this, such as the chime, goes with nothing on the screen, so it may come a little late. */
@@ -98,12 +104,33 @@ function schedule(audio: AudioContext, output: AudioNode, tones: readonly Tone[]
   }
 }
 
-export function createBrowserPlatform(win: Window): Platform {
+export function createBrowserPlatform(
+  win: Window,
+  updates: Pick<SwUpdate, 'versionUpdates'> | null = null,
+): Platform {
   /** One for the page, made when the first sound is asked for. */
   let context: AudioContext | null = null;
   const media = (query: string): MediaQueryList | null =>
     typeof win.matchMedia === 'function' ? win.matchMedia(query) : null;
   return {
+    onUpdateReady: (listener) => {
+      // Only this one: a version that was detected may still fail to install. Never activateUpdate(), which would
+      // switch the files under a running page (ADR 0009).
+      const subscription = updates?.versionUpdates
+        .pipe(filter((event) => event.type === 'VERSION_READY'))
+        .subscribe(() => {
+          listener();
+        });
+      return () => subscription?.unsubscribe();
+    },
+    reload: () => {
+      try {
+        win.location.reload();
+        return true;
+      } catch {
+        return false;
+      }
+    },
     storage: safeStorage(win),
     fillRandom: (array) => win.crypto.getRandomValues(array),
     now: () => Date.now(),
@@ -237,5 +264,5 @@ export function browserServiceWorkerScript(): string {
 /** The composition root: the one place that hands the real window to the app. */
 export const PLATFORM = new InjectionToken<Platform>('wom.platform', {
   providedIn: 'root',
-  factory: () => createBrowserPlatform(window),
+  factory: () => createBrowserPlatform(window, inject(SwUpdate, { optional: true })),
 });

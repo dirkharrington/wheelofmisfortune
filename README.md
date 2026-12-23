@@ -34,6 +34,8 @@ offline, remembers your wheel, and needs no account.
 - **Recent results.** The last 10 winners, newest first.
 - **Light, Dark or System theme.**
 - **Offline and installable.** Once loaded, it works with no network and can be installed as an app.
+- **Updates when you say.** When a new version has been installed, a prompt offers to reload, and says what a reload
+  loses. **Later** puts it off; your next visit gets the new version anyway.
 - **Private by design.** No backend, no account, no analytics. The app sends nothing anywhere: what you type stays in
   your browser until you share it. A saved file is a copy that anyone who gets it can read.
 - **Wheel files.** Export your saved wheels to `wheels.json`, and import them in another browser. You see what will be

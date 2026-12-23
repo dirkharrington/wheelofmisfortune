@@ -613,6 +613,39 @@ kbd {
   align-self: flex-end;
 }
 
+/* ---- Update prompt: over the page, so that nothing moves when it arrives ---- */
+
+.update-slot {
+  display: flex;
+  justify-content: flex-end;
+  position: fixed;
+  z-index: 2;
+  right: var(--wom-space-4);
+  bottom: var(--wom-space-4);
+  left: var(--wom-space-4);
+  pointer-events: none;
+}
+
+.update-card {
+  max-width: 26rem;
+  max-height: 70vh;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+
+.update-failed:empty {
+  position: absolute;
+}
+
+/* What the prompt lies over can still be scrolled out from under it, also by moving focus there. */
+html:has(.update-card) {
+  scroll-padding-bottom: 20rem;
+}
+
+.board:has(.update-card) .footer {
+  padding-bottom: 20rem;
+}
+
 /* ---- Buttons ---- */
 
 .button {
