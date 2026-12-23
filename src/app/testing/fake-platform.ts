@@ -156,8 +156,9 @@ export class FakePlatform implements Platform {
       }
       return true;
     };
-    // As in a browser: there is nothing to wait for when there is no full screen to leave.
-    const nothingToDo = !on && !this.fullScreen && this.heldFullScreen.length === 0;
+    // As the browser platform does: with no full screen to leave it answers at once, even while a request to enter is
+    // still on its way.
+    const nothingToDo = !on && !this.fullScreen;
     if (!this.fullScreenHeld || nothingToDo) return Promise.resolve(apply());
     return new Promise((resolve) => {
       this.heldFullScreen.push(() => {

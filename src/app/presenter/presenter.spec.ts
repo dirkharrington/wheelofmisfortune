@@ -83,6 +83,16 @@ describe('Presenter', () => {
     expect(platform.fullScreenCalls.at(-1)).toBe(false);
   });
 
+  it('gives up a late full screen even from a browser that reports no change', async () => {
+    platform.onFullScreenChange = () => () => undefined;
+    platform.fullScreenHeld = true;
+    const presenter = create();
+    presenter.enter();
+    presenter.leave();
+    await answer();
+    expect(platform.fullScreen).toBe(false);
+  });
+
   it('gives up full screen that the browser reports while the view is off', async () => {
     create();
     platform.fullScreen = true;
