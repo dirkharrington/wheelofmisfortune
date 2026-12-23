@@ -30,7 +30,8 @@ In scope:
 Already known, and listed in the [accepted risks](docs/security/accepted-risks.md):
 
 - Other sites on `dirkharrington.github.io` share this app's browser storage.
-- The app can be shown in a frame on another site, because GitHub Pages can't send the header that prevents it.
+- GitHub Pages can't send the header that keeps other sites from framing the app. Inside a frame the app shows only its
+  name and a link, with no controls.
 
 Problems in GitHub itself go to [GitHub](https://bounty.github.com/).
 

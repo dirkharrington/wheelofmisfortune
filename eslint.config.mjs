@@ -17,6 +17,8 @@ const nodeGlobals = {
 export default tseslint.config(
   {
     ignores: [
+      // Agents work in checkouts under .claude/worktrees/.
+      '.claude/',
       'dist/',
       'coverage/',
       'out-tsc/',
