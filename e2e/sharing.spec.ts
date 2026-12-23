@@ -1,7 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, linkFragment, openApp, savedNames, storeWheels, test } from './fixtures';
+import {
+  clipboardText,
+  expect,
+  linkFragment,
+  openApp,
+  savedNames,
+  storeWheels,
+  test,
+} from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const fileStatus = (page: Page) => page.locator('.file-status');
@@ -134,9 +142,7 @@ test.describe('wheel links', () => {
 
   test('copies a link that offers the same wheel, and takes it by keyboard with Undo', async ({
     page,
-    context,
   }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await openApp(page);
     await button(page, 'Remove Walk the dog').click();
     // Focus moves to Undo a moment later; taken before that, it would be lost again.
@@ -144,7 +150,7 @@ test.describe('wheel links', () => {
     await button(page, 'Copy link to this wheel').focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.share-status')).toHaveText('Link copied.');
-    const link = await page.evaluate(() => navigator.clipboard.readText());
+    const link = await clipboardText(page);
     expect(link).toMatch(/\/#wheel=[\w-]+$/);
     const sent = await labels(page).allTextContents();
 

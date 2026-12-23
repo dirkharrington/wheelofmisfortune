@@ -1,6 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { clearAll, expect, linkFragment, openApp, result, saveWheel, test } from './fixtures';
+import {
+  copyText,
+  clearAll,
+  expect,
+  linkFragment,
+  openApp,
+  result,
+  saveWheel,
+  test,
+} from './fixtures';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -99,12 +108,10 @@ test.describe('accessibility (axe)', () => {
       await page.emulateMedia({ colorScheme: theme });
       await openApp(page);
       const bar = page.getByLabel('Add options');
-      const paste = (text: string) =>
-        bar.evaluate((field, value) => {
-          const clipboardData = new DataTransfer();
-          clipboardData.setData('text/plain', value);
-          field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
-        }, text);
+      const paste = async (text: string) => {
+        await copyText(page, text);
+        await bar.press('ControlOrMeta+v');
+      };
       await paste('ramen\nfalafel');
       await expect(bar).toHaveValue('ramen, falafel');
       await expectNoViolations(page);

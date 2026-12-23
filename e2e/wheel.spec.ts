@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openApp, optionItems, result, test } from './fixtures';
+import { copyText, expect, openApp, optionItems, result, test } from './fixtures';
 
 const DEFAULTS = [
   'Do the dishes',
@@ -362,24 +362,11 @@ test.describe('wheel', () => {
   });
 });
 
-/** Puts text on the real clipboard the way a person would, which needs no permission in any browser. */
-async function copy(page: Page, text: string): Promise<void> {
-  await page.evaluate((value) => {
-    const source = document.createElement('textarea');
-    source.id = 'copy-source';
-    source.value = value;
-    document.body.append(source);
-    source.select();
-  }, text);
-  await page.keyboard.press('ControlOrMeta+c');
-  await page.evaluate(() => document.getElementById('copy-source')?.remove());
-}
-
 test('a pasted list adds one option per line', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Clear all' }).click();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
-  await copy(page, 'ramen\n\nfalafel\ngnocchi\n');
+  await copyText(page, 'ramen\n\nfalafel\ngnocchi\n');
   const bar = page.getByRole('textbox', { name: 'Add options' });
   await bar.focus();
   await page.keyboard.press('ControlOrMeta+v');
@@ -394,14 +381,14 @@ test('plain pasted text behaves as usual, undo included, and too much is refused
 }) => {
   await openApp(page);
   const bar = page.getByRole('textbox', { name: 'Add options' });
-  await copy(page, 'night');
+  await copyText(page, 'night');
   await bar.fill('pizza ');
   await bar.press('ControlOrMeta+v');
   await expect(bar).toHaveValue('pizza night');
   await bar.press('ControlOrMeta+z');
   await expect(bar).toHaveValue('pizza ');
 
-  await copy(page, 'x'.repeat(2400));
+  await copyText(page, 'x'.repeat(2400));
   await bar.focus();
   await page.keyboard.press('End');
   await page.keyboard.press('ControlOrMeta+v');
