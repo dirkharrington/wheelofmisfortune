@@ -56,4 +56,16 @@ test.describe('accessibility (axe)', () => {
     await page.getByRole('button', { name: 'Clear all' }).click();
     await expectNoViolations(page);
   });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`cleared options and results with Undo showing, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await page.getByRole('button', { name: 'Spin' }).click();
+      await page.getByRole('button', { name: 'Clear history' }).click();
+      await page.getByRole('button', { name: 'Clear all' }).click();
+      await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(2);
+      await expectNoViolations(page);
+    });
+  }
 });

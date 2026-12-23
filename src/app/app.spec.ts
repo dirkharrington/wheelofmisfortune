@@ -229,6 +229,169 @@ describe('App', () => {
     });
   });
 
+  describe('undo', () => {
+    async function app() {
+      const helpers = await setup();
+      const { fixture, host } = helpers;
+      const button = (selector: string, text?: string) =>
+        [...host.querySelectorAll<HTMLButtonElement>(selector)].find(
+          (element) => text === undefined || textOf(element) === text,
+        ) ?? null;
+      async function click(element: HTMLButtonElement | null, detail = 1) {
+        required(element).dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+        await fixture.whenStable();
+      }
+      const status = (selector: string) => textOf(required(host.querySelector(selector)));
+      return {
+        ...helpers,
+        click,
+        status,
+        remove: (label: string) => button(`[aria-label="Remove ${label}"]`),
+        clearAll: () => button('.button-ghost', 'Clear all'),
+        clearHistory: () => button('.button-ghost', 'Clear history'),
+        optionsUndo: () => button('[aria-labelledby="wom-options-title"] .undo-status button'),
+        historyUndo: () => button('[aria-labelledby="wom-history-title"] .undo-status button'),
+      };
+    }
+
+    it('focuses Undo after ×, and the restored row after that', async () => {
+      const { store, click, remove, optionsUndo, status } = await app();
+      const before = store.options();
+      await click(remove('Fold the laundry'));
+      expect(document.activeElement).toBe(required(optionsUndo()));
+      expect(status('.options-status')).toBe('Removed "Fold the laundry". You can undo this.');
+
+      await click(optionsUndo());
+      expect(store.options()).toEqual(before);
+      expect(document.activeElement).toBe(required(remove('Fold the laundry')));
+      expect(status('.options-status')).toBe('Your earlier options are back.');
+      expect(optionsUndo()).toBeNull();
+    });
+
+    it('focuses Undo after Clear all, and Clear all after that', async () => {
+      const { store, click, clearAll, optionsUndo, status } = await app();
+      await click(clearAll());
+      expect(document.activeElement).toBe(required(optionsUndo()));
+      expect(status('.options-status')).toBe('Cleared all options. You can undo this.');
+
+      await click(optionsUndo());
+      expect(store.options()).toEqual(defaultState().options);
+      expect(document.activeElement).toBe(required(clearAll()));
+    });
+
+    it('focuses Undo after Clear history, and Clear history after that', async () => {
+      const { store, settle, click, clearHistory, historyUndo, status } = await app();
+      store.spin();
+      await settle();
+      await click(clearHistory());
+      expect(document.activeElement).toBe(required(historyUndo()));
+      expect(status('.history-status')).toBe('Cleared recent results. You can undo this.');
+
+      await click(historyUndo());
+      expect(store.history()).toHaveLength(1);
+      expect(document.activeElement).toBe(required(clearHistory()));
+      expect(status('.history-status')).toBe('Your recent results are back.');
+      expect(historyUndo()).toBeNull();
+    });
+
+    it('drops the message and the button when the list changes again', async () => {
+      const { fixture, store, click, remove, optionsUndo, status } = await app();
+      await click(remove('Walk the dog'));
+      store.add('pizza');
+      await fixture.whenStable();
+      expect(optionsUndo()).toBeNull();
+      expect(status('.options-status')).toBe('');
+    });
+
+    it('disables Undo and Clear history while the wheel spins', async () => {
+      const { fixture, store, settle, click, remove, clearHistory, optionsUndo, historyUndo } =
+        await app();
+      store.spin();
+      await settle();
+      await click(clearHistory());
+      await click(remove('Walk the dog'));
+      store.spin();
+      await fixture.whenStable();
+      expect(required(optionsUndo()).disabled).toBe(true);
+      expect(required(historyUndo()).disabled).toBe(true);
+      await settle();
+      await click(remove('Buy the snacks'));
+      store.spin();
+      await fixture.whenStable();
+      expect(required(clearHistory()).disabled).toBe(true);
+    });
+
+    it('does nothing when the undo is gone by the time of the click', async () => {
+      const { store, settle, click, remove, clearHistory, optionsUndo, historyUndo, status } =
+        await app();
+      store.spin();
+      await settle();
+      await click(clearHistory());
+      await click(remove('Walk the dog'));
+      const [options, history] = [required(optionsUndo()), required(historyUndo())];
+      vi.spyOn(store, 'undoOptions').mockReturnValue(false);
+      vi.spyOn(store, 'undoHistory').mockReturnValue(false);
+      await click(options);
+      await click(history);
+      expect(status('.options-status')).toBe('Removed "Walk the dog". You can undo this.');
+    });
+
+    it('ignores the second click of a double-click on Undo, and keeps focus there after ×', async () => {
+      const { store, settle, click, remove, clearHistory, optionsUndo, historyUndo } = await app();
+      store.spin();
+      await settle();
+      await click(clearHistory());
+      await click(remove('Walk the dog'));
+      await click(optionsUndo(), 2);
+      await click(historyUndo(), 2);
+      expect(store.options()).not.toContain('Walk the dog');
+      expect(store.history()).toEqual([]);
+
+      // The second click of the double-click lands on the next row.
+      await click(remove('Buy the snacks'), 2);
+      expect(document.activeElement).toBe(required(optionsUndo()));
+      expect(store.options()).toContain('Buy the snacks');
+    });
+
+    it('keeps focus on a button through the second press of a double-click', async () => {
+      const { spinButton } = await setup();
+      const press = (detail: number) => {
+        const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail });
+        document.body.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(press(2)).toBe(false);
+      spinButton.focus();
+      expect(press(1)).toBe(false);
+      expect(press(2)).toBe(true);
+    });
+
+    it('ignores a held Enter on the buttons that remove and restore', async () => {
+      const {
+        store,
+        settle,
+        key,
+        click,
+        remove,
+        clearAll,
+        clearHistory,
+        optionsUndo,
+        historyUndo,
+      } = await app();
+      store.spin();
+      await settle();
+      const held = async (button: HTMLButtonElement | null) =>
+        (await key(required(button), { key: 'Enter', repeat: true })).defaultPrevented;
+      expect(await held(remove('Walk the dog'))).toBe(true);
+      expect(await held(clearAll())).toBe(true);
+      expect(await held(clearHistory())).toBe(true);
+      await click(clearHistory());
+      await click(remove('Walk the dog'));
+      expect(await held(optionsUndo())).toBe(true);
+      expect(await held(historyUndo())).toBe(true);
+    });
+  });
+
   describe('saved wheels', () => {
     async function withSaved(...options: string[]) {
       writeWheels(platform.storage, [{ name: 'Dinner', options }]);

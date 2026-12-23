@@ -9,6 +9,7 @@ import {
   inject,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { CommandBar } from './command-bar/command-bar';
 import { MAX_OPTIONS } from './domain/options';
@@ -24,6 +25,12 @@ import { WheelStore } from './wheel/wheel.store';
 /** Elements that handle Space and "/" themselves; the global shortcuts leave them alone. */
 const INTERACTIVE = 'input, textarea, select, button, a[href], [contenteditable]';
 
+/** What a panel last did, shown while the list it describes is still the current one. */
+interface Status {
+  text: string;
+  of: readonly unknown[];
+}
+
 function isInteractive(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(INTERACTIVE) !== null;
 }
@@ -37,6 +44,7 @@ function isInteractive(target: EventTarget | null): boolean {
     class: 'app',
     '[attr.data-theme]': 'resolvedTheme()',
     '(document:keydown)': 'onKeydown($event)',
+    '(document:mousedown)': 'onMousedown($event)',
   },
 })
 export class App {
@@ -45,6 +53,16 @@ export class App {
   private readonly injector = inject(Injector);
   private readonly commandBar = viewChild.required(CommandBar);
   private readonly spinButton = viewChild.required<ElementRef<HTMLButtonElement>>('spinButton');
+  private readonly optionsUndoButton =
+    viewChild<ElementRef<HTMLButtonElement>>('optionsUndoButton');
+  private readonly historyUndoButton =
+    viewChild<ElementRef<HTMLButtonElement>>('historyUndoButton');
+  private readonly removeButtons = viewChildren<ElementRef<HTMLButtonElement>>('removeButton');
+  private readonly clearButton = viewChild<ElementRef<HTMLButtonElement>>('clearButton');
+  private readonly clearHistoryButton =
+    viewChild<ElementRef<HTMLButtonElement>>('clearHistoryButton');
+  private readonly optionsOutcome = signal<Status | null>(null);
+  private readonly historyOutcome = signal<Status | null>(null);
   private readonly systemDark = signal(this.platform.prefersDark());
   private readonly timeFormat = new Intl.DateTimeFormat(undefined, {
     hour: 'numeric',
@@ -60,6 +78,14 @@ export class App {
     { value: 'dark', label: 'Dark' },
   ] as const;
   protected readonly slices = computed(() => buildSlices(this.store.options()));
+  protected readonly optionsStatus = computed(() => {
+    const outcome = this.optionsOutcome();
+    return outcome?.of === this.store.options() ? outcome.text : '';
+  });
+  protected readonly historyStatus = computed(() => {
+    const outcome = this.historyOutcome();
+    return outcome?.of === this.store.history() ? outcome.text : '';
+  });
   /** The theme in effect: the saved preference, or the system's when that is "system". */
   protected readonly resolvedTheme = computed(() => {
     const theme = this.store.theme();
@@ -80,15 +106,53 @@ export class App {
   }
 
   protected remove(label: string, event: MouseEvent): void {
-    if (!this.dropRepeatClick(event)) this.store.remove(label);
+    if (this.dropRepeatClick(event, this.optionsUndoButton())) return;
+    this.store.remove(label);
+    this.offerOptionsUndo(`Removed "${label}".`);
   }
 
   protected clear(event: MouseEvent): void {
-    if (!this.dropRepeatClick(event)) this.store.clear();
+    if (this.dropRepeatClick(event, this.optionsUndoButton())) return;
+    this.store.clear();
+    this.offerOptionsUndo('Cleared all options.');
   }
 
   protected clearHistory(event: MouseEvent): void {
-    if (!this.dropRepeatClick(event)) this.store.clearHistory();
+    if (this.dropRepeatClick(event, this.historyUndoButton())) return;
+    this.store.clearHistory();
+    this.historyOutcome.set({
+      text: 'Cleared recent results. You can undo this.',
+      of: this.store.history(),
+    });
+    this.focusAfterRender(() => this.historyUndoButton());
+  }
+
+  /** Focus then goes back to what was removed: the row's button, or "Clear all". */
+  protected undoOptions(event: MouseEvent): void {
+    if (isRepeatClick(event)) return;
+    const before = this.store.options();
+    if (!this.store.undoOptions()) return;
+    const options = this.store.options();
+    const restored =
+      before.length === 0 ? -1 : options.findIndex((option) => !before.includes(option));
+    this.optionsOutcome.set({ text: 'Your earlier options are back.', of: options });
+    this.focusAfterRender(() => this.removeButtons()[restored] ?? this.clearButton());
+  }
+
+  protected undoHistory(event: MouseEvent): void {
+    if (isRepeatClick(event) || !this.store.undoHistory()) return;
+    this.historyOutcome.set({ text: 'Your recent results are back.', of: this.store.history() });
+    this.focusAfterRender(() => this.clearHistoryButton());
+  }
+
+  /**
+   * The second press of a double-click can land where nothing takes focus, which would leave it on the page, where
+   * Space spins. So a button that has focus keeps it.
+   */
+  protected onMousedown(event: MouseEvent): void {
+    if (isRepeatClick(event) && document.activeElement instanceof HTMLButtonElement) {
+      event.preventDefault();
+    }
   }
 
   /** After a load, so that the next Space spins the new wheel. Focus stays put when Spin is disabled. */
@@ -119,10 +183,28 @@ export class App {
     return new Date(entry.atMs).toISOString();
   }
 
-  /** There is no undo here. Focus must not stay on the button either: the next Space would press it, not spin. */
-  private dropRepeatClick(event: MouseEvent): boolean {
+  private offerOptionsUndo(done: string): void {
+    this.optionsOutcome.set({ text: `${done} You can undo this.`, of: this.store.options() });
+    this.focusAfterRender(() => this.optionsUndoButton());
+  }
+
+  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
+    afterNextRender(
+      () => {
+        target()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** The second click must not act on what moved under the pointer. Focus must not stay there either. */
+  private dropRepeatClick(
+    event: MouseEvent,
+    undoButton: ElementRef<HTMLButtonElement> | undefined,
+  ): boolean {
     if (!isRepeatClick(event)) return false;
-    (event.currentTarget as HTMLElement).blur();
+    if (undoButton) undoButton.nativeElement.focus();
+    else (event.currentTarget as HTMLElement).blur();
     return true;
   }
 

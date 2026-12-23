@@ -428,6 +428,7 @@ kbd {
 }
 
 .result {
+  overflow-wrap: anywhere;
   min-height: 2.25em;
   font-size: var(--wom-text-lg);
   text-align: center;
@@ -517,6 +518,7 @@ kbd {
 
 .command-bar-status {
   min-height: 1.5em;
+  overflow-wrap: anywhere;
 }
 
 .command-bar-status.is-error {
@@ -624,20 +626,24 @@ kbd {
 }
 
 /* As tall as Undo even without it, so the list doesn't move under the pointer when Undo comes and goes. */
-.saved-status {
+.saved-status,
+.undo-status {
   display: flex;
   align-items: center;
   gap: var(--wom-space-3);
   min-height: var(--wom-target);
 }
 
-.saved-status .command-bar-status {
+.saved-status .command-bar-status,
+.undo-status .command-bar-status {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 /* The status row above already leaves room. */
-.saved-list {
+.saved-list,
+.undo-status + .option-list,
+.undo-status + .history-list {
   margin-top: calc(var(--wom-space-2) * -1);
 }

@@ -33,6 +33,12 @@ export class WheelStore {
   private readonly spinDurationState = signal(0);
   private readonly spinningState = signal(false);
   private readonly resultState = signal<string | null>(null);
+  /** The list before the last removal and the list it left behind. In memory only (ADR 0006). */
+  private readonly optionsUndo = signal<{
+    before: readonly string[];
+    after: readonly string[];
+  } | null>(null);
+  private readonly historyUndo = signal<readonly HistoryEntry[] | null>(null);
 
   readonly options = this.optionsState.asReadonly();
   readonly eliminate = this.eliminateState.asReadonly();
@@ -43,6 +49,9 @@ export class WheelStore {
   readonly spinning = this.spinningState.asReadonly();
   readonly result = this.resultState.asReadonly();
   readonly canSpin = computed(() => !this.spinningState() && this.optionsState().length >= 2);
+  // Every change to the options makes a new array, so the undo lapses with the next one.
+  readonly canUndoOptions = computed(() => this.optionsUndo()?.after === this.optionsState());
+  readonly canUndoHistory = computed(() => this.historyUndo() !== null);
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -63,27 +72,51 @@ export class WheelStore {
 
   remove(label: string): void {
     if (this.spinningState()) return;
-    this.optionsState.update((options) => options.filter((option) => option !== label));
+    this.changeUndoably(this.optionsState().filter((option) => option !== label));
     this.persist();
   }
 
   clear(): void {
     if (this.spinningState()) return;
-    this.optionsState.set([]);
+    this.changeUndoably([]);
     this.resultState.set(null);
     this.persist();
   }
 
   clearHistory(): void {
+    if (this.spinningState() || this.historyState().length === 0) return;
+    this.historyUndo.set(this.historyState());
     this.historyState.set([]);
     this.persist();
   }
 
   /** Puts a whole set of options on the wheel. Returns false, changing nothing, while it spins. */
-  replaceOptions(options: readonly string[]): boolean {
+  replaceOptions(options: readonly string[], undoable = false): boolean {
     if (this.spinningState()) return false;
-    this.optionsState.set([...options]);
+    if (undoable) this.changeUndoably([...options]);
+    else this.optionsState.set([...options]);
     this.resultState.set(null);
+    this.persist();
+    return true;
+  }
+
+  /** Puts back the list from before the last removal. False when there is none, or the wheel spins. */
+  undoOptions(): boolean {
+    const undo = this.optionsUndo();
+    if (undo === null || !this.canUndoOptions() || this.spinningState()) return false;
+    // A new array, so that no older undo comes back to life.
+    this.optionsState.set([...undo.before]);
+    this.optionsUndo.set(null);
+    this.persist();
+    return true;
+  }
+
+  /** Puts back the cleared results. False when there are none, or the wheel spins. */
+  undoHistory(): boolean {
+    const history = this.historyUndo();
+    if (history === null || this.spinningState()) return false;
+    this.historyState.set(history);
+    this.historyUndo.set(null);
     this.persist();
     return true;
   }
@@ -128,10 +161,17 @@ export class WheelStore {
     this.resultState.set(label);
     const entry: HistoryEntry = { label, atMs: this.platform.now() };
     this.historyState.update((history) => [entry, ...history].slice(0, MAX_HISTORY));
+    this.historyUndo.set(null);
     if (this.eliminateState()) {
       this.optionsState.update((options) => options.filter((option) => option !== label));
     }
     this.persist();
+  }
+
+  private changeUndoably(options: readonly string[]): void {
+    const before = this.optionsState();
+    this.optionsState.set(options);
+    this.optionsUndo.set({ before, after: options });
   }
 
   private persist(): void {

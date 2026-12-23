@@ -69,17 +69,36 @@
         />
         <span>Misfortune mode: remove the winner after each spin</span>
       </label>
+      <div class="undo-status">
+        <p class="command-bar-status options-status" role="status" aria-live="polite">
+          {{ optionsStatus() }}
+        </p>
+        @if (store.canUndoOptions()) {
+        <button
+          #optionsUndoButton
+          type="button"
+          class="button button-secondary"
+          [disabled]="store.spinning()"
+          (click)="undoOptions($event)"
+          (keydown)="ignoreKeyRepeat($event)"
+        >
+          Undo
+        </button>
+        }
+      </div>
       <ul class="option-list">
         @for (slice of slices(); track slice.label) {
         <li class="option">
           <span class="swatch" [attr.data-color]="slice.colorIndex" aria-hidden="true"></span>
           <span class="option-label">{{ slice.label }}</span>
           <button
+            #removeButton
             type="button"
             class="icon-button"
             [disabled]="store.spinning()"
             [attr.aria-label]="'Remove ' + slice.label"
             (click)="remove(slice.label, $event)"
+            (keydown)="ignoreKeyRepeat($event)"
           >
             <span aria-hidden="true">×</span>
           </button>
@@ -90,10 +109,12 @@
       </ul>
       @if (store.options().length > 0) {
       <button
+        #clearButton
         type="button"
         class="button button-ghost"
         [disabled]="store.spinning()"
         (click)="clear($event)"
+        (keydown)="ignoreKeyRepeat($event)"
       >
         Clear all
       </button>
@@ -104,6 +125,23 @@
 
     <section class="panel" aria-labelledby="wom-history-title">
       <h2 id="wom-history-title" class="panel-title">Recent results</h2>
+      <div class="undo-status">
+        <p class="command-bar-status history-status" role="status" aria-live="polite">
+          {{ historyStatus() }}
+        </p>
+        @if (store.canUndoHistory()) {
+        <button
+          #historyUndoButton
+          type="button"
+          class="button button-secondary"
+          [disabled]="store.spinning()"
+          (click)="undoHistory($event)"
+          (keydown)="ignoreKeyRepeat($event)"
+        >
+          Undo
+        </button>
+        }
+      </div>
       <ol class="history-list">
         @for (entry of store.history(); track $index) {
         <li class="history-item">
@@ -115,7 +153,14 @@
         }
       </ol>
       @if (store.history().length > 0) {
-      <button type="button" class="button button-ghost" (click)="clearHistory($event)">
+      <button
+        #clearHistoryButton
+        type="button"
+        class="button button-ghost"
+        [disabled]="store.spinning()"
+        (click)="clearHistory($event)"
+        (keydown)="ignoreKeyRepeat($event)"
+      >
         Clear history
       </button>
       }

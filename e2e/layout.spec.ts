@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openApp, savedNames, storeWheels, test } from './fixtures';
+import { clearAll, expect, openApp, savedNames, storeWheels, test } from './fixtures';
 
 async function sidewaysOverflow(page: Page): Promise<number> {
   return page.evaluate(
@@ -67,6 +67,26 @@ test.describe('layout', () => {
     await expectTargets(page);
   });
 
+  test('fits the Undo rows, with targets of 44 px', async ({ page }) => {
+    await openApp(page);
+    const input = page.getByLabel('Add options');
+    await input.fill('W'.repeat(40));
+    await input.press('Enter');
+    await page.getByRole('button', { name: 'Spin' }).click();
+    // The added option wins about one spin in seven; put it in the result for certain.
+    await expect(page.locator('.result-label')).toBeVisible();
+    await page.locator('.result-label').evaluate((label) => {
+      label.textContent = 'W'.repeat(40);
+    });
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await page.getByRole('button', { name: 'Clear history' }).click();
+    await page.getByRole('button', { name: `Remove ${'W'.repeat(40)}` }).click();
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(2);
+
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+  });
+
   test('keeps every label between the hub and the rim', async ({ page }) => {
     await openApp(page);
     const measure = () =>
@@ -106,7 +126,7 @@ test.describe('layout', () => {
       '\u{1242b}',
       '\u0b95\u0bbe',
     ].map((char) => char.repeat(18));
-    await page.getByRole('button', { name: 'Clear all' }).click();
+    await clearAll(page);
     await input.fill(rare.join(','));
     await input.press('Enter');
     await expectFit(rare.length);
@@ -131,7 +151,7 @@ test.describe('layout', () => {
       expect(corner).toBeLessThanOrEqual((drawing.width / 200) * 96);
     };
 
-    await page.getByRole('button', { name: 'Clear all' }).click();
+    await clearAll(page);
     await input.fill('W'.repeat(18));
     await input.press('Enter');
     await expectClear();

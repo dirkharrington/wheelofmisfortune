@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, openApp, optionItems, result, test } from './fixtures';
 
 const DEFAULTS = [
@@ -8,6 +9,10 @@ const DEFAULTS = [
   'Clean the bathroom',
   'Buy the snacks',
 ];
+
+function optionsPanel(page: Page) {
+  return page.getByRole('region', { name: /^Options/ });
+}
 
 test.describe('wheel', () => {
   test('shows the default wheel', async ({ page }) => {
@@ -91,9 +96,68 @@ test.describe('wheel', () => {
       // By position, as a real mouse does: something else is under the pointer by the second click.
       await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 30 });
       await expect(optionItems(page)).toHaveCount(DEFAULTS.length - 1);
+      // Focus is on Undo, not on the page: the next Space puts the option back and spins nothing.
+      await expect(optionsPanel(page).getByRole('button', { name: 'Undo' })).toBeFocused();
       await page.keyboard.press('Space');
-      await expect(result(page)).toContainText('Fate has chosen:');
-      await expect(optionItems(page)).toHaveCount(DEFAULTS.length - 1);
+      await expect(optionItems(page)).toHaveCount(DEFAULTS.length);
+      await expect(result(page)).toHaveText('');
+    });
+  }
+
+  test('undoes a removal and Clear all from the keyboard', async ({ page }) => {
+    await openApp(page);
+    const panel = optionsPanel(page);
+    const undo = panel.getByRole('button', { name: 'Undo' });
+    await page.getByRole('button', { name: 'Remove Fold the laundry' }).press('Enter');
+    await expect(undo).toBeFocused();
+    await expect(panel.locator('.options-status')).toHaveText(
+      'Removed "Fold the laundry". You can undo this.',
+    );
+    await page.keyboard.press('Enter');
+    await expect(optionItems(page).locator('.option-label')).toHaveText(DEFAULTS);
+    await expect(page.getByRole('button', { name: 'Remove Fold the laundry' })).toBeFocused();
+
+    await page.getByRole('button', { name: 'Clear all' }).press('Enter');
+    await expect(undo).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(optionItems(page).locator('.option-label')).toHaveText(DEFAULTS);
+    await expect(page.getByRole('button', { name: 'Clear all' })).toBeFocused();
+    await page.reload();
+    await expect(optionItems(page).locator('.option-label')).toHaveText(DEFAULTS);
+  });
+
+  test('undoes Clear history, until the next result', async ({ page }) => {
+    await openApp(page);
+    const panel = page.getByRole('region', { name: 'Recent results' });
+    const undo = panel.getByRole('button', { name: 'Undo' });
+    const clearHistory = page.getByRole('button', { name: 'Clear history' });
+    await page.getByRole('button', { name: 'Spin' }).click();
+    await clearHistory.click();
+    await expect(undo).toBeFocused();
+    await expect(panel.locator('.history-item')).toHaveCount(0);
+    await undo.click();
+    await expect(panel.locator('.history-item')).toHaveCount(1);
+    await expect(clearHistory).toBeFocused();
+
+    await clearHistory.click();
+    await page.getByRole('button', { name: 'Spin' }).click();
+    await expect(panel.locator('.history-item')).toHaveCount(1);
+    await expect(undo).toHaveCount(0);
+  });
+
+  for (const name of ['Clear all', 'Clear history', 'Undo'] as const) {
+    test(`keeps focus off the page after a double-click on ${name}`, async ({ page }) => {
+      await openApp(page);
+      await page.getByRole('button', { name: 'Spin' }).click();
+      if (name === 'Undo') await page.getByRole('button', { name: 'Clear all' }).click();
+      const button = page.getByRole('button', { name });
+      await button.scrollIntoViewIfNeeded();
+      const box = await button.boundingBox();
+      expect(box).not.toBeNull();
+      if (box === null) return;
+      // The button is gone by the second click, which lands on whatever is there now.
+      await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 60 });
+      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BUTTON');
     });
   }
 

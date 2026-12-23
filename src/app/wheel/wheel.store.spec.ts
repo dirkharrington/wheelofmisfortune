@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { indexAtPointer } from '../domain/wheel-geometry';
 import { PLATFORM } from '../platform/platform';
+import { SavedWheelsStore } from '../saved-wheels/saved-wheels.store';
 import { STORAGE_KEY, defaultState, readState, writeState } from '../storage/persisted-state';
 import { FakePlatform } from '../testing/fake-platform';
 import { EXTRA_TURNS, SPIN_MS, WheelStore } from './wheel.store';
@@ -210,5 +211,152 @@ describe('WheelStore', () => {
     platform.flushTimers();
     expect(store.result()).toBeNull();
     expect(platform.storage?.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  describe('undo', () => {
+    function withOptions(input: string): WheelStore {
+      const store = createStore();
+      store.clear();
+      store.add(input);
+      return store;
+    }
+
+    it('puts a removed option back in its place, once', () => {
+      const store = withOptions('a, b, c');
+      expect(store.canUndoOptions()).toBe(false);
+      expect(store.undoOptions()).toBe(false);
+      store.remove('b');
+      expect(store.canUndoOptions()).toBe(true);
+
+      expect(store.undoOptions()).toBe(true);
+      expect(store.options()).toEqual(['a', 'b', 'c']);
+      expect(stored().options).toEqual(['a', 'b', 'c']);
+      expect(store.canUndoOptions()).toBe(false);
+      expect(store.undoOptions()).toBe(false);
+    });
+
+    it('puts a cleared list back in order, without the shown result', () => {
+      const store = withOptions('c, a, b');
+      store.spin();
+      platform.flushTimers();
+      store.clear();
+
+      expect(store.undoOptions()).toBe(true);
+      expect(store.options()).toEqual(['c', 'a', 'b']);
+      expect(store.result()).toBeNull();
+    });
+
+    it('keeps one step: the latest removal', () => {
+      const store = withOptions('a, b, c');
+      store.remove('a');
+      store.remove('b');
+      store.undoOptions();
+      expect(store.options()).toEqual(['b', 'c']);
+      expect(store.canUndoOptions()).toBe(false);
+    });
+
+    it('keeps the list from before an undoable replace only', () => {
+      const store = withOptions('a, b');
+      expect(store.replaceOptions(['x'], true)).toBe(true);
+      expect(store.undoOptions()).toBe(true);
+      expect(store.options()).toEqual(['a', 'b']);
+    });
+
+    it('lapses when the options change in any other way', () => {
+      const store = withOptions('a, b, c');
+      for (const change of [
+        () => store.add('d'),
+        () => store.replaceOptions(['p', 'q', 'r']),
+        () => {
+          store.setEliminate(true);
+          store.spin();
+          platform.flushTimers();
+        },
+      ]) {
+        store.remove(store.options()[0] ?? '');
+        expect(store.canUndoOptions()).toBe(true);
+        change();
+        expect(store.canUndoOptions()).toBe(false);
+        expect(store.undoOptions()).toBe(false);
+      }
+    });
+
+    it('survives a change that leaves the options alone', () => {
+      const store = withOptions('a, b, c');
+      store.remove('a');
+      store.add('b');
+      store.setEliminate(false);
+      store.spin();
+      platform.flushTimers();
+      expect(store.canUndoOptions()).toBe(true);
+    });
+
+    it('is refused while the wheel spins', () => {
+      const store = withOptions('a, b, c');
+      store.spin();
+      platform.flushTimers();
+      store.clearHistory();
+      store.remove('a');
+      store.spin();
+
+      expect(store.undoOptions()).toBe(false);
+      expect(store.undoHistory()).toBe(false);
+      expect(store.options()).toEqual(['b', 'c']);
+    });
+
+    it('puts cleared results back, once', () => {
+      const store = createStore();
+      expect(store.undoHistory()).toBe(false);
+      store.spin();
+      platform.flushTimers();
+      const history = store.history();
+      store.clearHistory();
+      store.clearHistory(); // Nothing left to clear: the first undo stays.
+      expect(store.canUndoHistory()).toBe(true);
+
+      expect(store.undoHistory()).toBe(true);
+      expect(store.history()).toEqual(history);
+      expect(stored().history).toEqual(history);
+      expect(store.canUndoHistory()).toBe(false);
+      expect(store.undoHistory()).toBe(false);
+    });
+
+    it('drops cleared results with the next result', () => {
+      const store = createStore();
+      store.spin();
+      platform.flushTimers();
+      store.clearHistory();
+      store.spin();
+      platform.flushTimers();
+      expect(store.canUndoHistory()).toBe(false);
+      expect(store.history()).toHaveLength(1);
+    });
+
+    it('does not clear the results while spinning', () => {
+      const store = createStore();
+      store.spin();
+      platform.flushTimers();
+      store.spin();
+      store.clearHistory();
+      expect(store.history()).toHaveLength(1);
+      expect(store.canUndoHistory()).toBe(false);
+    });
+
+    it('does not revive the undo of a load', () => {
+      const store = createStore();
+      const saved = TestBed.inject(SavedWheelsStore);
+      store.clear();
+      store.add('x, y');
+      saved.save('Other', false);
+      store.clear();
+      store.add('a, b');
+      saved.load('Other');
+      expect(saved.canUndo()).toBe(true);
+      store.remove('x');
+      expect(saved.canUndo()).toBe(false);
+      store.undoOptions();
+      expect(store.options()).toEqual(['x', 'y']);
+      expect(saved.canUndo()).toBe(false);
+    });
   });
 });
