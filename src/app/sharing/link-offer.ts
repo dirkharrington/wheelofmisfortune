@@ -59,7 +59,8 @@ export class LinkOffer implements OnInit, OnDestroy {
     return options.map(({ label, weight }) => ({
       label,
       weight,
-      percent: Math.round((weight / total) * 100),
+      // Never '0%' for something that can win.
+      chance: weight * 100 < total ? 'under 1%' : `${String(Math.round((weight / total) * 100))}%`,
     }));
   });
 

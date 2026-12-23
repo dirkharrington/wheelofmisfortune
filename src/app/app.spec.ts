@@ -789,6 +789,19 @@ describe('App', () => {
 
     const defaults = () => labelsOf(defaultState().options);
 
+    it('never says that an option which can win has no chance', async () => {
+      const heavy = Array.from({ length: 11 }, (_, i) => ({ label: `o${String(i)}`, weight: 10 }));
+      const wheels = [{ options: [...heavy, { label: 'rare' }] }];
+      const { offer } = await open(
+        LINK_PREFIX +
+          btoa(JSON.stringify({ format: 'wheelofmisfortune', version: 1, wheels })).replace(
+            /=+$/,
+            '',
+          ),
+      );
+      expect(textOf(required(offer()))).toContain('rare (weight 1, under 1% chance)');
+    });
+
     it('is shown with weights and odds, and changes nothing before a click', async () => {
       const fragment =
         LINK_PREFIX +

@@ -115,7 +115,8 @@ Decided after group 3's review, built as pull request 4.3b. It replaces ADR 0004
     - The price is an old copy kept for longer than needed, for someone who still has a sample option and deleted another
       one. It stays on the device and no screen shows it.
     - What can still be lost: the same failure when the person then removed every sample option, and a damaged saved wheel,
-      which the next save drops from `:wheels:v2`. A device can run group 3's version once more after 4.3b is released, so
+      which the next save drops from `:wheels:v2`. If all of `:wheels:v2` is damaged, that save starts a new list, and
+      the next start then deletes the old wheels too. The app no longer shows them by then, as point 11 says. A device can run group 3's version once more after 4.3b is released, so
       the first can still happen then.
     - What can stay for good: a usable old list kept for the samples, and an old key, damaged or not, whose new keys never
       become usable. A damaged old key goes as soon as they are. Clearing the site's data removes everything.
