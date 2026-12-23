@@ -147,7 +147,7 @@ export const LONG_RESULTS = Array.from(
 
 /**
  * What a scanner reads in the code on screen: a screenshot of it, decoded here by another author's decoder. The page
- * reads the pixels itself, because a second tab would put this one in the background.
+ * reads the pixels itself, so no second tab is needed.
  */
 export async function scanCode(page: Page): Promise<string> {
   screenshots.set(page, (screenshots.get(page) ?? 0) + 1);

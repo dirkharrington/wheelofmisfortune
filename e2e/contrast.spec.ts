@@ -157,19 +157,20 @@ test.describe('more contrast', () => {
 });
 
 test.describe('QR code', () => {
-  test('scans in all six themes', async ({ page }) => {
-    await openApp(page);
-    const link = await showCode(page);
-    for (const theme of ['light', 'dark']) {
-      for (const palette of ['classic', 'ocean', 'forest']) {
+  // A test each: WebKit takes several seconds for one scan on a CI runner.
+  for (const theme of ['light', 'dark']) {
+    for (const palette of ['classic', 'ocean', 'forest']) {
+      test(`scans after a change to ${palette} ${theme}`, async ({ page }) => {
+        await openApp(page);
+        const link = await showCode(page);
         await page.getByLabel('Theme').selectOption(theme);
         await page.getByLabel('Colours').selectOption(palette);
         await expect(page.locator('.app')).toHaveAttribute('data-theme', theme);
         await expect(page.locator('.app')).toHaveAttribute('data-palette', palette);
-        expect(await scanCode(page), `${palette} ${theme}`).toBe(link);
-      }
+        expect(await scanCode(page)).toBe(link);
+      });
     }
-  });
+  }
 
   test('scans with more contrast', async ({ page }) => {
     await page.emulateMedia({ contrast: 'more', colorScheme: 'dark' });
