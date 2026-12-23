@@ -6,6 +6,8 @@ import { resultTones } from '../domain/sound';
 import { PLATFORM } from '../platform/platform';
 import { readState } from '../storage/persisted-state';
 import { readSettings } from '../storage/settings-storage';
+import { SHORTCUTS } from '../help/shortcuts';
+import { fakeDialogs } from '../testing/dialog';
 import { FakePlatform, type MemoryStorage } from '../testing/fake-platform';
 import { labelsOf, opts } from '../testing/options';
 import { required, textOf } from '../testing/dom';
@@ -69,6 +71,172 @@ describe('Board', () => {
   beforeEach(() => {
     platform = new FakePlatform();
     document.body.replaceChildren();
+    fakeDialogs();
+  });
+
+  describe('shortcuts help', () => {
+    async function app() {
+      const all = await setup();
+      const button = all.find('.help-button') as HTMLButtonElement;
+      const dialog = all.find('dialog') as HTMLDialogElement;
+      const close = all.find('.help-close') as HTMLButtonElement;
+      const press = async (
+        key: string,
+        target: EventTarget = document.activeElement ?? document.body,
+        more: KeyboardEventInit = {},
+      ) => {
+        const event = new KeyboardEvent('keydown', {
+          key,
+          bubbles: true,
+          cancelable: true,
+          ...more,
+        });
+        target.dispatchEvent(event);
+        await all.fixture.whenStable();
+        return event.defaultPrevented;
+      };
+      return { ...all, button, dialog, close, press };
+    }
+
+    it('opens on "?" and lists every shortcut', async () => {
+      const { dialog, close, press } = await app();
+      expect(dialog.open).toBe(false);
+      expect(await press('?')).toBe(true);
+      expect(dialog.open).toBe(true);
+      expect(document.activeElement).toBe(close);
+      expect([...dialog.querySelectorAll('tbody tr')].map((row) => textOf(row))).toEqual(
+        SHORTCUTS.map(({ key, where, action }) => `${key}${where}${action}`),
+      );
+    });
+
+    it('opens by its button and gives focus back to it, however focus got there', async () => {
+      const { button, dialog, close, click } = await app();
+      await click(button);
+      expect(dialog.open).toBe(true);
+      await click(close);
+      expect(dialog.open).toBe(false);
+      expect(document.activeElement).toBe(button);
+      await click(button, 2);
+      expect(dialog.open).toBe(false);
+    });
+
+    it('gives focus back to where it was', async () => {
+      const { find, press } = await app();
+      const present = find('.present-button');
+      present.focus();
+      await press('?');
+      await press('Escape');
+      expect(document.activeElement).toBe(present);
+    });
+
+    it('goes to its button when what had focus is gone', async () => {
+      const { find, button, press, store, fixture } = await app();
+      const remove = find('.icon-button');
+      remove.focus();
+      await press('?');
+      store.clear();
+      await fixture.whenStable();
+      await press('Escape');
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('leaves "?" typed in a field as text, and ignores it with a modifier or held', async () => {
+      const { find, dialog, press } = await app();
+      for (const selector of ['#wom-option-input', '.theme-picker select']) {
+        expect(await press('?', find(selector))).toBe(false);
+      }
+      for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+        await press('?', document.body, { [modifier]: true });
+      }
+      await press('?', document.body, { repeat: true });
+      expect(dialog.open).toBe(false);
+    });
+
+    it('lets nothing behind it react to Space or "/", and keeps Tab in it', async () => {
+      const { close, store, find, press } = await app();
+      await press('?');
+      expect(await press(' ', document.body)).toBe(true);
+      expect(await press(' ', close)).toBe(false);
+      expect(await press('/', document.body)).toBe(false);
+      expect(await press('?', document.body)).toBe(false);
+      expect(store.spinning()).toBe(false);
+      expect(document.activeElement).not.toBe(find('#wom-option-input'));
+      (document.activeElement as HTMLElement).blur();
+      expect(await press('Tab', close)).toBe(true);
+      expect(document.activeElement).toBe(close);
+      expect(await press('a', close)).toBe(false);
+    });
+
+    it('returns to Spin when the spin it was opened in is over', async () => {
+      const { spin, click, press, finish } = await app();
+      await click(spin);
+      await press('?');
+      await finish();
+      await press('Escape');
+      expect(document.activeElement).toBe(spin);
+    });
+
+    it('follows the browser when it closes it by itself, and not a late word of it', async () => {
+      const { dialog, button, press, click, fixture } = await app();
+      await click(button);
+      dialog.close();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(button);
+      await press('?');
+      dialog.dispatchEvent(new Event('close'));
+      expect(await press('/', document.body)).toBe(false);
+      expect(dialog.open).toBe(true);
+    });
+
+    it("stays closed while a link's question is open, and gives way to one that arrives", async () => {
+      const { dialog, button, press, fixture, find } = await app();
+      await press('?');
+      const link = writeLink(opts('x', 'y'));
+      platform.changeFragment(link.ok ? link.fragment : '');
+      await fixture.whenStable();
+      expect(dialog.open).toBe(false);
+      expect(document.activeElement).toBe(find('#wom-offer-title'));
+      expect(button.disabled).toBe(true);
+      await press('?', document.body);
+      expect(dialog.open).toBe(false);
+    });
+
+    it('closes on Esc in the presenter view and leaves the view alone', async () => {
+      const { find, click, press, dialog } = await app();
+      const present = find('.present-button');
+      await click(present);
+      await press('?');
+      expect(dialog.open).toBe(true);
+      await press('Escape');
+      expect(dialog.open).toBe(false);
+      expect(find('.side').hidden).toBe(true);
+    });
+
+    it('takes the exit when the browser leaves full screen with it open, and keeps the view', async () => {
+      const { find, click, press, dialog, fixture, spin } = await app();
+      await click(find('.present-button'));
+      spin.focus();
+      await press('?');
+      platform.browserLeavesFullScreen();
+      await fixture.whenStable();
+      expect(dialog.open).toBe(false);
+      expect(find('.side').hidden).toBe(true);
+      expect(document.activeElement).toBe(spin);
+      await press('Escape');
+      expect(find('.side').hidden).toBe(false);
+    });
+
+    it('goes to the presenter button when what had focus in the view is gone', async () => {
+      const { find, click, press, spin, store, fixture } = await app();
+      const present = find('.present-button');
+      await click(present);
+      spin.focus();
+      await press('?');
+      store.clear();
+      await fixture.whenStable();
+      await press('Escape');
+      expect(document.activeElement).toBe(present);
+    });
   });
 
   describe('spin length', () => {

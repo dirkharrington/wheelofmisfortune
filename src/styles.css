@@ -22,6 +22,7 @@
   --wom-pointer: #1f1b16;
   --wom-rim: #1f1b16;
   --wom-shadow: 0 1px 2px rgb(31 27 22 / 8%), 0 8px 24px rgb(31 27 22 / 8%);
+  --wom-backdrop: rgb(31 27 22 / 50%);
   color-scheme: light;
 }
 
@@ -41,6 +42,7 @@
   --wom-pointer: #f3ede4;
   --wom-rim: #f3ede4;
   --wom-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 30%);
+  --wom-backdrop: rgb(0 0 0 / 65%);
   color-scheme: dark;
 }
 
@@ -188,6 +190,17 @@ kbd {
 .brand-tagline {
   color: var(--wom-text-muted);
   font-size: var(--wom-text-sm);
+}
+
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wom-space-3);
+}
+
+.help-button {
+  padding: 0;
 }
 
 .theme-picker,
@@ -541,6 +554,63 @@ kbd {
   .confetti {
     display: none;
   }
+}
+
+/* ---- Shortcuts help ---- */
+
+.help {
+  width: min(32rem, 100% - 2 * var(--wom-space-4));
+  max-height: calc(100% - 2 * var(--wom-space-4));
+  overflow-y: auto;
+  padding: var(--wom-space-5);
+  border: 1px solid var(--wom-border);
+  border-radius: var(--wom-radius-md);
+  background: var(--wom-surface);
+  color: var(--wom-text);
+}
+
+.help[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wom-space-4);
+}
+
+.help::backdrop {
+  background: var(--wom-backdrop);
+}
+
+/* Room for the whole list: the rows mustn't be squeezed to fit, the dialog scrolls. */
+.help > * {
+  flex: none;
+}
+
+.help-title {
+  font-size: var(--wom-text-lg);
+  font-weight: var(--wom-weight-bold);
+}
+
+.help-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.help-table th,
+.help-table td {
+  padding: var(--wom-space-2) var(--wom-space-2) var(--wom-space-2) 0;
+  border-bottom: 1px solid var(--wom-border);
+  font-weight: var(--wom-weight-regular);
+  text-align: left;
+  vertical-align: top;
+}
+
+.help-where {
+  display: block;
+  color: var(--wom-text-muted);
+  font-size: var(--wom-text-sm);
+}
+
+.help-close {
+  align-self: flex-end;
 }
 
 /* ---- Buttons ---- */

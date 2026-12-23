@@ -40,21 +40,30 @@ offline, remembers your wheel, and needs no account.
   added or replaced before anything changes.
 - **Wheel links.** Copy a link to the wheel on screen. Whoever opens it sees every option and its odds, and chooses
   before anything changes. Anyone with the link can read the options.
+- **Shortcuts help.** Press <kbd>?</kbd>, or the **?** button, for every key the app knows.
 - **Keyboard first,** and usable on phones down to 360 px wide. Reduced motion skips the spin animation.
 
 ## Keyboard
 
-| Key                                       | Action               |
-| ----------------------------------------- | -------------------- |
-| <kbd>/</kbd>                              | Focus the option bar |
-| <kbd>Enter</kbd> (in the bar)             | Add the option(s)    |
-| <kbd>Esc</kbd> (in the bar)               | Clear the bar        |
-| <kbd>Enter</kbd> (editing an option)      | Save the change      |
-| <kbd>Esc</kbd> (editing an option)        | Cancel the change    |
-| <kbd>Enter</kbd> (in the name field)      | Save or replace      |
-| <kbd>Esc</kbd> (in the name field)        | Clear the name       |
-| <kbd>Space</kbd> (outside fields/buttons) | Spin                 |
-| <kbd>Esc</kbd> (in the presenter view)    | Leave the view       |
+| Key                                           | Action               |
+| --------------------------------------------- | -------------------- |
+| <kbd>?</kbd>                                  | Show these shortcuts |
+| <kbd>/</kbd>                                  | Focus the option bar |
+| <kbd>Space</kbd> (outside fields and buttons) | Spin                 |
+| <kbd>Enter</kbd> (in the bar)                 | Add the option(s)    |
+| <kbd>Esc</kbd> (in the bar)                   | Clear the bar        |
+| <kbd>Enter</kbd> (editing an option)          | Save the change      |
+| <kbd>Esc</kbd> (editing an option)            | Cancel the change    |
+| <kbd>Enter</kbd> (in the name field)          | Save or replace      |
+| <kbd>Esc</kbd> (in the name field)            | Clear the name       |
+| <kbd>Enter</kbd> (renaming a saved wheel)     | Save the new name    |
+| <kbd>Esc</kbd> (renaming a saved wheel)       | Cancel the rename    |
+| <kbd>Esc</kbd> (in the import preview)        | Cancel the import    |
+| <kbd>Esc</kbd> (in the presenter view)        | Leave the view       |
+| <kbd>Esc</kbd> (in this list)                 | Close it             |
+
+"This list" is the shortcuts help, opened by <kbd>?</kbd> or the **?** button at the top. It works in the presenter view
+too. While a shared link's question is open it stays closed, so that it never covers the question.
 
 ## Development
 

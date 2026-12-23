@@ -13,16 +13,31 @@
       <p class="brand-tagline">Let fate decide who does it.</p>
     </div>
   </div>
-  <label class="theme-picker">
-    <span class="theme-picker-label">Theme</span>
-    <select class="select" (change)="onThemeChange($event)">
-      @for (theme of themes; track theme.value) {
-      <option [value]="theme.value" [selected]="settingsStore.settings().theme === theme.value">
-        {{ theme.label }}
-      </option>
-      }
-    </select>
-  </label>
+  <div class="topbar-actions">
+    <label class="theme-picker">
+      <span class="theme-picker-label">Theme</span>
+      <select class="select" (change)="onThemeChange($event)">
+        @for (theme of themes; track theme.value) {
+        <option [value]="theme.value" [selected]="settingsStore.settings().theme === theme.value">
+          {{ theme.label }}
+        </option>
+        }
+      </select>
+    </label>
+    <button
+      #helpButton
+      type="button"
+      class="button button-secondary help-button"
+      aria-label="Keyboard shortcuts"
+      aria-keyshortcuts="?"
+      title="Keyboard shortcuts (?)"
+      [disabled]="linkOffer.open()"
+      (click)="openHelpFrom($event)"
+      (keydown)="ignoreKeyRepeat($event)"
+    >
+      ?
+    </button>
+  </div>
 </header>
 
 <main class="layout" [class.is-presenting]="presenter.on()">
@@ -213,3 +228,5 @@
 <footer class="footer" [hidden]="presenter.on()">
   <p>Works offline. Nothing leaves this device unless you share it.</p>
 </footer>
+
+<wom-shortcuts-help #help (closed)="onHelpClosed()" />

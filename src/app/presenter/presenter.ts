@@ -13,6 +13,7 @@ export class Presenter {
   private leaving = 0;
 
   readonly on = this.state.asReadonly();
+  private takesExit: (() => boolean) | null = null;
 
   constructor() {
     inject(DestroyRef).onDestroy(
@@ -20,6 +21,15 @@ export class Presenter {
         this.changed(full);
       }),
     );
+  }
+
+  /**
+   * Something on top of the view can take the browser's exit from full screen for itself, and the view then stays: the
+   * Esc was meant for it. `takes` answers true when it did.
+   */
+  coverWith(takes: () => boolean): () => boolean {
+    this.takesExit = takes;
+    return takes;
   }
 
   /** Call from a click or key handler, or the browser refuses full screen. */
@@ -47,7 +57,7 @@ export class Presenter {
   private changed(full: boolean): void {
     if (full) {
       if (!this.state()) this.exit();
-    } else if (this.leaving === 0) {
+    } else if (this.leaving === 0 && this.takesExit?.() !== true) {
       // Out of full screen without being asked, as after Esc: the view goes too. While a request of ours is open, the
       // news is about that one, even if the view is on again by now.
       this.leave();

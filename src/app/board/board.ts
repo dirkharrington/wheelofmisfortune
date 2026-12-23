@@ -6,7 +6,9 @@ import {
   afterNextRender,
   afterRenderEffect,
   computed,
+  effect,
   inject,
+  untracked,
   signal,
   viewChild,
 } from '@angular/core';
@@ -15,6 +17,7 @@ import { Confetti } from '../confetti/confetti';
 import { MAX_OPTIONS } from '../domain/options';
 import { Draws } from '../draws/draws';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
+import { ShortcutsHelp } from '../help/shortcuts-help';
 import { OptionList } from '../options/option-list';
 import { Presenter } from '../presenter/presenter';
 import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from '../repeat-click';
@@ -58,6 +61,7 @@ function isWithin(target: EventTarget | null, selector: string): boolean {
     ShareLink,
     Draws,
     Confetti,
+    ShortcutsHelp,
   ],
   templateUrl: './board.html',
   providers: [Presenter],
@@ -79,6 +83,10 @@ export class Board {
   /** What the focus was last moved for. */
   private presented = false;
   private readonly injector = inject(Injector);
+  private readonly help = viewChild.required<ShortcutsHelp>('help');
+  private readonly helpButton = viewChild.required<ElementRef<HTMLButtonElement>>('helpButton');
+  /** Where focus was when the help opened. */
+  private beforeHelp: Element | null = null;
   private readonly commandBar = viewChild.required<CommandBar>('commandBar');
   private readonly linkOffer = viewChild.required<LinkOffer>('linkOffer');
   private readonly optionList = viewChild.required<OptionList>('optionList');
@@ -138,6 +146,13 @@ export class Board {
     else this.presentButton().nativeElement.focus();
   });
 
+  /** The browser's exit from full screen is for the help when that is open. */
+  protected readonly helpTakesExit = this.presenter.coverWith(() => this.help().close());
+  /** A link's question is never covered: the help gives way to one that arrives. */
+  protected readonly yieldToLink = effect(() => {
+    if (this.linkOffer().open()) untracked(() => this.help().close());
+  });
+
   /** To Spin, or to a link's question while one is open: from there Space doesn't spin (ADR 0007). */
   private focusStage(): void {
     if (this.linkOffer().open()) this.linkOffer().focus();
@@ -149,6 +164,30 @@ export class Board {
     const started = this.store.spin();
     if (started) this.linkNews.set('');
     return started;
+  }
+
+  protected openHelpFrom(event: MouseEvent): void {
+    // Safari doesn't focus a clicked button, so the button is named rather than whatever has focus.
+    if (!isRepeatClick(event)) this.openHelp(this.helpButton().nativeElement);
+  }
+
+  private openHelp(from: Element): void {
+    if (this.linkOffer().open()) return;
+    this.beforeHelp = from;
+    this.help().open();
+  }
+
+  /** Back to where focus was. If that is gone, to the button that opens the help, or the view's own in the view. */
+  protected onHelpClosed(): void {
+    const before = this.beforeHelp as HTMLElement;
+    if (this.linkOffer().open()) this.linkOffer().focus();
+    else if (before === this.spinExtra().nativeElement && !this.store.spinning()) this.focusStage();
+    else if (before.isConnected && !before.matches(':disabled') && !before.closest('[hidden]')) {
+      // The page itself can't be given focus; closing the dialog has put it there already.
+      before.focus();
+    } else {
+      (this.presenter.on() ? this.presentButton() : this.helpButton()).nativeElement.focus();
+    }
   }
 
   protected togglePresenter(event: MouseEvent): void {
@@ -301,13 +340,21 @@ export class Board {
 
   /**
    * Space spins, unless a field, button or link has focus. "/" focuses the option bar, unless it would be typed
-   * somewhere. A held Space spins once: with no animation it would empty the wheel in misfortune mode. Neither does anything with a modifier held. Esc leaves the presenter view, and has no other meaning here.
+   * somewhere; "?" opens the shortcuts help on the same terms. A held Space spins once: with no animation it would empty
+   * the wheel in misfortune mode. None of them does anything with a modifier held. Esc leaves the presenter view, and has
+   * no other meaning here. While the help is open nothing behind it reacts.
    */
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key === ' ' && !event.repeat) this.spaceBegan = event.target;
+    if (this.help().isOpen()) {
+      // Not even a scroll of the page behind it.
+      if (event.key === ' ' && !isWithin(event.target, 'button')) event.preventDefault();
+      return;
+    }
     if (event.key === 'Escape') this.presenter.leave();
     // The option bar is hidden while presenting.
-    if (event.key !== ' ' && (event.key !== '/' || this.presenter.on())) return;
+    if (event.key !== ' ' && event.key !== '?' && (event.key !== '/' || this.presenter.on()))
+      return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (isWithin(event.target, event.key === ' ' ? INTERACTIVE : TYPING)) return;
     // With a link's question open, Space only scrolls: what it would spin may be about to change (ADR 0007).
@@ -315,8 +362,10 @@ export class Board {
     event.preventDefault();
     if (event.key === ' ') {
       if (!event.repeat) this.startSpin();
-    } else {
+    } else if (event.key === '/') {
       this.commandBar().focus();
+    } else if (!event.repeat) {
+      this.openHelp(event.target as Element);
     }
   }
 

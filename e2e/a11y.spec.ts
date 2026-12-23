@@ -28,6 +28,14 @@ async function expectNoViolations(page: Page): Promise<void> {
 
 test.describe('accessibility (axe)', () => {
   for (const theme of ['light', 'dark'] as const) {
+    test(`the shortcuts help, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await openApp(page);
+      await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expectNoViolations(page);
+    });
+
     test(`a saved wheel open for renaming, then refused, ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       await openApp(page);
