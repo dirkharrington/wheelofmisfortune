@@ -136,8 +136,8 @@ export function chooseLanguage<L extends string>(preference: 'system' | L, prefe
   // 'system': the first of preferred whose main part is offered, in any case; fallback when there is none
 export function dateLocale(language: string, preferred: readonly string[]): string;
   // The first of preferred with that main part, otherwise language itself
-export function sortLocale(preference: string, language: string, preferred: readonly string[]): string;
-  // 'system': preferred[0], or language when preferred is empty. Otherwise dateLocale(language, preferred)
+export function sortLocale(preference: string, language: string, preferred: readonly string[]): string | undefined;
+  // 'system': undefined, the browser's default, as before 8.3. Otherwise dateLocale(language, preferred)
 
 // src/app/domain/portable.ts (4.4, links in 4.5): the only reader and writer of portable-wheels.schema.json
 export const MAX_FILE_BYTES = 131_072;
@@ -212,7 +212,7 @@ export class I18n {
   readonly t: Signal<Messages>;                         // (8.1)
   readonly language: Signal<Language>;                  // (8.2) what is shown, never 'system'
   readonly dateLocale: Signal<string>;                  // (8.3)
-  readonly sortLocale: Signal<string>;                  // (8.3)
+  readonly sortLocale: Signal<string | undefined>;      // (8.3) undefined = the browser's default
 }
 ```
 

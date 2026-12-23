@@ -70,7 +70,7 @@ alone. Each `.ts` file brings its `.spec.ts`. Nothing runs in parallel: one buil
 |---|---|
 | Every existing spec and end-to-end test | No expected text changes in this pull request. A changed one means that a person would see it |
 | `tests/texts.test.mjs`, templates | No text outside the catalogue. It reads each template with `parseTemplate` from the installed `@angular/compiler`, and fails on a text with a letter, on `aria-label`, `title`, `placeholder` or `alt` with fixed words, and on words inside a binding |
-| `tests/texts.test.mjs`, TypeScript | The same for code outside `src/app/i18n/`, read with the installed `typescript`: a string with two words in a row, or one capitalised word. Exceptions, such as key names and selectors, are listed with their reason. Planted mistakes prove that both halves fire |
+| `tests/texts.test.mjs`, TypeScript | The same for code outside `src/app/i18n/`, read with the installed `typescript`: any string, or fixed piece of a template string, that has a letter in it. Import paths, types and property names don't count. Exceptions, such as key names, selectors and storage keys, are listed with their reason. Planted mistakes prove that both halves fire, the short ones included: `(weight ${n})`, `${n} wheels`, `'on'` and `'off'`, `under 1%` |
 | `tests/shortcuts.test.mjs` | README's table is the help's list, in the same order, with the English texts |
 | `npm run typecheck` | `en.ts` has a text for every `AddError`, `WheelsError` and `PortableError` (`satisfies`), so a new error without one fails |
 
@@ -89,7 +89,7 @@ alone. Each `.ts` file brings its `.spec.ts`. Nothing runs in parallel: one buil
 |---|---|
 | `language.spec.ts` | `chooseLanguage` with made-up lists of offered languages: the first match wins, by main part, `ES-mx` too; no match gives `en`; an explicit choice wins. Both locales, with every row of the table in ADR 0011 |
 | `settings-storage.spec.ts` | `language` survives the round trip. `es` before 8.3, `"fr"` and `3` read as `system`, and stay stored while another setting changes |
-| `old-keys.spec.ts` | An old list is kept beside each Spanish sample. Every sample of every language in `LANGUAGES` is in the list |
+| `old-keys.spec.ts` | An old list is kept beside each Spanish sample. Every sample of every language in `LANGUAGES` is in the list, and so is every sample in the spec's own list of released ones, which only grows |
 | `platform.spec.ts` | Malformed tags are left out, and no list at all gives an empty one. `setPageLanguage` sets `lang` |
 | `i18n.spec.ts`, `app.spec.ts` | A framed page reads the browser's list and not storage. `lang` is set |
 
@@ -146,9 +146,12 @@ None.
 
 ## Review and release
 
-- One devsecops review at the top of the stack, over ADR 0011 and its threat model.
-- If the reader takes a while, 8.1 and 8.2 can be reviewed and merged by themselves.
-- If the reader changes a sample, the new text joins the list in `old-keys.ts`, and the old one stays.
+- **Two landings.** 8.1 and 8.2 land together and are deployed. 8.3 merges only after that, with its own review. ADR 0011 point
+  16 has the reason: an old list could be lost otherwise.
+- Each landing gets one devsecops review at its top commit, over ADR 0011 and its threat model.
+- The reader confirms the six samples before 8.2 if possible. One that changes later joins `old-keys.ts` in a release of its own,
+  before 8.3, and the old one stays.
+- With 8.3 live, never deploy a version before 8.2. Fix forward, or go back to 8.2.
 - Record the new bundle size in 8.1 and 8.3. The estimate is 25 to 35 kB in all; the build fails at 400 kB.
 - Release note: the app follows the browser's language, and the menu changes it.
 

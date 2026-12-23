@@ -9,8 +9,8 @@ order shown. The riskiest is last where possible, so it can be dropped without t
 
 ## Group 8: Spanish (January)
 
-Design: `docs/adr/0011-spanish.md`. Tasks and checks: `docs/plans/group-8.md`. 8.3 waits for a fluent reader; 8.1 and 8.2 can
-land without it.
+Design: `docs/adr/0011-spanish.md`. Tasks and checks: `docs/plans/group-8.md`. 8.1 and 8.2 land first
+and go live. 8.3 follows by itself, after that and after a fluent reader: an old list could be lost otherwise.
 
 | PR | Feature | Size | Done when |
 |---|---|---|---|
@@ -36,7 +36,7 @@ No contract change. The data design for groups 10 to 14 is written at the same t
 | 10.1 | New storage keys, and the move from the old ones | L | Old data loads; an old tab left open can't damage the new data |
 | 10.2 | Up to 200 options (the design settles the number), with a search box in the list | L | The largest wheel spins smoothly on a phone |
 | 10.3 | Files and links, version 2 | M | Version 1 still opens; a wheel that fits version 1 is still written that way |
-| 10.4 | Back up and restore everything in one file | M | A round trip loses nothing; a bad file changes nothing |
+| 10.4 | Back up and restore everything in one file | M | A round trip loses nothing the rules allow; a preview comes first; a bad file changes nothing |
 
 ## Group 11: Fairer turns (April)
 
@@ -58,7 +58,7 @@ No contract change. The data design for groups 10 to 14 is written at the same t
 
 | PR | Feature | Size | Done when |
 |---|---|---|---|
-| 13.1 | Load names from a text or CSV file; repeated names can count as extra entries | M | A preview comes before any change |
+| 13.1 | Load names from a text or CSV file; repeated names can count as extra entries | M | A preview comes before any change; size and rows are limited |
 | 13.2 | Prize draw: named prizes, shown one at a time, with reserves | L | Nobody wins twice unless allowed |
 | 13.3 | Save results as CSV | S | Opens safely in a spreadsheet: a name can't run as a formula |
 
@@ -68,7 +68,7 @@ No contract change. The data design for groups 10 to 14 is written at the same t
 |---|---|---|---|
 | 14.1 | A colour for each option, from tested theme colours only | M | Passes the contrast test in every theme |
 | 14.2 | A title for the wheel, shown in the presenter view | S | Fits at every size |
-| 14.3 | Stream view: only the wheel and the winner, on a see-through or plain background | L | Works as a browser source in OBS |
+| 14.3 | Stream view: only the wheel and the winner, on a see-through or plain background | L | Works as a browser source in OBS, and never loads a wheel unasked |
 
 ## Group 15: Proof of a fair draw (September)
 
@@ -77,7 +77,7 @@ Starts with a trial of two days at most. If it can't be made simple and honest, 
 | PR | Feature | Size | Done when |
 |---|---|---|---|
 | 15.1 | Remove the storage keys that 10.1 replaced | S | Nothing goes before the new keys are stored and usable |
-| 15.2 | A record of a draw, to copy or show as a QR code | L | It fixes the list and the secret number before the draw |
+| 15.2 | A record of a draw, to copy or show as a QR code | L | One fingerprint fixes the list and the secret number before the draw |
 | 15.3 | Check a record in the app | M | A changed list, number or winner is refused |
 
 ## Group 16: Open slot (November)

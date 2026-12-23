@@ -36,8 +36,8 @@
 
 | Design | Questions |
 |---|---|
-| February, groups 10 to 14 | The option limit (200 is the starting point) and how it spins on a phone. What an older tab can do to the new keys. When a file or link needs version 2; one that fits version 1 is still written that way. Whether Safari clears saved data after a week without a visit, and whether that also goes for an installed app. How fairer turns changes the promise in ADR 0003. CSV that can't run as a formula. How the stream view gets its wheel, as OBS keeps its own saved data |
-| September, group 15 | A trial of two days at most. A fingerprint of the list and of a secret number is published before the draw, and both are revealed after it. The organiser could still draw again until they like the result, so the audience must supply part of the number. If that can't be made simple and honest, only 15.1 is built and the time goes to the open slot |
+| February, groups 10 to 14 | The option limit (200 is the starting point) and how it spins on a phone. What an older tab can do to the new keys. When a file or link needs version 2; one that fits version 1 is still written that way. Whether Safari clears saved data after a week without a visit, and whether that also goes for an installed app. How fairer turns changes the promise in ADR 0003. CSV that can't run as a formula. **Reading CSV:** limits on size and rows, and hidden characters. **Restoring:** the file is untrusted, so a preview, Undo and a size limit; and what happens to a label with hidden characters, which a file may not hold (ADR 0007 point 5). **Stream view:** how it gets its wheel, as OBS keeps its own saved data, without loading one unasked (ADR 0007 point 10) or running in another site's frame (ADR 0008). **Old keys:** what a person deletes stays in them, unseen, until they go; so remove them sooner, clear both, or have the owner accept it. Data that only has the `:v1` keys must still move (ADR 0006 point 18) |
+| September, group 15 | A trial of two days at most. One fingerprint over the list together with at least 128 random bits is published before the draw, and both are revealed after it. A fingerprint of the list alone would let anyone test guessed names. The organiser could still draw again until they like the result, so the audience must supply part of the number. What it means when an organiser never reveals. A record shows every name to whoever gets it, and the app must say so. If that can't be made simple and honest, only 15.1 is built and the time goes to the open slot |
 
 ## Upkeep
 
@@ -57,7 +57,7 @@ Windows in high contrast. Nobody has done that yet.
 | Area | Limit |
 |---|---|
 | Size | The build is 286 kB (scripts and styles, uncompressed) and fails at 400 kB. About 10 kB for each group, 25 to 35 for Spanish. That ends close to 400 kB, so June decides: trim, or raise the limit with a reason. Loading parts on demand is blocked by the security policy (ADR 0010) |
-| Saved data | One move. The old keys stay until 15.1. Files and links of version 1 stay readable for good |
+| Saved data | One move. The old keys stay until 15.1, unless February's design removes them sooner. Files and links of version 1 stay readable for good |
 | Checks | Pull request CI under 4 minutes, Firefox and WebKit under 12 |
 | Tests | 100% coverage. Every bug gets a test first |
 | Security | No open Dependabot alert. Both accepted risks are looked at again in June and December |
