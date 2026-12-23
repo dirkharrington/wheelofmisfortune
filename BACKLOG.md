@@ -1,30 +1,15 @@
 # Backlog
 
 Features not built yet, grouped so that each group is one stack of pull requests, one security review and one deploy.
-Work on one group at a time, in this order: 4, then 5 and 6 in either order. Groups 1
-(safety net), 2 (design) and 3 (better options) are done: `docs/plans/groups-3-to-6.md` has the design, files and checks for every row below.
+Work on one group at a time: 5, then 6. Groups 1 (safety net), 2 (design), 3 (better options) and 4 (lists and
+sharing) are done: `docs/plans/groups-3-to-6.md` has the design, files and checks for every row below.
 
 **Size:** S = a few files. M = one area with new tests. L = several areas. Each row is one pull request, stacked in the
 order shown. The riskiest is last where possible, so it can be dropped without touching the rest.
 
-## Group 4: Lists and sharing
-
-Files: `src/app/saved-wheels/`, `src/app/domain/saved-wheel.ts`, `src/app/storage/wheels-storage.ts`, `src/app/command-bar/`.
-
-| PR | Feature | Size | Done when |
-|---|---|---|---|
-| 4.0 | Don't run inside another site's frame; read real globals only in `platform.ts` | S | A page that frames the app gets no wheel and no button; ESLint refuses `window` elsewhere |
-| 4.1 | Paste a list with one option per line | S | Lines and commas both work, all or nothing |
-| 4.2 | Rename and reorder saved wheels | M | Safe with two tabs open |
-| 4.3 | Starter wheels: dinner, chores, yes or no | S | One click to load, with Undo |
-| 4.3b | Never save over a list that couldn't be read; say when changes aren't kept | S | After a failed read nothing is written until a reload; a full storage shows a message |
-| 4.4 | Export and import saved wheels as a file | L | A round trip loses nothing; a file over the size limit is refused before it is parsed; a bad file changes nothing |
-| 4.5 | Share a wheel by link | M | The wheel sits after `#`, so it isn't sent to the server; a link over the size limit is refused before it is parsed; labels follow the usual rules; the visitor confirms before it replaces theirs, and the `#` part is cleared either way |
-| 4.6 | Remove the old copy of people's data from before 3.2a | S | Deleted only by a start that found the new copy already stored and usable; a failed read or a full storage deletes nothing |
-
 ## Group 5: Draws and show
 
-Files: `src/app/wheel/`, `src/app/app.ts` and `app.html`, `src/styles.css`, `src/app/platform/platform.ts`.
+Files: `src/app/wheel/`, `src/app/board/`, `src/styles.css`, `src/app/platform/platform.ts`.
 
 | PR | Feature | Size | Done when |
 |---|---|---|---|
@@ -36,7 +21,7 @@ Files: `src/app/wheel/`, `src/app/app.ts` and `app.html`, `src/styles.css`, `src
 
 ## Group 6: Look and access
 
-Files: `src/styles.css`, `src/app/app.ts` and `app.html`, and the theme setting in `src/app/storage/persisted-state.ts`.
+Files: `src/styles.css`, `src/app/board/`, and the theme setting in `src/app/storage/settings-storage.ts`.
 
 | PR | Feature | Size | Done when |
 |---|---|---|---|
@@ -66,8 +51,7 @@ build, and most reviews logged between 0.09 M and 0.73 M.
 - Deploy once and update the wiki once per stack.
 - Every pull request passes `npm run check` on its own, so it is a safe place to stop. Resume from `.team/progress.md`.
 
-Groups 5 and 6 both change `app.ts`, `app.html` and `styles.css`, so don't run them at the same
-time.
+Groups 5 and 6 both change `src/app/board/` and `styles.css`, so don't run them at the same time.
 
 ## Stacking rules
 
