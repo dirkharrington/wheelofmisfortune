@@ -2,6 +2,7 @@
 
 - Status: **Accepted** (2026-12-21, by the user)
 - Date: 2026-12-21
+- Changed by ADR 0006 (new keys, and the theme in its own) and, from pull request 4.4, by ADR 0007 (the last line)
 
 ## Decision
 

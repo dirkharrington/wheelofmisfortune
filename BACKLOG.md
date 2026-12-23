@@ -1,25 +1,11 @@
 # Backlog
 
 Features not built yet, grouped so that each group is one stack of pull requests, one security review and one deploy.
-Work on one group at a time, in this order: 2, 3, 4, then 5 and 6 in either order. Group 1
-(safety net) is built.
+Work on one group at a time, in this order: 3, 4, then 5 and 6 in either order. Groups 1
+(safety net) and 2 (design) are done: `docs/plans/groups-3-to-6.md` has the design, files and checks for every row below.
 
 **Size:** S = a few files. M = one area with new tests. L = several areas. Each row is one pull request, stacked in the
 order shown. The riskiest is last where possible, so it can be dropped without touching the rest.
-
-## Group 2: Design pass
-
-One architect, one pull request, for every contract and storage decision that groups 3 to 6 need. Builders can't start
-until the contract is on `main`, so one pass replaces several.
-
-- **Option model:** weights and paused options, and whether they need a new storage key. Today's reader resets the whole
-  list if an option isn't plain text. Saved wheels already store options as objects, but an older open tab would drop the
-  weights (ADR 0005).
-- **Portable wheel format:** one format for export, import and links, treated as untrusted input.
-- **Risks and promises that sharing changes:** links, files and the clipboard act outside the browser, so the accepted
-  framing risk (`docs/security/accepted-risks.md`) needs the owner's decision again, and ADR 0004's "never leave the
-  device" needs new wording.
-- **New `Platform` methods:** sound, clipboard, files, full screen and app updates.
 
 ## Group 3: Better options
 
@@ -29,9 +15,10 @@ Files: `src/app/domain/options.ts`, `random.ts` and `wheel-geometry.ts`, `src/ap
 | PR | Feature | Size | Done when |
 |---|---|---|---|
 | 3.1 | Undo for ×, Clear all and Clear history | M | The last one can be undone, as with saved wheels |
-| 3.2 | Weighted options (`dishes x2`), parsed by the option bar | L | Slice size and odds match the weight; saved wheels keep it; existing data still loads |
+| 3.2a | Options stored as objects under new keys, with settings in their own; nothing changes on screen | M | Existing data still loads; an old tab can't damage the new data |
+| 3.2b | Weighted options (`dishes x2`), parsed by the option bar | M | Slice size and odds match the weight; saved wheels keep it |
 | 3.3 | Edit an option in place | M | Same rules and messages as adding |
-| 3.4 | Pause an option without removing it | M | It leaves the wheel but stays in the list |
+| 3.4 | Pause an option without removing it | S | It leaves the wheel but stays in the list |
 | 3.5 | Reorder, shuffle and sort options | M | Works by keyboard and at 360 px |
 
 ## Group 4: Lists and sharing
@@ -41,11 +28,12 @@ After group 3, because the portable format carries weights. Files: `src/app/save
 
 | PR | Feature | Size | Done when |
 |---|---|---|---|
+| 4.0 | Don't run inside another site's frame; read real globals only in `platform.ts`; remove the old storage keys | M | A page that frames the app gets no wheel and no button; a policy test fails on `window` elsewhere |
 | 4.1 | Paste a list with one option per line | S | Lines and commas both work, all or nothing |
 | 4.2 | Rename and reorder saved wheels | M | Safe with two tabs open |
 | 4.3 | Starter wheels: dinner, chores, yes or no | S | One click to load, with Undo |
-| 4.4 | Export and import saved wheels as a file | M | A round trip loses nothing; a file over the size limit is refused before it is parsed; a bad file changes nothing |
-| 4.5 | Share a wheel by link | L | The wheel sits after `#`, so it isn't sent to the server; a link over the size limit is refused before it is parsed; labels follow the usual rules; the visitor confirms before it replaces theirs, and the `#` part is cleared either way |
+| 4.4 | Export and import saved wheels as a file | L | A round trip loses nothing; a file over the size limit is refused before it is parsed; a bad file changes nothing |
+| 4.5 | Share a wheel by link | M | The wheel sits after `#`, so it isn't sent to the server; a link over the size limit is refused before it is parsed; labels follow the usual rules; the visitor confirms before it replaces theirs, and the `#` part is cleared either way |
 
 ## Group 5: Draws and show
 

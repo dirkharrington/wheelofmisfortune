@@ -134,41 +134,60 @@ test('every screen size in CI has both its Playwright projects, and nothing else
   assert.deepEqual(names.sort(), sizes.flatMap((size) => [size, `${size}-animation`]).sort());
 });
 
-/** Lines with a character that changes the direction of text, so code can read differently from what runs. */
-function hiddenDirection(text) {
+/**
+ * Lines with a character that a reader can't see: one that changes the direction of text (Trojan Source), has no width,
+ * or adds a hidden mark to the one before it. Code with one can read differently from what runs.
+ */
+function hiddenCharacters(text) {
+  // By class, so that a character added to Unicode later is covered: control characters but tab and newline, format
+  // characters, line and paragraph separators, everything a font may ignore, and the blank braille pattern.
+  const hidden = /(?![\t\n])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
   return text.split('\n').flatMap((line, index) => {
-    const found = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u.exec(line);
+    const found = hidden.exec(line);
     if (!found) return [];
     const code = found[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
     return [`${index + 1}: U+${code}`];
   });
 }
 
-test('no file hides text-direction characters (Trojan Source, CVE-2021-42574)', () => {
-  // Written as escapes, so this file passes its own check.
-  for (const char of '\u061C\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069') {
-    assert.equal(hiddenDirection(`safe\nif (a) { ${char}\n`).length, 1);
-  }
-  assert.deepEqual(hiddenDirection('caf\u00E9 \u05D0 \u0627 \u{1F3B2}\n'), []);
-
-  const files = execFileSync('git', ['ls-files', '-z'], { cwd: repo, encoding: 'utf8' })
+const gitFiles = (...options) =>
+  execFileSync('git', ['ls-files', '-z', ...options], { cwd: repo })
+    .toString('latin1') // one character for each byte, so a name that isn't UTF-8 survives
     .split('\0')
-    .filter((file) => file !== '');
-  assert.ok(files.includes('tests/policy.test.mjs'), 'git listed no files');
+    .filter((file) => file !== '')
+    .map((file) => Buffer.from(file, 'latin1'));
+
+/** Throws on bytes that aren't UTF-8, which would hide what a compiler that guesses the encoding sees. */
+const utf8 = (bytes) => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+
+test('no file hides characters from the reader (Trojan Source, CVE-2021-42574)', () => {
+  // Written as escapes, so this file passes its own check.
+  const planted =
+    '\0\u061C\u115F\u200B\u200D\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2060\u2066\u2067\u2068\u2069\u3164\uFE0F\uFEFF\uFFA0\u{E0041}\u{E0100}\b\r\u001B\u00AD\u034F\u180B\u206A\u2028\u2029\u2800';
+  for (const char of planted) {
+    assert.equal(hiddenCharacters(`safe\nif (a) { ${char}\n`).length, 1, JSON.stringify(char));
+  }
+  assert.deepEqual(hiddenCharacters('caf\u00E9 \u05D0 \u0627 \u{1F3B2}\n'), []);
+  assert.throws(() => utf8(Buffer.from('\uFEFF\u202E', 'utf16le')));
+
+  const deleted = new Set(gitFiles('--deleted').map((file) => file.toString('latin1')));
+  const files = gitFiles();
+  assert.ok(files.some((file) => file.equals(Buffer.from('tests/policy.test.mjs'))));
   for (const file of files) {
-    assert.deepEqual(hiddenDirection(file), [], `the name of ${JSON.stringify(file)}`);
-    // Every tracked file, whatever its type: a picture that happens to match would show up here and need a decision.
+    const name = utf8(file);
+    assert.deepEqual(hiddenCharacters(name), [], `the name of ${JSON.stringify(name)}`);
+    if (deleted.has(file.toString('latin1'))) continue; // not committed yet, so there is no content to read
+    // Every tracked file, whatever its type. A binary file would fail here and need a decision.
     let text;
     try {
-      text = read(join(repo, file));
+      text = utf8(readFileSync(join(repo, name)));
     } catch (error) {
-      if (error.code === 'ENOENT') continue; // deleted, not committed yet
-      throw error;
+      assert.fail(`${name} can't be read as UTF-8: ${error.message}`);
     }
     assert.deepEqual(
-      hiddenDirection(text),
+      hiddenCharacters(text),
       [],
-      `${file} has hidden text-direction characters; write them as \\u escapes`,
+      `${name} has hidden characters; write them as \\u escapes`,
     );
   }
 });

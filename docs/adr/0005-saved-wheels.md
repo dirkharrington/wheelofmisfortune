@@ -3,6 +3,7 @@
 - Status: **Accepted** (by the user on 2026-12-22)
 - Date: 2026-12-22
 - Extends: ADR 0004 (adds a second `localStorage` key; the first is unchanged)
+- Changed by ADR 0006: weights go to a new key, `wheelofmisfortune:wheels:v2`
 
 ## Context
 
