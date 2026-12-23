@@ -284,6 +284,9 @@ test.describe('wheel', () => {
   test('never switches misfortune mode on by a double-click on an option', async ({ page }) => {
     await openApp(page);
     const box = page.getByLabel('Misfortune mode: remove the winner after each spin');
+    // On a phone, the end of the page leaves the first row above the screen. A taller one keeps it in reach.
+    const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+    if (width < 1024) await page.setViewportSize({ width, height: height + 240 });
     // Removing a row shortens the page. At its end everything then moves down, and the box can land under the pointer.
     for (let up = 0; up <= 40; up += 8) {
       await page.evaluate(() => {
@@ -300,6 +303,7 @@ test.describe('wheel', () => {
         .boundingBox();
       expect(button).not.toBeNull();
       if (button === null) return;
+      expect(button.y).toBeGreaterThanOrEqual(0);
       // The pause lets the page move between the clicks, as it does for a person.
       await page.mouse.dblclick(button.x + button.width / 2, button.y + button.height / 2, {
         delay: 60,

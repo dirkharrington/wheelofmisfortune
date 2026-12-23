@@ -143,8 +143,8 @@ export function parseEdit(
   current: WheelOption,
   existing: readonly WheelOption[],
 ): EditResult {
-  const own = foldKey(current.label);
-  const others = existing.filter((option) => foldKey(option.label) !== own);
+  // By exact label, as the store looks it up: "dishes" from a loaded wheel isn't the "Dishes" being edited.
+  const others = existing.filter((option) => option.label !== current.label);
   if (others.length === existing.length) return { ok: false, error: 'missing' };
   if (input.length > MAX_INPUT_CODE_UNITS) return { ok: false, error: 'input-too-long' };
   const [part, ...more] = typedParts(input);

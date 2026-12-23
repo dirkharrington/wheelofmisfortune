@@ -283,6 +283,8 @@ describe('parseEdit', () => {
 
   it('reports an option that has gone', () => {
     expect(parseEdit('a', current, opts('trash'))).toEqual({ ok: false, error: 'missing' });
+    const otherCase = opts(current.label.toUpperCase());
+    expect(parseEdit('a', current, otherCase)).toEqual({ ok: false, error: 'missing' });
   });
 
   it.each([
