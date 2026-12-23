@@ -57,6 +57,10 @@ export interface Platform {
   playTones(tones: readonly Tone[]): (() => void) | null;
 }
 
+/** A sound no longer than this, such as the chime, goes with nothing on the screen, so it may come a little late. */
+const SHORT_SOUND_MS = 500;
+const LATEST_MS = 2000;
+
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const DARK_SCHEME = '(prefers-color-scheme: dark)';
 
@@ -67,6 +71,12 @@ function safeStorage(win: Window): Storage | null {
     // Reading localStorage throws a SecurityError when the browser blocks storage.
     return null;
   }
+}
+
+/** How much of the tones to leave out when the sound wakes this late: none of a short one, unless its moment is gone. */
+function missed(tones: readonly Tone[], lateMs: number): number {
+  const lengthMs = Math.max(...tones.map((tone) => tone.atMs + tone.durationMs));
+  return lengthMs <= SHORT_SOUND_MS && lateMs <= LATEST_MS ? 0 : lateMs;
 }
 
 /** One oscillator for each tone, fading out so that it doesn't click. What is over by `lateMs` is left out. */
@@ -189,12 +199,13 @@ export function createBrowserPlatform(win: Window): Platform {
           schedule(audio, output, tones, 0);
         } else {
           // A sleeping context's clock stands still, so what is scheduled now would all come late. Wait for it, then
-          // leave out what has already gone by.
+          // leave out what the wheel has already gone past.
           const asked = performance.now();
           audio
             .resume()
             .then(() => {
-              if (!stopped) schedule(audio, output, tones, performance.now() - asked);
+              if (!stopped)
+                schedule(audio, output, tones, missed(tones, performance.now() - asked));
             })
             .catch(() => undefined);
         }

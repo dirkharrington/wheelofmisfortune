@@ -426,6 +426,22 @@ describe('playTones', () => {
     expect(made[1]?.start).toBeCloseTo(10.25);
   });
 
+  it('plays a short sound whole when the context wakes a little late, and not at all when much too late', async () => {
+    // As long as the chime for a result, which is over before Firefox has woken up.
+    const chime = tones.slice(0, 2);
+    const soon = audioWindow('suspended');
+    soon.platform.playTones(chime);
+    await soon.wake(400);
+    expect(soon.made.map(({ start, stop }) => [start, stop])).toEqual([
+      [10, 10.1],
+      [10.2, 10.3],
+    ]);
+    const late = audioWindow('suspended');
+    late.platform.playTones(chime);
+    await late.wake(5000);
+    expect(late.made).toEqual([]);
+  });
+
   it('plays nothing that was stopped while the context was asleep', async () => {
     const { platform, made, wake } = audioWindow('suspended');
     platform.playTones(tones)?.();
