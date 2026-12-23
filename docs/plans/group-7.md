@@ -37,7 +37,8 @@ flowchart LR
 | `wheelofmisfortune:wheels:v2` | Optional `eliminate` on each wheel | None. Absent means "leave the mode alone" |
 
 All of it can be rolled back: an older version still finds 10 results and every wheel. What it changes meanwhile is covered in
-ADR 0010.
+ADR 0010. A rollback that is meant to stay must also remove `wheelofmisfortune:results:v1`, because Clear history in the older
+version doesn't.
 
 ## Frontend tasks
 
@@ -54,7 +55,7 @@ alone. Each `.ts` file brings its `.spec.ts`. Nothing runs in parallel: one buil
 
 | Test | Proves |
 |---|---|
-| `results-storage.spec.ts` | Every row of the table in ADR 0010 point 3. A damaged entry is skipped, the 101st is cut, and text that isn't a list gives none |
+| `results-storage.spec.ts` | Every row of the table in ADR 0010 point 3. When the entry that matches the last of the 10 is damaged, the 90 behind it are still joined. A damaged entry is skipped, the 101st is cut, and text that isn't a list gives none |
 | `persisted-state.spec.ts` | The exact JSON of both keys at 10, 11 and 100 results, and that `:v2` never has more than 10. Each key failing alone gives false, and the other is still written. A throw on either read gives null. `dropStaleResults` removes a key that adds nothing, and keeps one when `:v2`'s history is damaged |
 | `wheel.store.spec.ts` | 101 spins keep 100. Clear removes the results key and empties `:v2`; Undo brings all 100 back to both; the next result ends the undo |
 | `results.spec.ts` in `domain/` | `Dishes` and `dishes` count together under the newer spelling; the order of equal counts |
@@ -73,7 +74,7 @@ alone. Each `.ts` file brings its `.spec.ts`. Nothing runs in parallel: one buil
 |---|---|
 | `wheels-storage.spec.ts` | `eliminate` true and false survive the round trip; absent stays absent; `"yes"` reads as absent and keeps the wheel |
 | `saved-wheel.spec.ts` | `planImport` keeps the mode of a replaced wheel, and calls a wheel that differs only in mode unchanged. `sameWheel` tells absent from false |
-| `saved-wheels.store.spec.ts` | A load sets both with one write. Only the mode differs: the result and the options undo stay, and Undo turns it back. A mode set by hand after a load survives its Undo. Loading the same wheel twice keeps the way back to the first options. Rename, move, delete and replace, and their undos, keep the mode. A mode changed in another tab stops the undo of a replace and of an import |
+| `saved-wheels.store.spec.ts` | A load sets both with one write. Only the mode differs: the result and the options undo stay, and Undo turns it back. A mode set by hand after a load survives its Undo. After a load that changed only the options and one that changed only the mode, one Undo puts back both. Loading the same wheel twice keeps the way back to the first options. Rename, move, delete and replace, and their undos, keep the mode. A mode changed in another tab stops the undo of a replace and of an import |
 | `saved-wheels.spec.ts` | Each message below, with and without a change of mode |
 | `portable.spec.ts` | A wheel with a mode exports the same text as one without |
 | `option-list.spec.ts`, `app.spec.ts` | A starter wheel and a link leave the mode alone |
@@ -88,7 +89,7 @@ alone. Each `.ts` file brings its `.spec.ts`. Nothing runs in parallel: one buil
 | `qr.spec.ts`, against the standard | The error correction codewords of its worked example, and its examples of format and version bits |
 | `qr.spec.ts`, against the `qr` package | The same modules for the shortest and longest text of every version from 1 to 25, and for all 8 masks at versions 1, 7 and 25. 1,273 bytes give version 25; 1,274 give null |
 | `share-link.spec.ts` | The code holds exactly the address that Copy link copies. Too long, nothing to share and hidden characters each give their message. It goes when the options change. Paused options are mentioned |
-| `e2e/sharing.spec.ts` | A screenshot of the code, decoded in Node, is the link. Smallest and version 25, desktop and 360 px. Then the link opens the same wheel. By keyboard, and axe |
+| `e2e/sharing.spec.ts` | A screenshot of the code, decoded in Node, is the link. Smallest and version 25, desktop and 360 px. Then the link opens the same wheel. An open code isn't visible in the presenter view. By keyboard, and axe |
 | `e2e/contrast.spec.ts` | It decodes in all six themes, in forced colours and with more contrast |
 | `e2e/offline.spec.ts` | It shows offline |
 | `tests/policy.test.mjs` | The ink is darker than the ground by at least 7:1 in every theme. Only specs and `e2e/` import `qr` |

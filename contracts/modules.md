@@ -18,8 +18,8 @@
 Changes
 - 3.3.0: group 7 (ADR 0010). Additions only: the results key, `domain/results.ts`, `domain/qr.ts`, `dropStaleResults`,
   `sameWheel`, an optional `eliminate` on `SavedWheel` and `WheelsResult`, and a third, optional argument of `replaceOptions`.
-  `history` holds up to 100 results instead of 10, and a load can change misfortune mode. Nothing a caller passes or reads
-  changes type.
+  Nothing a caller passes or reads changes type. Three things behave differently: `history` holds up to 100 results instead of
+  10, a load can change misfortune mode, and `writeState` is also false when only the results key failed.
 - 3.2.0 (4.4, 4.5): `isShareableLabel` and `isShareableName` list what may be hidden in ADR 0007 point 5 instead of here, and
   every offer from a link pauses its buttons for a second, not only a second one.
 - 3.1.0 (4.4): `isShareableName` and the export error `'hidden-name'` are new, and `isShareableLabel` refuses joiners between
@@ -190,7 +190,7 @@ export function parseState(raw: string | null): PersistedState;
 export function parseOldState(raw: string | null): PersistedState; // (3.2a) option strings become weight 1, not paused, never parsed
 export function readState(storage: Storage | null): PersistedState | null; // (4.3b) null = a read threw; the defaults when storage is null
   // (7.1) history joins both keys by ADR 0010 point 3. parseState and parseOldState still read one value.
-export function writeState(storage: Storage | null, state: PersistedState): boolean; // false = nothing stored
+export function writeState(storage: Storage | null, state: PersistedState): boolean; // false = nothing stored, until 7.1
   // (7.1) STORAGE_KEY with the newest 10, then RESULTS_KEY, which is removed for 10 or fewer. Both are always tried; false =
   // at least one failed.
 export function dropStaleResults(storage: Storage | null): void;   // (7.1) ADR 0010 point 5; on every start, after retireOldKeys
@@ -200,7 +200,8 @@ export function dropStaleResults(storage: Storage | null): void;   // (7.1) ADR 
 export const RESULTS_KEY = 'wheelofmisfortune:results:v1';
 export function parseResults(raw: string | null): HistoryEntry[];  // first 100 valid entries, skips the rest; [] when raw isn't a list of results; never throws
 export function joinResults(recent: readonly HistoryEntry[] | null, stored: readonly HistoryEntry[]): HistoryEntry[];
-  // recent = the history in STORAGE_KEY, null when missing or damaged
+  // recent = the history in the value readState reads (STORAGE_KEY, or OLD_STORAGE_KEY while that is absent), null when missing
+  // or damaged
 
 // src/app/storage/wheels-storage.ts
 export const WHEELS_KEY = 'wheelofmisfortune:wheels:v2';           // (3.2a)
@@ -339,14 +340,16 @@ export class SavedWheelsStore {
   and work on what they read, never on `wheels()`. `wheels()` then shows the stored list, even when the action is refused.
 - When storage can't be read or written they return `'storage'`, change nothing and never write after a failed read.
 - Names are looked up by `foldKey`. `'missing'` means the wheel is no longer stored.
-- `load` changes the options and clears the result. It leaves `eliminate`, `rotation`, `history` and the settings alone. If
+- `load` changes the options and clears the result. It leaves `rotation`, `history` and the settings alone, and until 7.2
+  `eliminate` too. If
   the wheel already holds exactly those options in that order (`sameOptions`), it succeeds and changes nothing: a pending
   undo of a load is kept, and any other pending undo is dropped.
 - (7.2) `save` stores `WheelStore.eliminate()` with the wheel. `load` also sets `eliminate`, if the wheel has one:
   - Options and mode both the same, or the options the same and no stored mode: nothing changes, as above.
-  - Only the mode differs: `setEliminate` alone. The options stay the same array and the result stays. A pending undo of a
-    load keeps its options and the mode from before it, if it had changed one.
-  - The undo puts back the options, and the mode only if the load changed it and it is still what the load set. When the mode
+  - Only the mode differs: `setEliminate` alone. The options stay the same array and the result stays. A pending undo of an
+    earlier load is kept and now covers both loads: it puts back that load's options, and the mode from before the first of
+    them that changed it.
+  - The undo puts back the options, and the mode only if a load it covers changed it and it is still what the last load set. When the mode
     was all that changed, the undo lapses as soon as the mode does.
 - (7.2) `rename`, `move`, and the undos of a delete and a replace keep `eliminate`. The undos of a replace and an import compare
   with `sameWheel`; `mayReplace` is still compared by name and options only.

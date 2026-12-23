@@ -26,11 +26,13 @@ link as a QR code (7.3). The first two touch stored data that an older version m
 | `history` in `:v2` | Results shown |
 |---|---|
 | Fewer than 10 | Those. The list is complete |
-| 10, and the last of them is also in the results key | Those 10, then everything after that entry in the results key, 100 at most |
-| 10, and the last of them isn't there | Those 10 |
+| 10, and at least one of them is also in the results key | Those 10, then everything after the oldest one found there, 100 at most |
+| 10, and none of them is there | Those 10 |
 | Missing or damaged | The results key as it is |
 
-   Entries are the same when name and time are equal. Nothing is sorted by time, so a changed clock does no harm.
+   Entries are the same when name and time are equal. Nothing is sorted by time, so a changed clock does no harm. Any of the 10
+   will do as the match, so that one damaged entry in the results key can't cost the 90 behind it. While `:v2` is absent, the
+   `history` in `:v1` takes its place, as for the rest of the state.
 
 4. When it is unclear whether older results were cleared or only pushed out, they are dropped. Bringing back something a
    person cleared is worse than losing old results.
@@ -47,11 +49,12 @@ What happens in the awkward cases:
 | Case | Result |
 |---|---|
 | First start after the update | The 10 stored results are shown. The new key appears with the 11th |
-| An older tab, or a rollback, adds up to 9 results | They are joined with the older ones; nothing is lost |
+| An older version that started from the current `:v2` adds up to 9 results | They are joined with the older ones; nothing is lost |
+| An older tab that was open all along makes any change | It puts its own, earlier results back in `:v2`. What the new version added since then is lost; results from before that are kept |
 | It adds 10 or more | Only the newest 10 remain |
 | It clears the results | They are gone, and the next start of the new version removes the results key |
 | `:v2` is stored, the results key isn't (storage full) | The warning shows. The next read still joins the two, until 10 more results have failed |
-| The results key is stored, `:v2` isn't | The warning shows. The newest result is missing after a reload |
+| The results key is stored, `:v2` isn't | The warning shows. Every result since `:v2` was last stored is missing after a reload |
 | Clear, and only one key changes | The warning shows. If `:v2` changed, everything is gone at the next start. If it didn't, 10 results come back |
 | Two tabs of the new version | As today: the last to write wins, for both keys. A tab that still shows cleared results stores them again with its next change |
 
@@ -179,3 +182,5 @@ same reader and the same question as any other.
 - The module contract goes to 3.3.0. Everything is an addition for its callers.
 - A later limit above 100 needs care: this version would cut the list to 100 with its next change.
 - A wheel keeps its mode only in the browser it was saved in.
+- If 7.1 is rolled back for good, Clear history in the older version leaves up to 100 results in the results key, where no screen
+  shows them. The release that rolls it back must remove that key.
