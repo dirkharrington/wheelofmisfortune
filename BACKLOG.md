@@ -1,22 +1,11 @@
 # Backlog
 
 Features not built yet, grouped so that each group is one stack of pull requests, one security review and one deploy.
-Groups 1 (safety net), 2 (design), 3 (better options), 4 (lists and sharing) and 5 (draws and show) are done. Group 6
-is next: `docs/plans/groups-3-to-6.md` has the design, files and checks for every row below.
+Groups 1 to 6 are done: safety net, design, better options, lists and sharing, draws and show, look and access. What is
+left is under "Later" and isn't grouped or designed yet.
 
 **Size:** S = a few files. M = one area with new tests. L = several areas. Each row is one pull request, stacked in the
 order shown. The riskiest is last where possible, so it can be dropped without touching the rest.
-
-## Group 6: Look and access
-
-Files: `src/styles.css`, `src/app/board/`, and the theme setting in `src/app/storage/settings-storage.ts`.
-
-| PR | Feature | Size | Done when |
-|---|---|---|---|
-| 6.1 | Keyboard shortcuts help, opened with `?` | S | Lists every shortcut; focus returns on close |
-| 6.2 | Update prompt (`SwUpdate.versionUpdates`) so a new version doesn't have to wait for the next visit | M | Never reloads during a spin; dismissing it still updates on the next visit |
-| 6.3 | High-contrast support | M | Slices stay distinct in forced-colours mode |
-| 6.4 | Extra colour themes | M | Every theme passes the contrast test in light and dark |
 
 ## Later
 
