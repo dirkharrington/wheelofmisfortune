@@ -10,6 +10,7 @@ const nodeGlobals = {
   Buffer: 'readonly',
   AbortSignal: 'readonly',
   Response: 'readonly',
+  TextDecoder: 'readonly',
   fetch: 'readonly',
 };
 
@@ -59,6 +60,11 @@ export default tseslint.config(
         {
           selector: "MemberExpression[property.name='innerHTML']",
           message: 'Do not write innerHTML; bind text instead.',
+        },
+        {
+          selector: "ImportExpression:not([source.type='Literal'])",
+          message:
+            'Import a fixed address only: Trusted Types does not cover import() (docs/security/csp.md).',
         },
       ],
       'no-eval': 'error',

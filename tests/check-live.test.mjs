@@ -14,6 +14,7 @@ function build(t) {
   t.after(() => rmSync(folder, { recursive: true }));
   mkdirSync(join(folder, 'icons'));
   for (const [path, text] of Object.entries(FILES)) writeFileSync(join(folder, path), text);
+  writeFileSync(join(folder, '.nojekyll'), ''); // the Pages upload leaves it out, so the check must too
   return digestFolder(folder);
 }
 

@@ -1,6 +1,8 @@
 // Checks that the live site serves exactly the build that CI checked. Node built-ins only.
 //   node scripts/check-live.mjs digest dist   prints `digests={"index.html":"<sha256>",...}` for $GITHUB_OUTPUT
 //   DIGESTS='{...}' node scripts/check-live.mjs check https://example.test/app/
+// It doesn't notice an extra file on the site or a wrong content type. Files whose name starts with a dot are left out,
+// because the Pages upload leaves them out too.
 // The functions are exported so tests/check-live.test.mjs can prove that each kind of difference is found.
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -15,6 +17,12 @@ export function digestFolder(folder) {
   const files = readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name))
+    .filter(
+      (file) =>
+        !relative(folder, file)
+          .split(sep)
+          .some((part) => part.startsWith('.')),
+    )
     .sort();
   return Object.fromEntries(
     files.map((file) => [relative(folder, file).split(sep).join('/'), sha256(readFileSync(file))]),
@@ -35,9 +43,9 @@ async function problemWith(url, expected, get) {
 
 /**
  * Returns a list of differences between the site and the digests; empty when they match. Files that differ are tried
- * again, because a new version can take a moment to reach every server.
+ * again for 11 minutes: GitHub Pages lets its cache keep a file for 10, whatever the query, if a deploy doesn't clear it.
  */
-export async function checkLive(base, digests, { get = fetch, tries = 13, waitMs = 10_000 } = {}) {
+export async function checkLive(base, digests, { get = fetch, tries = 45, waitMs = 15_000 } = {}) {
   if (!digests['index.html']) return ['no digest for index.html, so there is nothing to compare'];
   let left = [['', digests['index.html']], ...Object.entries(digests)];
   let problems = [];
@@ -45,10 +53,7 @@ export async function checkLive(base, digests, { get = fetch, tries = 13, waitMs
     if (attempt > 1) await sleep(waitMs);
     const results = await Promise.all(
       left.map(async ([path, digest]) => {
-        const url = new URL(path, base);
-        // A new query for each version, so that no cache answers with an old copy.
-        url.searchParams.set('sha256', digest.slice(0, 12));
-        return [path, digest, await problemWith(url, digest, get)];
+        return [path, digest, await problemWith(new URL(path, base), digest, get)];
       }),
     );
     const failed = results.filter(([, , problem]) => problem !== null);
