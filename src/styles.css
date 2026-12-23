@@ -75,6 +75,9 @@
   --wom-text-md: 1rem;
   --wom-text-lg: 1.25rem;
   --wom-text-xl: 1.75rem;
+  /* The presenter view, read from across a room. */
+  --wom-text-present: clamp(1.5rem, 2.5vw, 2rem);
+  --wom-text-present-result: clamp(2rem, 5vw, 4rem);
   --wom-weight-regular: 400;
   --wom-weight-bold: 650;
   --wom-line: 1.5;
@@ -109,6 +112,11 @@ body {
   min-height: 100dvh;
   background: var(--wom-bg);
   color: var(--wom-text);
+}
+
+/* Whatever else sets a display, hidden means gone: from the screen, the Tab order and screen readers. */
+[hidden] {
+  display: none !important;
 }
 
 h1,
@@ -252,6 +260,69 @@ kbd {
 .stage-wheel {
   display: block;
   width: var(--wom-wheel-size);
+}
+
+.stage-controls,
+.stage-settings {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wom-space-4);
+  max-width: 100%;
+}
+
+.stage-settings {
+  flex-flow: row wrap;
+  justify-content: center;
+}
+
+.present-button {
+  align-self: center;
+}
+
+/* ---- Presenter view: the wheel beside its controls on a wide screen, above them on a narrow one ---- */
+
+.layout.is-presenting {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  max-width: none;
+}
+
+.is-presenting .stage {
+  flex-flow: row wrap;
+  justify-content: center;
+  position: static;
+}
+
+.is-presenting .stage-wheel {
+  width: min(100%, calc(100vh - 4rem));
+}
+
+@media (min-width: 64rem) {
+  .is-presenting .stage-wheel {
+    width: min(100%, 60vw, calc(100vh - 4rem));
+  }
+}
+
+.is-presenting .stage-controls {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.is-presenting .spin-button {
+  min-height: 4.5rem;
+  font-size: var(--wom-text-present);
+}
+
+.is-presenting .result {
+  max-width: 100%;
+  font-size: var(--wom-text-present);
+}
+
+.is-presenting .result-label {
+  display: block;
+  font-size: var(--wom-text-present-result);
+  line-height: 1.2;
 }
 
 .side {

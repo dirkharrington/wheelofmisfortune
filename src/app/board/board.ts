@@ -15,6 +15,7 @@ import { MAX_OPTIONS } from '../domain/options';
 import { Draws } from '../draws/draws';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { OptionList } from '../options/option-list';
+import { Presenter } from '../presenter/presenter';
 import { dropRepeatClick, ignoreRepeatClick, isRepeatClick } from '../repeat-click';
 import { SaveWarning } from '../save-warning/save-warning';
 import { LinkOffer } from '../sharing/link-offer';
@@ -48,6 +49,7 @@ function isWithin(target: EventTarget | null, selector: string): boolean {
   selector: 'wom-board',
   imports: [Wheel, CommandBar, OptionList, SavedWheels, SaveWarning, LinkOffer, ShareLink, Draws],
   templateUrl: './board.html',
+  providers: [Presenter],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'board',
@@ -59,6 +61,11 @@ function isWithin(target: EventTarget | null, selector: string): boolean {
 export class Board {
   protected readonly store = inject(WheelStore);
   protected readonly settingsStore = inject(SettingsStore);
+  protected readonly presenter = inject(Presenter);
+  private readonly presentButton =
+    viewChild.required<ElementRef<HTMLButtonElement>>('presentButton');
+  /** What the focus was last moved for. */
+  private presented = false;
   private readonly injector = inject(Injector);
   private readonly commandBar = viewChild.required<CommandBar>('commandBar');
   private readonly linkOffer = viewChild.required<LinkOffer>('linkOffer');
@@ -106,6 +113,22 @@ export class Board {
       button.focus({ preventScroll: true });
     }
   });
+
+  /** Into the view, focus goes to Spin; out of it, however that happened, back to the button that opened it. */
+  protected readonly viewFocus = afterRenderEffect(() => {
+    const on = this.presenter.on();
+    if (on === this.presented) return;
+    this.presented = on;
+    const spin = this.spinButton().nativeElement;
+    if (on && !spin.disabled) spin.focus({ preventScroll: true });
+    else this.presentButton().nativeElement.focus();
+  });
+
+  protected togglePresenter(event: MouseEvent): void {
+    if (isRepeatClick(event)) return;
+    if (this.presenter.on()) this.presenter.leave();
+    else this.presenter.enter();
+  }
 
   /** With reduced motion a spin ends at once, so the button is ready again before the second click. */
   protected spin(event: MouseEvent): void {
@@ -186,8 +209,9 @@ export class Board {
     afterNextRender(
       () => {
         const button = this.spinButton().nativeElement;
-        if (button.disabled) this.commandBar().focus();
-        else button.focus({ preventScroll: true });
+        if (!button.disabled) button.focus({ preventScroll: true });
+        else if (this.presenter.on()) this.presentButton().nativeElement.focus();
+        else this.commandBar().focus();
       },
       { injector: this.injector },
     );
@@ -232,10 +256,12 @@ export class Board {
 
   /**
    * Space spins, unless a field, button or link has focus. "/" focuses the option bar, unless it would be typed
-   * somewhere. Neither does anything with a modifier held.
+   * somewhere. Neither does anything with a modifier held. Esc leaves the presenter view, and has no other meaning here.
    */
   protected onKeydown(event: KeyboardEvent): void {
-    if (event.key !== ' ' && event.key !== '/') return;
+    if (event.key === 'Escape') this.presenter.leave();
+    // The option bar is hidden while presenting.
+    if (event.key !== ' ' && (event.key !== '/' || this.presenter.on())) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (isWithin(event.target, event.key === ' ' ? INTERACTIVE : TYPING)) return;
     // With a link's question open, Space only scrolls: what it would spin may be about to change (ADR 0007).

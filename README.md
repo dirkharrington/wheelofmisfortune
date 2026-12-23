@@ -19,6 +19,8 @@ offline, remembers your wheel, and needs no account.
   exactly its weight out of the total. The animation only shows the result; it doesn't decide it.
 - **Spin length and skip.** Choose None, Short, Normal or Long under the wheel. While it turns, Skip ends the spin at
   once on the winner already drawn. Reduced motion skips the animation whatever is chosen.
+- **Presenter view.** The wheel, Spin, Skip and the result, large, and full screen where the browser allows it. Leave
+  with its button or <kbd>Esc</kbd>.
 - **Saved wheels.** Name the current wheel, keep up to 10, and load one with a click. The last load, replace or delete
   can be undone until you reload the page; undoing a load also ends when you change the options.
 - **Edit in place.** Rename an option or change its weight where it is in the list.
@@ -50,6 +52,7 @@ offline, remembers your wheel, and needs no account.
 | <kbd>Enter</kbd> (in the name field)      | Save or replace      |
 | <kbd>Esc</kbd> (in the name field)        | Clear the name       |
 | <kbd>Space</kbd> (outside fields/buttons) | Spin                 |
+| <kbd>Esc</kbd> (in the presenter view)    | Leave the view       |
 
 ## Development
 

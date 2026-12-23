@@ -9,7 +9,7 @@ async function sidewaysOverflow(page: Page): Promise<number> {
 
 async function expectTargets(page: Page): Promise<void> {
   const targets = page.locator(
-    'button:visible, select:visible, input[type="text"]:visible, label.toggle',
+    'button:visible, select:visible, input[type="text"]:visible, label.toggle:visible',
   );
   const count = await targets.count();
   expect(count).toBeGreaterThan(0);
@@ -58,6 +58,32 @@ test.describe('layout', () => {
     await page.locator('.spin-button').click();
     await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
     expect(await top()).toBe(before);
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+  });
+
+  test('shows the presenter view large, without scrolling sideways', async ({ page, isMobile }) => {
+    await openApp(page);
+    await clearAll(page);
+    const bar = page.getByLabel('Add options');
+    await bar.fill(`${'W'.repeat(40)}, ${'M'.repeat(40)}`);
+    await bar.press('Enter');
+    await page.getByRole('button', { name: 'Presenter view' }).click();
+    await page.getByRole('button', { name: 'Spin', exact: true }).click();
+    const label = page.locator('.result-label');
+    await expect(label).toBeVisible();
+    await expect(page.locator('.side')).toBeHidden();
+
+    const size = await label.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    expect(size).toBeGreaterThanOrEqual(isMobile ? 32 : 60);
+    const wheel = await page.locator('wom-wheel').boundingBox();
+    expect(wheel?.width ?? 0).toBeGreaterThanOrEqual(isMobile ? 300 : 650);
+    if (!isMobile) {
+      // Wheel and result are on the screen together.
+      const result = await page.locator('.result').boundingBox();
+      expect((result?.y ?? 0) + (result?.height ?? 0)).toBeLessThanOrEqual(800);
+      expect((wheel?.y ?? 0) + (wheel?.height ?? 0)).toBeLessThanOrEqual(800);
+    }
     expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
     await expectTargets(page);
   });

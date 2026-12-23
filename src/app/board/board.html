@@ -1,4 +1,4 @@
-<header class="topbar">
+<header class="topbar" [hidden]="presenter.on()">
   <div class="brand">
     <svg class="brand-mark" viewBox="-16 -16 32 32" aria-hidden="true">
       <circle class="brand-mark-rim" r="15" />
@@ -25,7 +25,7 @@
   </label>
 </header>
 
-<main class="layout">
+<main class="layout" [class.is-presenting]="presenter.on()">
   <wom-link-offer #linkOffer (answered)="onLinkAnswered($event)" />
 
   <section class="stage" aria-labelledby="wom-stage-title">
@@ -36,51 +36,68 @@
       [rotation]="store.rotation()"
       [durationMs]="store.spinDurationMs()"
     />
-    <button
-      #spinButton
-      type="button"
-      class="button button-primary spin-button"
-      [disabled]="!store.canSpin()"
-      (click)="spin($event)"
-      (keydown)="ignoreKeyRepeat($event)"
-    >
-      @if (store.spinning()) { Spinning… } @else { Spin }
-    </button>
-    <div #spinExtra class="spin-extra" tabindex="-1" role="group" aria-label="Spin controls">
-      <p class="spin-hint" [class.is-hidden]="skippable()">Or press <kbd>Space</kbd>.</p>
+    <div class="stage-controls">
       <button
+        #spinButton
         type="button"
-        class="button button-secondary skip-button"
-        [class.is-hidden]="!skippable()"
-        (click)="skip($event)"
+        class="button button-primary spin-button"
+        [disabled]="!store.canSpin()"
+        (click)="spin($event)"
         (keydown)="ignoreKeyRepeat($event)"
       >
-        Skip
+        @if (store.spinning()) { Spinning… } @else { Spin }
       </button>
-    </div>
-    <p class="result" role="status" aria-live="polite">
-      @if (store.result(); as result) { Fate has chosen:
-      <strong class="result-label">{{ result }}</strong>
-      } @else if (store.active().length < 2) { @if (store.active().length < store.options().length)
-      { Spinning needs two options that aren't paused. Resume or add some. } @else { Add at least
-      two options to spin. } }
-    </p>
-    <label class="spin-length">
-      <span>Spin length</span>
-      <select class="select" (change)="onSpinLengthChange($event)">
-        @for (length of spinLengths; track length.value) {
-        <option
-          [value]="length.value"
-          [selected]="settingsStore.settings().spinLength === length.value"
+      <div #spinExtra class="spin-extra" tabindex="-1" role="group" aria-label="Spin controls">
+        <p class="spin-hint" [class.is-hidden]="skippable()">Or press <kbd>Space</kbd>.</p>
+        <button
+          type="button"
+          class="button button-secondary skip-button"
+          [class.is-hidden]="!skippable()"
+          (click)="skip($event)"
+          (keydown)="ignoreKeyRepeat($event)"
         >
-          {{ length.label }}
-        </option>
-        }
-      </select>
-    </label>
+          Skip
+        </button>
+      </div>
+      <p class="result" role="status" aria-live="polite">
+        @if (store.result(); as result) { Fate has chosen:
+        <strong class="result-label">{{ result }}</strong>
+        } @else if (store.active().length < 2) { @if (store.active().length <
+        store.options().length) { Spinning needs two options that aren't paused. Resume or add some.
+        } @else { Add at least two options to spin. } }
+      </p>
+      @if (presenter.on()) {
+      <!-- The one in the options panel is hidden with the panel. -->
+      <wom-save-warning />
+      }
+      <div class="stage-settings">
+        <label class="spin-length">
+          <span>Spin length</span>
+          <select class="select" (change)="onSpinLengthChange($event)">
+            @for (length of spinLengths; track length.value) {
+            <option
+              [value]="length.value"
+              [selected]="settingsStore.settings().spinLength === length.value"
+            >
+              {{ length.label }}
+            </option>
+            }
+          </select>
+        </label>
+        <button
+          #presentButton
+          type="button"
+          class="button button-ghost present-button"
+          (click)="togglePresenter($event)"
+          (keydown)="ignoreKeyRepeat($event)"
+        >
+          @if (presenter.on()) { Leave presenter view } @else { Presenter view }
+        </button>
+      </div>
+    </div>
   </section>
 
-  <div class="side">
+  <div class="side" [hidden]="presenter.on()">
     <section class="panel" aria-labelledby="wom-options-title">
       <h2 id="wom-options-title" class="panel-title">
         Options <span class="panel-count">{{ store.options().length }} / {{ maxOptions }}</span>
@@ -151,6 +168,6 @@
   </div>
 </main>
 
-<footer class="footer">
+<footer class="footer" [hidden]="presenter.on()">
   <p>Works offline. Nothing leaves this device unless you share it.</p>
 </footer>

@@ -138,6 +138,60 @@ export class FakePlatform implements Platform {
     });
   }
 
+  /** Whether the pretend browser is full screen. Held requests wait for releaseFullScreen(). */
+  fullScreen = false;
+  fullScreenRefused = false;
+  fullScreenHeld = false;
+  readonly fullScreenCalls: boolean[] = [];
+  private heldFullScreen: (() => void)[] = [];
+  private readonly fullScreenListeners = new Set<(on: boolean) => void>();
+
+  setFullScreen(on: boolean): Promise<boolean> {
+    this.fullScreenCalls.push(on);
+    const apply = () => {
+      if (this.fullScreenRefused) return false;
+      if (this.fullScreen !== on) {
+        this.fullScreen = on;
+        this.announceFullScreen(on);
+      }
+      return true;
+    };
+    // As in a browser: there is nothing to wait for when there is no full screen to leave.
+    const nothingToDo = !on && !this.fullScreen && this.heldFullScreen.length === 0;
+    if (!this.fullScreenHeld || nothingToDo) return Promise.resolve(apply());
+    return new Promise((resolve) => {
+      this.heldFullScreen.push(() => {
+        resolve(apply());
+      });
+    });
+  }
+
+  /** Answers every held request, in the order they were made. */
+  releaseFullScreen(): void {
+    for (const answer of this.heldFullScreen.splice(0)) answer();
+  }
+
+  announceFullScreen(on: boolean): void {
+    for (const listener of this.fullScreenListeners) listener(on);
+  }
+
+  /** As when someone presses Esc and the browser keeps the key to itself. */
+  browserLeavesFullScreen(): void {
+    this.fullScreen = false;
+    this.announceFullScreen(false);
+  }
+
+  onFullScreenChange(listener: (on: boolean) => void): () => void {
+    this.fullScreenListeners.add(listener);
+    return () => {
+      this.fullScreenListeners.delete(listener);
+    };
+  }
+
+  get fullScreenListenerCount(): number {
+    return this.fullScreenListeners.size;
+  }
+
   readTextFile(): Promise<FileText> {
     return Promise.resolve(this.fileText);
   }

@@ -36,6 +36,10 @@ export interface Platform {
   clearFragment(): boolean;
   /** Calls the listener when only the `#` part changes; returns a function that unsubscribes. */
   onFragmentChange(listener: () => void): () => void;
+  /** Call from a click or key handler to enter. False when the browser can't or won't. */
+  setFullScreen(on: boolean): Promise<boolean>;
+  /** Calls the listener with whether the page is full screen now; returns a function that unsubscribes. */
+  onFullScreenChange(listener: (on: boolean) => void): () => void;
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -114,6 +118,27 @@ export function createBrowserPlatform(win: Window): Platform {
       win.addEventListener('hashchange', listener);
       return () => {
         win.removeEventListener('hashchange', listener);
+      };
+    },
+    setFullScreen: async (on) => {
+      const { document } = win as Window & typeof globalThis;
+      try {
+        // Asked for before any await, so that it still counts as the click's doing.
+        if (on) await document.documentElement.requestFullscreen();
+        else if (document.fullscreenElement) await document.exitFullscreen();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    onFullScreenChange: (listener) => {
+      const { document } = win as Window & typeof globalThis;
+      const changed = () => {
+        listener(Boolean(document.fullscreenElement));
+      };
+      document.addEventListener('fullscreenchange', changed);
+      return () => {
+        document.removeEventListener('fullscreenchange', changed);
       };
     },
     readTextFile: async (file, maxBytes) => {

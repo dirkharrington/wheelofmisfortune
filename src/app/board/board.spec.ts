@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { appConfig } from '../app.config';
+import { writeLink } from '../domain/portable';
 import { PLATFORM } from '../platform/platform';
 import { readState } from '../storage/persisted-state';
 import { readSettings } from '../storage/settings-storage';
-import { FakePlatform } from '../testing/fake-platform';
+import { FakePlatform, type MemoryStorage } from '../testing/fake-platform';
+import { labelsOf, opts } from '../testing/options';
 import { required, textOf } from '../testing/dom';
 import { WheelStore } from '../wheel/wheel.store';
 import { Board } from './board';
@@ -241,6 +243,140 @@ describe('Board', () => {
       const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 2 });
       find('.result').dispatchEvent(press);
       expect(press.defaultPrevented).toBe(true);
+    });
+  });
+
+  describe('presenter view', () => {
+    async function presenting(before?: (app: Awaited<ReturnType<typeof setup>>) => void) {
+      const app = await setup();
+      before?.(app);
+      const present = app.find('.present-button') as HTMLButtonElement;
+      present.focus();
+      await app.click(present);
+      const hidden = (selector: string) => app.find(selector).hidden;
+      const press = async (key: string, target: EventTarget = document.body) => {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        await app.fixture.whenStable();
+        return event.defaultPrevented;
+      };
+      return { ...app, present, hidden, press };
+    }
+
+    it('hides everything but the stage, and gives focus to Spin', async () => {
+      const { present, hidden, spin, host } = await presenting();
+      expect(textOf(present)).toBe('Leave presenter view');
+      for (const part of ['.topbar', '.side', '.footer']) expect(hidden(part)).toBe(true);
+      expect(host.querySelector('.layout')?.classList).toContain('is-presenting');
+      expect(spin.closest('[hidden]')).toBeNull();
+      expect(document.activeElement).toBe(spin);
+      expect(platform.fullScreen).toBe(true);
+    });
+
+    it('keeps what is typed and open in the panels', async () => {
+      const { find, click, present, hidden } = await presenting((app) => {
+        const bar = app.find('#wom-option-input') as HTMLInputElement;
+        bar.value = 'half typed';
+        app.find('.option button').click();
+      });
+      await click(present);
+      expect(textOf(present)).toBe('Presenter view');
+      expect(hidden('.side')).toBe(false);
+      expect((find('#wom-option-input') as HTMLInputElement).value).toBe('half typed');
+      expect(find('.option-edit input')).not.toBeNull();
+      expect(document.activeElement).toBe(present);
+    });
+
+    it.each(['Escape', 'the browser'])(
+      'leaves by %s, and gives focus back to its button',
+      async (way) => {
+        const { press, present, hidden, fixture } = await presenting();
+        if (way === 'Escape') await press('Escape');
+        else platform.browserLeavesFullScreen();
+        await fixture.whenStable();
+        expect(hidden('.side')).toBe(false);
+        expect(document.activeElement).toBe(present);
+        expect(platform.fullScreen).toBe(false);
+      },
+    );
+
+    it('works when full screen is refused', async () => {
+      platform.fullScreenRefused = true;
+      const { hidden, press, spin } = await presenting();
+      expect(hidden('.side')).toBe(true);
+      expect(document.activeElement).toBe(spin);
+      await press('Escape');
+      expect(hidden('.side')).toBe(false);
+    });
+
+    it('spins on Space, announces the result once, and leaves "/" alone', async () => {
+      const { press, store, host, finish, find } = await presenting();
+      expect(await press('/')).toBe(false);
+      expect(document.activeElement).not.toBe(find('#wom-option-input'));
+      expect(await press(' ')).toBe(true);
+      expect(store.spinning()).toBe(true);
+      await finish();
+      const announced = [...host.querySelectorAll('[role="status"]')].filter((region) =>
+        region.textContent.includes('Fate has chosen'),
+      );
+      expect(announced).toHaveLength(1);
+    });
+
+    it('gives focus to its button when the wheel cannot spin, and says why', async () => {
+      const { present, find, spin } = await presenting(({ store }) => {
+        store.clear();
+      });
+      expect(spin.disabled).toBe(true);
+      expect(document.activeElement).toBe(present);
+      expect(textOf(find('.stage .result'))).toBe('Add at least two options to spin.');
+    });
+
+    it('shows the save warning in the view', async () => {
+      (platform.storage as MemoryStorage).failWrites = true;
+      const { find, store, fixture, host, click, present } = await presenting();
+      store.add('a');
+      await fixture.whenStable();
+      expect(textOf(find('.stage wom-save-warning'))).toBe(
+        "Changes can't be saved: this browser's storage is blocked or full.",
+      );
+      await click(present);
+      expect(host.querySelector('.stage wom-save-warning')).toBeNull();
+    });
+
+    it('shows a link that arrives, changes nothing until answered, and keeps focus in view', async () => {
+      const { find, store, fixture, click, finish, hidden, host, spin } = await presenting();
+      const before = store.options();
+      const link = writeLink(opts('x', 'y'));
+      platform.changeFragment(link.ok ? link.fragment : '');
+      await fixture.whenStable();
+      const offer = find('wom-link-offer');
+      expect(offer.closest('[hidden]')).toBeNull();
+      expect(document.activeElement).toBe(find('#wom-offer-title'));
+      expect(hidden('.side')).toBe(true);
+      expect(store.options()).toBe(before);
+      await finish();
+      await click(find('.link-offer .button-secondary'));
+      expect(labelsOf(store.options())).toEqual(['x', 'y']);
+      expect(document.activeElement).toBe(spin);
+      expect(host.querySelector('.link-offer')).toBeNull();
+    });
+
+    it('keeps focus off the hidden bar when a link is answered and the wheel cannot spin', async () => {
+      const { find, fixture, click, finish, present } = await presenting(({ store }) => {
+        store.clear();
+      });
+      const link = writeLink(opts('x', 'y'));
+      platform.changeFragment(link.ok ? link.fragment : '');
+      await fixture.whenStable();
+      await finish();
+      await click(find('.link-offer .button-ghost'));
+      expect(document.activeElement).toBe(present);
+    });
+
+    it('ignores the second click of a double-click', async () => {
+      const { present, click, hidden } = await presenting();
+      await click(present, 2);
+      expect(hidden('.side')).toBe(true);
     });
   });
 });

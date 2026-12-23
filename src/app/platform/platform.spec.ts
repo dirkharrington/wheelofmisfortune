@@ -245,3 +245,50 @@ describe('links and the clipboard', () => {
     expect(removeEventListener).toHaveBeenCalledWith('hashchange', listener);
   });
 });
+
+describe('full screen', () => {
+  function screenWindow() {
+    const document = {
+      fullscreenElement: null as object | null,
+      documentElement: { requestFullscreen: vi.fn(() => Promise.resolve()) },
+      exitFullscreen: vi.fn(() => Promise.resolve()),
+      addEventListener: vi.fn<(type: string, listener: () => void) => void>(),
+      removeEventListener: vi.fn(),
+    };
+    const platform = createBrowserPlatform({ document } as unknown as Window);
+    return { platform, document };
+  }
+
+  it('asks for the whole page, and leaves only when there is something to leave', async () => {
+    const { platform, document } = screenWindow();
+    await expect(platform.setFullScreen(true)).resolves.toBe(true);
+    expect(document.documentElement.requestFullscreen).toHaveBeenCalledOnce();
+    await expect(platform.setFullScreen(false)).resolves.toBe(true);
+    expect(document.exitFullscreen).not.toHaveBeenCalled();
+    document.fullscreenElement = document.documentElement;
+    await expect(platform.setFullScreen(false)).resolves.toBe(true);
+    expect(document.exitFullscreen).toHaveBeenCalledOnce();
+  });
+
+  it('answers false when the browser refuses, or has no full screen at all', async () => {
+    const { platform, document } = screenWindow();
+    document.documentElement.requestFullscreen.mockRejectedValueOnce(new TypeError('no'));
+    await expect(platform.setFullScreen(true)).resolves.toBe(false);
+    Object.assign(document, { documentElement: {} });
+    await expect(platform.setFullScreen(true)).resolves.toBe(false);
+  });
+
+  it('reports each change with where the page is now, until unsubscribed', () => {
+    const { platform, document } = screenWindow();
+    const listener = vi.fn();
+    const unsubscribe = platform.onFullScreenChange(listener);
+    const [type, changed] = document.addEventListener.mock.calls[0] ?? [];
+    expect(type).toBe('fullscreenchange');
+    changed?.();
+    document.fullscreenElement = document.documentElement;
+    changed?.();
+    expect(listener.mock.calls).toEqual([[false], [true]]);
+    unsubscribe();
+    expect(document.removeEventListener).toHaveBeenCalledWith('fullscreenchange', changed);
+  });
+});
