@@ -65,6 +65,7 @@ function isWithin(target: EventTarget | null, selector: string): boolean {
   host: {
     class: 'board',
     '(document:keydown)': 'onKeydown($event)',
+    '(document:keyup)': 'onKeyup($event)',
     '(document:mousedown)': 'onMousedown($event)',
     '(document:click)': 'onClick($event)',
   },
@@ -89,6 +90,8 @@ export class Board {
     viewChild<ElementRef<HTMLButtonElement>>('clearHistoryButton');
   /** How the last link was answered, for the presenter view. */
   protected readonly linkNews = signal('');
+  /** Where the Space that is down began. */
+  private spaceBegan: EventTarget | null = null;
   private readonly historyOutcome = signal<Status | null>(null);
   private readonly timeFormat = new Intl.DateTimeFormat(undefined, {
     hour: 'numeric',
@@ -141,6 +144,13 @@ export class Board {
     else this.spinButton().nativeElement.focus({ preventScroll: true });
   }
 
+  /** The line about a link stays until the wheel is spun. */
+  private startSpin(): boolean {
+    const started = this.store.spin();
+    if (started) this.linkNews.set('');
+    return started;
+  }
+
   protected togglePresenter(event: MouseEvent): void {
     if (isRepeatClick(event)) return;
     if (this.presenter.on()) this.presenter.leave();
@@ -152,7 +162,7 @@ export class Board {
 
   /** With reduced motion a spin ends at once, so the button is ready again before the second click. */
   protected spin(event: MouseEvent): void {
-    if (!isRepeatClick(event) && this.store.spin()) this.holdFocus();
+    if (!isRepeatClick(event) && this.startSpin()) this.holdFocus();
   }
 
   protected skip(event: MouseEvent): void {
@@ -294,6 +304,7 @@ export class Board {
    * somewhere. A held Space spins once: with no animation it would empty the wheel in misfortune mode. Neither does anything with a modifier held. Esc leaves the presenter view, and has no other meaning here.
    */
   protected onKeydown(event: KeyboardEvent): void {
+    if (event.key === ' ' && !event.repeat) this.spaceBegan = event.target;
     if (event.key === 'Escape') this.presenter.leave();
     // The option bar is hidden while presenting.
     if (event.key !== ' ' && (event.key !== '/' || this.presenter.on())) return;
@@ -303,9 +314,19 @@ export class Board {
     if (event.key === ' ' && this.linkOffer().open()) return;
     event.preventDefault();
     if (event.key === ' ') {
-      if (!event.repeat) this.store.spin();
+      if (!event.repeat) this.startSpin();
     } else {
       this.commandBar().focus();
     }
+  }
+
+  /**
+   * A button is pressed when Space is released on it. Focus can move to one while Space is down, as to Spin when the
+   * wheel stops, and a press that began elsewhere must not count: it would spin again.
+   */
+  protected onKeyup(event: KeyboardEvent): void {
+    if (event.key !== ' ') return;
+    if (event.target !== this.spaceBegan) event.preventDefault();
+    this.spaceBegan = null;
   }
 }

@@ -85,6 +85,26 @@ test.describe('wheel animation', () => {
     await expect(page.locator('.history-item')).toHaveCount(2);
   });
 
+  test('spins no second time for a Space held until the wheel has stopped', async ({ page }) => {
+    await openApp(page, { reducedMotion: false });
+    await page.getByLabel('Spin length').selectOption('short');
+    const spin = page.locator('.spin-button');
+    await spin.click();
+    await expect(page.getByRole('group', { name: 'Spin controls' })).toBeFocused();
+    await page.keyboard.down('Space');
+    await expect(spin).toBeFocused({ timeout: 10_000 });
+    // A held key repeats, and the repeats go to whatever has focus by now.
+    await page.keyboard.down('Space');
+    await page.keyboard.up('Space');
+    // Time for a spin that shouldn't happen to show itself: it would take the focus back off Spin.
+    await page.waitForTimeout(300);
+    await expect(spin).toBeFocused();
+    await expect(page.locator('.history-item')).toHaveCount(1);
+    // A press that begins on the button still works.
+    await page.keyboard.press('Space');
+    await expect(page.locator('.history-item')).toHaveCount(2, { timeout: 10_000 });
+  });
+
   test('removes the skipped winner once in misfortune mode, keeping focus off the page', async ({
     page,
   }) => {

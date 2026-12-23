@@ -298,6 +298,29 @@ describe('Board', () => {
     expect(store.options()).toHaveLength(before - 1);
   });
 
+  it('lets a Space press count only on the button where it began', async () => {
+    const { find, spin, extra } = await setup();
+    const press = (target: HTMLElement, type: 'keydown' | 'keyup', repeat = false) => {
+      const event = new KeyboardEvent(type, { key: ' ', repeat, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    press(extra, 'keydown');
+    // Focus has moved to Spin, which gets the repeats and the release.
+    press(spin, 'keydown', true);
+    expect(press(spin, 'keyup')).toBe(true);
+    const present = find('.present-button');
+    press(spin, 'keydown');
+    expect(press(present, 'keyup')).toBe(true);
+    press(spin, 'keydown');
+    expect(press(spin, 'keyup')).toBe(false);
+    // A release with no press before it counts for nothing either.
+    expect(press(spin, 'keyup')).toBe(true);
+    const enter = new KeyboardEvent('keyup', { key: 'Enter', bubbles: true, cancelable: true });
+    spin.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
+  });
+
   describe('presenter view', () => {
     async function presenting(before?: (app: Awaited<ReturnType<typeof setup>>) => void) {
       const app = await setup();
@@ -431,6 +454,24 @@ describe('Board', () => {
       await click(present);
       expect(news()).toBe('');
     });
+
+    it.each(['Space', 'the button'])(
+      "drops the line about a link's answer on a spin by %s",
+      async (way) => {
+        const { find, fixture, click, finish, press, spin } = await presenting();
+        const link = writeLink(opts('x', 'y'));
+        platform.changeFragment(link.ok ? link.fragment : '');
+        await fixture.whenStable();
+        await finish();
+        await click(find('.link-offer .button-ghost'));
+        if (way === 'Space') await press(' ');
+        else await click(spin);
+        // Another press while the wheel turns starts nothing.
+        await press(' ');
+        await finish();
+        expect(textOf(find('.stage-news'))).toBe('');
+      },
+    );
 
     it('keeps focus off the hidden bar when a link is answered and the wheel cannot spin', async () => {
       const { find, fixture, click, finish, present } = await presenting(({ store }) => {
