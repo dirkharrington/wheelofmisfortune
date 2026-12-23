@@ -12,7 +12,9 @@ import {
 } from '../storage/persisted-state';
 import { required } from '../testing/dom';
 import { FakePlatform, MemoryStorage } from '../testing/fake-platform';
-import { EXTRA_TURNS, SPIN_MS, WheelStore } from './wheel.store';
+import { SPIN_LENGTHS_MS } from '../domain/settings';
+import { SettingsStore } from '../settings/settings.store';
+import { EXTRA_TURNS, WheelStore } from './wheel.store';
 import { labelsOf, opts } from '../testing/options';
 
 describe('WheelStore', () => {
@@ -98,10 +100,10 @@ describe('WheelStore', () => {
     expect(store.spin()).toBe(true);
     expect(store.spinning()).toBe(true);
     expect(store.canSpin()).toBe(false);
-    expect(store.spinDurationMs()).toBe(SPIN_MS);
+    expect(store.spinDurationMs()).toBe(SPIN_LENGTHS_MS.normal);
     expect(store.rotation()).toBeGreaterThanOrEqual(EXTRA_TURNS * 360);
     expect(indexAtPointer(store.rotation(), [1, 1, 1, 1])).toBe(2);
-    expect(platform.timers.map((t) => t.delayMs)).toEqual([SPIN_MS]);
+    expect(platform.timers.map((t) => t.delayMs)).toEqual([SPIN_LENGTHS_MS.normal]);
     expect(store.result()).toBeNull();
 
     platform.flushTimers();
@@ -145,6 +147,88 @@ describe('WheelStore', () => {
     store.spin();
     expect(store.spinDurationMs()).toBe(0);
     expect(platform.timers.map((t) => t.delayMs)).toEqual([0]);
+  });
+
+  describe('spin length', () => {
+    it.each(['none', 'short', 'normal', 'long'] as const)('turns for the chosen %s', (length) => {
+      const store = createStore();
+      TestBed.inject(SettingsStore).set({ spinLength: length });
+      store.spin();
+      expect(store.spinDurationMs()).toBe(SPIN_LENGTHS_MS[length]);
+      expect(platform.timers.map((t) => t.delayMs)).toEqual([SPIN_LENGTHS_MS[length]]);
+    });
+
+    it('is zero with reduced motion whatever is chosen', () => {
+      platform.reducedMotion = true;
+      const store = createStore();
+      TestBed.inject(SettingsStore).set({ spinLength: 'long' });
+      store.spin();
+      expect(store.spinDurationMs()).toBe(0);
+      expect(platform.timers.map((t) => t.delayMs)).toEqual([0]);
+    });
+
+    it('applies a change during a spin to the next one only', () => {
+      const store = createStore();
+      store.spin();
+      const rotation = store.rotation();
+      TestBed.inject(SettingsStore).set({ spinLength: 'short' });
+      expect(store.spinDurationMs()).toBe(SPIN_LENGTHS_MS.normal);
+      expect(store.rotation()).toBe(rotation);
+      expect(platform.timers).toHaveLength(1);
+      platform.flushTimers();
+      store.spin();
+      expect(store.spinDurationMs()).toBe(SPIN_LENGTHS_MS.short);
+    });
+  });
+
+  describe('skipping a spin', () => {
+    function spinToC(): WheelStore {
+      const store = createStore();
+      store.clear();
+      store.add('a, b, c, d');
+      store.setEliminate(true);
+      // randomIndex(4) takes 6 % 4 = 2, so c.
+      platform.randomValues = [6, 500];
+      platform.nowMs = 9;
+      store.spin();
+      return store;
+    }
+
+    it('ends on the winner already drawn, once, and the timer never fires again', () => {
+      const store = spinToC();
+      const rotation = store.rotation();
+      // Anything drawn now would be another option.
+      platform.randomValues = [1, 0];
+
+      expect(store.skipSpin()).toBe(true);
+      expect(store.spinning()).toBe(false);
+      expect(store.spinDurationMs()).toBe(0);
+      expect(store.rotation()).toBe(rotation);
+      expect(store.result()).toBe('c');
+      expect(store.history()).toEqual([{ label: 'c', atMs: 9 }]);
+      expect(labelsOf(store.options())).toEqual(['a', 'b', 'd']);
+      expect(stored().history).toEqual([{ label: 'c', atMs: 9 }]);
+      expect(platform.timers.map((t) => t.cancelled)).toEqual([true]);
+
+      platform.flushTimers();
+      expect(store.history()).toHaveLength(1);
+      expect(labelsOf(store.options())).toEqual(['a', 'b', 'd']);
+    });
+
+    it('does nothing when the wheel is not spinning', () => {
+      const store = spinToC();
+      store.skipSpin();
+      expect(store.skipSpin()).toBe(false);
+      expect(store.history()).toHaveLength(1);
+      expect(labelsOf(store.options())).toEqual(['a', 'b', 'd']);
+    });
+
+    it('lets the next spin animate again', () => {
+      const store = spinToC();
+      store.skipSpin();
+      store.spin();
+      expect(store.spinDurationMs()).toBe(SPIN_LENGTHS_MS.normal);
+    });
   });
 
   it('keeps the newest results, at most 10', () => {

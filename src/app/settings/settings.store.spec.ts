@@ -20,21 +20,21 @@ describe('SettingsStore', () => {
   });
 
   it('starts from what is stored, without writing', () => {
-    expect(create().settings()).toEqual({ theme: 'system' });
+    expect(create().settings()).toEqual({ theme: 'system', spinLength: 'normal' });
     expect(storage.getItem(SETTINGS_KEY)).toBeNull();
   });
 
   it('shows and stores a change', () => {
     const store = create();
     store.set({ theme: 'dark' });
-    expect(store.settings()).toEqual({ theme: 'dark' });
-    expect(readSettings(storage)).toEqual({ theme: 'dark' });
+    expect(store.settings()).toEqual({ theme: 'dark', spinLength: 'normal' });
+    expect(readSettings(storage)).toEqual({ theme: 'dark', spinLength: 'normal' });
   });
 
   it('shows a change that cannot be stored', () => {
     const store = create();
     storage.failWrites = true;
     store.set({ theme: 'light' });
-    expect(store.settings()).toEqual({ theme: 'light' });
+    expect(store.settings()).toEqual({ theme: 'light', spinLength: 'normal' });
   });
 });

@@ -1,7 +1,18 @@
 export type ThemePreference = 'system' | 'light' | 'dark';
 
+export type SpinLength = 'none' | 'short' | 'normal' | 'long';
+
+/** How long a spin animates (ms). Reduced motion means 0 whatever is chosen. */
+export const SPIN_LENGTHS_MS: Readonly<Record<SpinLength, number>> = {
+  none: 0,
+  short: 2000,
+  normal: 4200,
+  long: 8000,
+};
+
 export interface Settings {
   readonly theme: ThemePreference;
+  readonly spinLength: SpinLength;
 }
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'system' };
+export const DEFAULT_SETTINGS: Settings = { theme: 'system', spinLength: 'normal' };

@@ -4,6 +4,7 @@ import {
   type ElementRef,
   Injector,
   afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   signal,
@@ -57,6 +58,7 @@ export class Board {
   private readonly linkOffer = viewChild.required<LinkOffer>('linkOffer');
   private readonly optionList = viewChild.required<OptionList>('optionList');
   private readonly spinButton = viewChild.required<ElementRef<HTMLButtonElement>>('spinButton');
+  private readonly spinExtra = viewChild.required<ElementRef<HTMLElement>>('spinExtra');
   private readonly historyUndoButton =
     viewChild<ElementRef<HTMLButtonElement>>('historyUndoButton');
   private readonly clearHistoryButton =
@@ -75,13 +77,45 @@ export class Board {
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ] as const;
+  protected readonly spinLengths = [
+    { value: 'none', label: 'None' },
+    { value: 'short', label: 'Short' },
+    { value: 'normal', label: 'Normal' },
+    { value: 'long', label: 'Long' },
+  ] as const;
+  /** A spin with no animation is over before it could be skipped. */
+  protected readonly skippable = computed(
+    () => this.store.spinning() && this.store.spinDurationMs() > 0,
+  );
   protected readonly historyStatus = computed(() => {
     const outcome = this.historyOutcome();
     return outcome?.of === this.store.history() ? outcome.text : '';
   });
+  /** Once the wheel has stopped, focus held during the spin goes back to Spin, unless that can't be pressed. */
+  protected readonly returnFocus = afterRenderEffect(() => {
+    if (this.store.spinning()) return;
+    const held = this.spinExtra().nativeElement;
+    const button = this.spinButton().nativeElement;
+    if (held.contains(held.ownerDocument.activeElement) && !button.disabled) {
+      button.focus({ preventScroll: true });
+    }
+  });
+
   /** With reduced motion a spin ends at once, so the button is ready again before the second click. */
   protected spin(event: MouseEvent): void {
-    if (!isRepeatClick(event)) this.store.spin();
+    if (!isRepeatClick(event) && this.store.spin()) this.holdFocus();
+  }
+
+  protected skip(event: MouseEvent): void {
+    if (!isRepeatClick(event) && this.store.skipSpin()) this.holdFocus();
+  }
+
+  /**
+   * Spin is disabled while the wheel turns, and Skip goes away when it stops; either would drop focus onto the page. It
+   * waits beside Skip, not on it, so that pressing the same key again doesn't skip.
+   */
+  private holdFocus(): void {
+    this.spinExtra().nativeElement.focus({ preventScroll: true });
   }
 
   protected clearHistory(event: MouseEvent): void {
@@ -109,7 +143,7 @@ export class Board {
     if (
       isRepeatClick(event) &&
       focused !== event.target &&
-      focused?.matches('button, .option-edit input')
+      focused?.matches('button, .option-edit input, .spin-extra')
     ) {
       event.preventDefault();
     }
@@ -161,6 +195,12 @@ export class Board {
     const value = (event.target as HTMLSelectElement).value;
     const theme = this.themes.find((choice) => choice.value === value)?.value;
     if (theme) this.settingsStore.set({ theme });
+  }
+
+  protected onSpinLengthChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const spinLength = this.spinLengths.find((choice) => choice.value === value)?.value;
+    if (spinLength) this.settingsStore.set({ spinLength });
   }
 
   protected onEliminateChange(event: Event): void {

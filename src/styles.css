@@ -182,7 +182,8 @@ kbd {
   font-size: var(--wom-text-sm);
 }
 
-.theme-picker {
+.theme-picker,
+.spin-length {
   display: flex;
   align-items: center;
   gap: var(--wom-space-2);
@@ -323,6 +324,11 @@ kbd {
   transition-timing-function: var(--wom-spin-easing);
 }
 
+/* A skip: changing only the duration would leave a running transition running. */
+.wheel-rotor.is-still {
+  transition-property: none;
+}
+
 .slice {
   stroke: var(--wom-slice-stroke);
   stroke-width: 0.75;
@@ -450,6 +456,23 @@ kbd {
 .spin-hint {
   color: var(--wom-text-muted);
   font-size: var(--wom-text-sm);
+}
+
+/* The hint and Skip share one place, so nothing below moves when a spin starts or ends. */
+.spin-extra {
+  display: grid;
+  place-items: center;
+  min-width: 12rem;
+  min-height: var(--wom-target);
+  border-radius: var(--wom-radius-pill);
+}
+
+.spin-extra > * {
+  grid-area: 1 / 1;
+}
+
+.spin-extra > .is-hidden {
+  visibility: hidden;
 }
 
 .result {

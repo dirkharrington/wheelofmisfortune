@@ -28,6 +28,14 @@ describe('Wheel', () => {
     );
   });
 
+  it('turns the transition off, not only to zero, when there is no time to take', async () => {
+    const still = await render(['a', 'b'], 0, 0);
+    expect(still.querySelector('.wheel-rotor')?.classList).toContain('is-still');
+    TestBed.resetTestingModule();
+    const turning = await render(['a', 'b'], 90, 4200);
+    expect(turning.querySelector('.wheel-rotor')?.classList).not.toContain('is-still');
+  });
+
   it('shrinks only the labels that would not fit', async () => {
     const element = await render(['Dishes', 'Take out the trash', 'Laundry']);
     const sizes = [...element.querySelectorAll('text.slice-label')].map((label) =>

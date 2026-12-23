@@ -13,6 +13,8 @@ offline, remembers your wheel, and needs no account.
   ending as part of the name, add `x1`: `Model x2 x1` is an option called `Model x2`.
 - **Fair spins.** The winner is drawn with `crypto.getRandomValues` and rejection sampling, so every option's chance is
   exactly its weight out of the total. The animation only shows the result; it doesn't decide it.
+- **Spin length and skip.** Choose None, Short, Normal or Long under the wheel. While it turns, Skip ends the spin at
+  once on the winner already drawn. Reduced motion skips the animation whatever is chosen.
 - **Saved wheels.** Name the current wheel, keep up to 10, and load one with a click. The last load, replace or delete
   can be undone until you reload the page; undoing a load also ends when you change the options.
 - **Edit in place.** Rename an option or change its weight where it is in the list.

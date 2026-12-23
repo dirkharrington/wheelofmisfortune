@@ -49,6 +49,19 @@ test.describe('layout', () => {
     await expectTargets(page);
   });
 
+  test('keeps Skip a 44 px target in the place of the hint', async ({ page }) => {
+    await openApp(page, { reducedMotion: false });
+    await page.getByLabel('Spin length').selectOption('long');
+    const top = async () => (await page.locator('.result').boundingBox())?.y;
+    await page.locator('.spin-button').scrollIntoViewIfNeeded();
+    const before = await top();
+    await page.locator('.spin-button').click();
+    await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+    expect(await top()).toBe(before);
+    expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+    await expectTargets(page);
+  });
+
   test('fits ten saved wheels with the longest names', async ({ page }) => {
     await openApp(page);
     // Unbroken wide letters are the worst case for wrapping.

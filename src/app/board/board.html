@@ -46,7 +46,18 @@
     >
       @if (store.spinning()) { Spinning… } @else { Spin }
     </button>
-    <p class="spin-hint">Or press <kbd>Space</kbd>.</p>
+    <div #spinExtra class="spin-extra" tabindex="-1" role="group" aria-label="Spin controls">
+      <p class="spin-hint" [class.is-hidden]="skippable()">Or press <kbd>Space</kbd>.</p>
+      <button
+        type="button"
+        class="button button-secondary skip-button"
+        [class.is-hidden]="!skippable()"
+        (click)="skip($event)"
+        (keydown)="ignoreKeyRepeat($event)"
+      >
+        Skip
+      </button>
+    </div>
     <p class="result" role="status" aria-live="polite">
       @if (store.result(); as result) { Fate has chosen:
       <strong class="result-label">{{ result }}</strong>
@@ -54,6 +65,19 @@
       { Spinning needs two options that aren't paused. Resume or add some. } @else { Add at least
       two options to spin. } }
     </p>
+    <label class="spin-length">
+      <span>Spin length</span>
+      <select class="select" (change)="onSpinLengthChange($event)">
+        @for (length of spinLengths; track length.value) {
+        <option
+          [value]="length.value"
+          [selected]="settingsStore.settings().spinLength === length.value"
+        >
+          {{ length.label }}
+        </option>
+        }
+      </select>
+    </label>
   </section>
 
   <div class="side">

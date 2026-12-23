@@ -15,40 +15,75 @@ const oldDark = '{"options":["a"],"eliminate":false,"history":[],"theme":"dark"}
 describe('readSettings', () => {
   it('defaults to the system theme', () => {
     expect(SETTINGS_KEY).toBe('wheelofmisfortune:settings:v1');
-    expect(readSettings(new MemoryStorage())).toEqual({ theme: 'system' });
-    expect(readSettings(null)).toEqual({ theme: 'system' });
+    expect(readSettings(new MemoryStorage())).toEqual({ theme: 'system', spinLength: 'normal' });
+    expect(readSettings(null)).toEqual({ theme: 'system', spinLength: 'normal' });
   });
 
   it('reads every theme', () => {
     for (const theme of ['system', 'light', 'dark']) {
-      expect(readSettings(storageWith(JSON.stringify({ theme })))).toEqual({ theme });
+      expect(readSettings(storageWith(JSON.stringify({ theme })))).toEqual({
+        theme,
+        spinLength: 'normal',
+      });
     }
   });
 
   it('takes the old theme while its own key is absent', () => {
-    expect(readSettings(storageWith(null, oldDark))).toEqual({ theme: 'dark' });
+    expect(readSettings(storageWith(null, oldDark))).toEqual({
+      theme: 'dark',
+      spinLength: 'normal',
+    });
   });
 
   it.each(['', '{no', '[]', '{}', '{"theme":"neon"}'])(
     'does not fall back to the old theme when its key holds %j',
     (value) => {
-      expect(readSettings(storageWith(value, oldDark))).toEqual({ theme: 'system' });
+      expect(readSettings(storageWith(value, oldDark))).toEqual({
+        theme: 'system',
+        spinLength: 'normal',
+      });
     },
   );
 
   it.each(['{no', 'null', '{"theme":"neon"}'])('defaults when the old key holds %j', (old) => {
-    expect(readSettings(storageWith(null, old))).toEqual({ theme: 'system' });
+    expect(readSettings(storageWith(null, old))).toEqual({ theme: 'system', spinLength: 'normal' });
+  });
+
+  it('reads every spin length', () => {
+    for (const spinLength of ['none', 'short', 'normal', 'long']) {
+      expect(readSettings(storageWith(JSON.stringify({ spinLength })))).toEqual({
+        theme: 'system',
+        spinLength,
+      });
+    }
+  });
+
+  it.each(['"slow"', '"toString"', '"__proto__"', '2000', 'null', '["short"]'])(
+    'keeps the theme when the spin length is %s',
+    (value) => {
+      expect(readSettings(storageWith(`{"theme":"dark","spinLength":${value}}`))).toEqual({
+        theme: 'dark',
+        spinLength: 'normal',
+      });
+    },
+  );
+
+  it('keeps the spin length when the theme is bad', () => {
+    expect(readSettings(storageWith('{"theme":"neon","spinLength":"long"}'))).toEqual({
+      theme: 'system',
+      spinLength: 'long',
+    });
   });
 
   it('ignores a value over 4096 characters', () => {
     const stored = JSON.stringify({ theme: 'dark', more: 'x'.repeat(4096) });
-    expect(readSettings(storageWith(stored))).toEqual({ theme: 'system' });
+    expect(readSettings(storageWith(stored))).toEqual({ theme: 'system', spinLength: 'normal' });
   });
 
   it('never throws', () => {
     const storage = storageWith('{"theme":"dark"}');
     storage.failReads = true;
-    expect(readSettings(storage)).toEqual({ theme: 'system' });
+    expect(readSettings(storage)).toEqual({ theme: 'system', spinLength: 'normal' });
   });
 });
 
