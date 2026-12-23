@@ -25,8 +25,13 @@ import type { HistoryEntry } from '../storage/persisted-state';
 import { Wheel } from '../wheel/wheel';
 import { WheelStore } from '../wheel/wheel.store';
 
-/** Elements that handle Space and "/" themselves; the global shortcuts leave them alone. */
+/** Elements that handle Space themselves; the global shortcut leaves it to them. */
 const INTERACTIVE = 'input, textarea, select, button, a[href], [contenteditable]';
+
+/** Elements where "/" is typed text, or a select's type-ahead. From anything else it goes to the option bar. */
+const TYPING =
+  'input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset], [type=file]), ' +
+  'textarea, select, [contenteditable]';
 
 /** What a panel last did, shown while the list it describes is still the current one. */
 interface Status {
@@ -34,8 +39,8 @@ interface Status {
   of: readonly HistoryEntry[];
 }
 
-function isInteractive(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(INTERACTIVE) !== null;
+function isWithin(target: EventTarget | null, selector: string): boolean {
+  return target instanceof Element && target.closest(selector) !== null;
 }
 
 /** The whole app, when it isn't in another site's frame: the wheel and its panels. */
@@ -225,10 +230,14 @@ export class Board {
     );
   }
 
-  /** Space spins and "/" focuses the option bar, unless a field or button has focus or a modifier is held. */
+  /**
+   * Space spins, unless a field, button or link has focus. "/" focuses the option bar, unless it would be typed
+   * somewhere. Neither does anything with a modifier held.
+   */
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key !== ' ' && event.key !== '/') return;
-    if (event.ctrlKey || event.metaKey || event.altKey || isInteractive(event.target)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isWithin(event.target, event.key === ' ' ? INTERACTIVE : TYPING)) return;
     // With a link's question open, Space only scrolls: what it would spin may be about to change (ADR 0007).
     if (event.key === ' ' && this.linkOffer().open()) return;
     event.preventDefault();

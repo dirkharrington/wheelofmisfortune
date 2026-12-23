@@ -153,6 +153,43 @@ describe('Board', () => {
     });
   });
 
+  describe('"/"', () => {
+    async function press(app: Awaited<ReturnType<typeof setup>>, target: EventTarget) {
+      const event = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      await app.fixture.whenStable();
+      return event.defaultPrevented;
+    }
+
+    it('goes to the option bar from Spin, after a spin from the button', async () => {
+      const app = await setup();
+      app.spin.focus();
+      await app.click(app.spin);
+      await app.finish();
+      expect(document.activeElement).toBe(app.spin);
+      expect(await press(app, app.spin)).toBe(true);
+      expect(document.activeElement).toBe(app.find('#wom-option-input'));
+    });
+
+    it('works from buttons, checkboxes and links, and is typed or kept in fields and selects', async () => {
+      const app = await setup();
+      const bar = app.find('#wom-option-input');
+      const link = document.createElement('a');
+      link.href = './';
+      app.host.append(link);
+      for (const target of [app.spin, app.find('.toggle-input'), link]) {
+        expect(await press(app, target)).toBe(true);
+        expect(document.activeElement).toBe(bar);
+        app.spin.focus();
+      }
+      const area = document.createElement('textarea');
+      app.host.append(area);
+      for (const target of [bar, area, app.length]) {
+        expect(await press(app, target)).toBe(false);
+      }
+    });
+  });
+
   describe('focus during a spin', () => {
     it('waits beside Skip, and goes back to Spin when the wheel stops', async () => {
       const { spin, extra, click, finish } = await setup();
