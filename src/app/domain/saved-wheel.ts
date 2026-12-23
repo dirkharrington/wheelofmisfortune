@@ -89,7 +89,7 @@ export type ImportPlan =
   | { ok: false; error: 'full' };
 
 /**
- * What importing would do (ADR 0007): a new name goes at the end, a taken one replaces that wheel in place, and an
+ * What importing would do (ADR 0007): a new name goes at the end, a taken one replaces that wheel in place, and a
  * wheel with the same name and options is left alone. A file says nothing about misfortune mode, so a replaced wheel
  * keeps the one stored. Refused as a whole when the list would pass MAX_WHEELS.
  */

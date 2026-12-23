@@ -1028,7 +1028,6 @@ html:has(.update-card) {
   display: flex;
   flex-direction: column;
   flex-basis: auto;
-  overflow-wrap: anywhere;
 }
 
 .saved-mode {
