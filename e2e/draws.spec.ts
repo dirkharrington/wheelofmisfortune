@@ -54,7 +54,10 @@ test.describe('draws', () => {
       const draw = panel.getByRole('button', { name: 'Put all 3 in order' });
       await draw.click();
       await expect(draw).toBeFocused();
-      const order = await panel.locator('.draw-order li').allTextContents();
+      const items = panel.locator('.draw-order li');
+      // The list is drawn a moment after the click, and reading its texts doesn't wait for it.
+      await expect(items).toHaveCount(labels.length);
+      const order = await items.allTextContents();
       expect([...order].sort()).toEqual([...labels].sort());
       await panel.getByRole('button', { name: 'Copy result' }).click();
       await expect(panel.locator('.draw-copy-status')).toHaveText('Result copied.');
