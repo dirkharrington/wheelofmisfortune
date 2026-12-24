@@ -23,7 +23,18 @@ const LETTER = /\p{L}/u;
  * a component's own input.
  */
 const NAME_ATTRIBUTES = new Set([
-  ...['id', 'class', 'type', 'role', 'for', 'scope', 'accept', 'autocomplete', 'spellcheck'],
+  ...[
+    'id',
+    'class',
+    'type',
+    'role',
+    'lang',
+    'for',
+    'scope',
+    'accept',
+    'autocomplete',
+    'spellcheck',
+  ],
   ...['enterkeyhint', 'target', 'rel'],
   ...['aria-describedby', 'aria-hidden', 'aria-labelledby', 'aria-live'],
   ...['d', 'dominant-baseline', 'shape-rendering', 'text-anchor'],
@@ -138,6 +149,7 @@ const files = readdirSync(app, { recursive: true, withFileTypes: true })
 const NOT_TEXT = {
   'app.config.ts': { 'when Angular registers the worker': ['registerWhenStable:30000'] },
   'app.ts': { 'values of settings': ['system', 'dark', 'light', 'classic'] },
+  'board/board.html': { 'the value of a choice': ['system'] },
   'board/board.ts': {
     'values of settings': [
       ...['system', 'light', 'dark'],
@@ -154,7 +166,7 @@ const NOT_TEXT = {
   },
   'command-bar/command-bar.ts': { 'names in browser APIs': ['text/plain', 'end'] },
   'confetti/confetti.ts': { 'units in CSS': ['px', 'deg'] },
-  'domain/language.ts': { 'tags of languages': ['en'] },
+  'domain/language.ts': { 'tags of languages': ['en', 'es'] },
   'domain/options.ts': {
     'a Unicode form': ['NFC'],
     'what is typed before a weight, in every language': ['x'],
@@ -291,7 +303,7 @@ planted('a template', textsInTemplate, [
   ['<b aria-braillelabel="Save"></b>', 'Save'],
   ['<wom-card heading="Hi" />', 'Hi'],
   // Not text: names, numbers and signs.
-  ['<p id="a" class="b" role="status">{{ t().save }} {{ n }} / {{ max }} ×</p>'],
+  ['<p id="a" lang="en" class="b" role="status">{{ t().save }} {{ n }} / {{ max }} ×</p>'],
 ]);
 
 planted('TypeScript', textsInCode, [

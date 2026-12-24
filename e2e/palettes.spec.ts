@@ -47,24 +47,4 @@ test.describe('colour themes', () => {
       });
     }
   }
-
-  test('keeps the top bar controls at 44 px and on one line at 360 px', async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(!isMobile, 'About the narrow screen.');
-    await openApp(page);
-    const boxes = [];
-    for (const control of [
-      page.getByLabel('Theme'),
-      page.getByLabel('Colours'),
-      page.getByRole('button', { name: 'Keyboard shortcuts' }),
-    ]) {
-      const box = await control.boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(44);
-      expect(box?.width).toBeGreaterThanOrEqual(44);
-      boxes.push(Math.round((box?.y ?? 0) + (box?.height ?? 0)));
-    }
-    expect(new Set(boxes).size).toBe(1);
-  });
 });

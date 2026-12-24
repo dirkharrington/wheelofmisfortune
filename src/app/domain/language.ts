@@ -1,5 +1,5 @@
 /** Only what the app has: a language is never offered before its texts are there (ADR 0011 point 12). */
-export const LANGUAGES = ['en'] as const;
+export const LANGUAGES = ['en', 'es'] as const;
 
 export type Language = (typeof LANGUAGES)[number];
 export type LanguagePreference = 'system' | Language;

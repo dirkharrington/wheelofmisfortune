@@ -42,18 +42,21 @@ export class Results {
   private readonly clearHistoryButton =
     viewChild<ElementRef<HTMLButtonElement>>('clearHistoryButton');
   private readonly historyOutcome = signal<Status | null>(null);
-  private readonly timeFormat = new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-  private readonly dayTimeFormat = new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  private readonly i18n = inject(I18n);
+  private readonly timeFormat = computed(
+    () => new Intl.DateTimeFormat(this.i18n.dateLocale(), { hour: 'numeric', minute: '2-digit' }),
+  );
+  private readonly dayTimeFormat = computed(
+    () =>
+      new Intl.DateTimeFormat(this.i18n.dateLocale(), {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      }),
+  );
 
-  protected readonly t = inject(I18n).t;
+  protected readonly t = this.i18n.t;
   protected readonly maxResults = MAX_RESULTS;
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
   protected readonly showAll = signal(false);
@@ -96,7 +99,7 @@ export class Results {
     const today = new Date(this.platform.now()).toDateString();
     const format =
       new Date(entry.atMs).toDateString() === today ? this.timeFormat : this.dayTimeFormat;
-    return format.format(entry.atMs);
+    return format().format(entry.atMs);
   }
 
   protected isoOf(entry: HistoryEntry): string {

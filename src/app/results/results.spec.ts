@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PLATFORM } from '../platform/platform';
-import { STORAGE_KEY, defaultState, writeState } from '../storage/persisted-state';
+import { defaultState, writeState } from '../storage/persisted-state';
+import { SettingsStore } from '../settings/settings.store';
 import { required, textOf } from '../testing/dom';
 import { FakePlatform } from '../testing/fake-platform';
 import { WheelStore } from '../wheel/wheel.store';
@@ -94,30 +95,42 @@ describe('Results', () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it('gives the time alone for today, and the date with it for another day', async () => {
-    const noon = new Date(2026, 5, 15, 12, 0).getTime();
-    platform.nowMs = noon;
-    const yesterday = new Date(2026, 5, 14, 12, 0).getTime();
-    writeState(platform.storage, {
-      ...defaultState(EN.samples),
-      history: [
-        { label: 'today', atMs: noon },
-        { label: 'before', atMs: yesterday },
-      ],
-    });
-    expect(platform.storage?.getItem(STORAGE_KEY)).not.toBeNull();
-    TestBed.configureTestingModule({ providers: [{ provide: PLATFORM, useValue: platform }] });
-    const fixture = TestBed.createComponent(Results);
-    await fixture.whenStable();
-    const time = { hour: 'numeric', minute: '2-digit' } as const;
-    const times = [...(fixture.nativeElement as HTMLElement).querySelectorAll('time')];
-    expect(times.map(textOf)).toEqual(
-      [
-        new Intl.DateTimeFormat(undefined, time).format(noon),
-        new Intl.DateTimeFormat(undefined, { ...time, month: 'short', day: 'numeric' }).format(
-          yesterday,
-        ),
-      ].map((text) => text.replace(/\s+/g, ' ')),
-    );
-  });
+  it.each([
+    [['es-MX', 'en-US'], 'es-MX'],
+    [['en-GB'], 'en-GB'],
+  ])(
+    'gives the time alone for today, and the date with it for another day: %j',
+    async (preferred, locale) => {
+      platform.preferredLanguages = preferred;
+      const noon = new Date(2026, 5, 15, 12, 0).getTime();
+      platform.nowMs = noon;
+      const yesterday = new Date(2026, 5, 14, 12, 0).getTime();
+      writeState(platform.storage, {
+        ...defaultState(EN.samples),
+        history: [
+          { label: 'today', atMs: noon },
+          { label: 'before', atMs: yesterday },
+        ],
+      });
+      TestBed.configureTestingModule({ providers: [{ provide: PLATFORM, useValue: platform }] });
+      const fixture = TestBed.createComponent(Results);
+      await fixture.whenStable();
+      const times = () =>
+        [...(fixture.nativeElement as HTMLElement).querySelectorAll('time')].map(textOf);
+      const time = { hour: 'numeric', minute: '2-digit' } as const;
+      const expected = (language: string) =>
+        [
+          new Intl.DateTimeFormat(language, time).format(noon),
+          new Intl.DateTimeFormat(language, { ...time, month: 'short', day: 'numeric' }).format(
+            yesterday,
+          ),
+        ].map((text) => text.replace(/\s+/g, ' '));
+      expect(times()).toEqual(expected(locale));
+
+      // Chosen, though the browser doesn't have it for one of the two: then the plain one.
+      TestBed.inject(SettingsStore).set({ language: 'es' });
+      await fixture.whenStable();
+      expect(times()).toEqual(expected(locale === 'es-MX' ? 'es-MX' : 'es'));
+    },
+  );
 });

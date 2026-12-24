@@ -109,6 +109,15 @@ describe('Board', () => {
       );
     });
 
+    // As on a Spanish keyboard, where both signs need Shift.
+    it('knows "/" and "?" by the sign, whatever keys make it', async () => {
+      const { find, dialog, press } = await app();
+      expect(await press('/', document.body, { code: 'Digit7', shiftKey: true })).toBe(true);
+      expect(document.activeElement).toBe(find('#wom-option-input'));
+      expect(await press('?', document.body, { code: 'Minus', shiftKey: true })).toBe(true);
+      expect(dialog.open).toBe(true);
+    });
+
     it('opens by its button and gives focus back to it, however focus got there', async () => {
       const { button, dialog, close, click } = await app();
       await click(button);
@@ -412,6 +421,70 @@ describe('Board', () => {
     expect(rows).toEqual(['1', null, '2', '3', '4', '5']);
     const slices = [...host.querySelectorAll('.slice-number')].map(textOf);
     expect(slices).toEqual(['1.', '2.', '3.', '4.', '5.']);
+  });
+
+  describe('language', () => {
+    async function app() {
+      const all = await setup();
+      const menu = all.find('.language-picker select') as HTMLSelectElement;
+      const pick = async (value: string) => {
+        menu.value = value;
+        menu.dispatchEvent(new Event('change'));
+        await all.fixture.whenStable();
+      };
+      return { ...all, menu, pick };
+    }
+
+    it('offers each language by its own name, saves the choice and keeps focus', async () => {
+      const { menu, pick, find } = await app();
+      const offered = () => [...menu.options].map((option) => [textOf(option), option.lang]);
+      expect(offered()).toEqual([
+        ['System', ''],
+        ['English', 'en'],
+        ['Espa\u00f1ol', 'es'],
+      ]);
+      expect(menu.value).toBe('system');
+      menu.focus();
+      await pick('es');
+      expect(readSettings(platform.storage).language).toBe('es');
+      expect(textOf(find('.language-picker span'))).toBe('Idioma');
+      expect(offered()[0]).toEqual(['Sistema', '']);
+      expect(document.activeElement).toBe(menu);
+      expect(menu.value).toBe('es');
+      // One that isn't offered.
+      menu.selectedIndex = -1;
+      menu.dispatchEvent(new Event('change'));
+      expect(readSettings(platform.storage).language).toBe('es');
+    });
+
+    it('changes the messages on the screen, and nothing the person made', async () => {
+      const { host, store, pick, click, find, spin, finish } = await app();
+      const name = find('#wom-wheel-name-input') as HTMLInputElement;
+      name.value = 'Viernes';
+      name.dispatchEvent(new Event('input'));
+      await click(find('.saved-submit'));
+      await click(spin);
+      await finish();
+      await click(find('[aria-label="Remove Walk the dog"]'));
+      const made = () => [
+        store.options(),
+        store.result(),
+        store.history(),
+        store.rotation(),
+        [...host.querySelectorAll('.saved-name')].map(textOf),
+      ];
+      const before = made();
+      expect(textOf(find('.options-status'))).toContain('Removed "Walk the dog".');
+      expect(textOf(find('#wom-wheel-name-status'))).toBe('Saved "Viernes".');
+
+      await pick('es');
+      expect(textOf(find('.options-status'))).toBe(
+        'Se quit\u00f3 "Walk the dog". Puedes deshacerlo.',
+      );
+      expect(textOf(find('#wom-wheel-name-status'))).toBe('Se guard\u00f3 "Viernes".');
+      expect(made()).toEqual(before);
+      expect(store.canUndoOptions()).toBe(true);
+    });
   });
 
   describe('spin length', () => {

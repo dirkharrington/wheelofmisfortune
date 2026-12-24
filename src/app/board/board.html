@@ -14,7 +14,7 @@
       <circle class="wheel-hub" r="3" />
     </svg>
     <div>
-      <h1 class="brand-title">{{ t().name }}</h1>
+      <h1 class="brand-title" lang="en">{{ t().name }}</h1>
       <p class="brand-tagline">{{ t().topbar.tagline }}</p>
     </div>
   </div>
@@ -35,6 +35,20 @@
         @for (palette of palettes; track palette) {
         <option [value]="palette" [selected]="settingsStore.settings().palette === palette">
           {{ t().topbar.palettes[palette] }}
+        </option>
+        }
+      </select>
+    </label>
+    <label class="theme-picker language-picker">
+      <span class="theme-picker-label">{{ t().topbar.language }}</span>
+      <select class="select" (change)="onLanguageChange($event)">
+        @for (language of languages; track language) {
+        <option
+          [value]="language"
+          [selected]="settingsStore.settings().language === language"
+          [attr.lang]="language === 'system' ? null : language"
+        >
+          {{ t().topbar.languages[language] }}
         </option>
         }
       </select>

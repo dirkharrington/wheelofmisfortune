@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { LANGUAGES, chooseLanguage, dateLocale, sortLocale } from './language';
+import { chooseLanguage, dateLocale, sortLocale } from './language';
 
 const BOTH = ['en', 'es'] as const;
-
-describe('LANGUAGES', () => {
-  it('holds only what the app has', () => {
-    expect(LANGUAGES).toEqual(['en']);
-  });
-});
 
 describe('chooseLanguage', () => {
   it.each([
@@ -30,7 +24,7 @@ describe('chooseLanguage', () => {
   });
 
   it('never gives a language that is not offered', () => {
-    expect(chooseLanguage('system', ['es-MX'], LANGUAGES, 'en')).toBe('en');
+    expect(chooseLanguage('system', ['es-MX'], ['en'], 'en')).toBe('en');
   });
 
   it('goes by the fallback, not by the first one offered', () => {

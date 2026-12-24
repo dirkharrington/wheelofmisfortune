@@ -218,7 +218,7 @@ describe('retireOldKeys', () => {
       }
     });
 
-    it('is kept beside the Spanish samples a later version stored over it', () => {
+    it('is kept beside the Spanish samples stored over it', () => {
       const spanish = RELEASED.slice(6);
       // Compared exactly, so each must be spelled as the app would store it.
       expect(spanish.filter((sample) => !isValidLabel(sample))).toEqual([]);

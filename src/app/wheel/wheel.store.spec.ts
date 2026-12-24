@@ -19,6 +19,7 @@ import { SettingsStore } from '../settings/settings.store';
 import { EXTRA_TURNS, WheelStore } from './wheel.store';
 import { labelsOf, opts } from '../testing/options';
 import { EN } from '../i18n/en';
+import { ES } from '../i18n/es';
 
 describe('WheelStore', () => {
   let platform: FakePlatform;
@@ -46,6 +47,15 @@ describe('WheelStore', () => {
     expect(store.spinning()).toBe(false);
     expect(store.result()).toBeNull();
     expect(store.canSpin()).toBe(true);
+  });
+
+  it('starts from the Spanish samples in Spanish, and leaves them alone on a switch', () => {
+    platform.preferredLanguages = ['es-MX'];
+    const store = createStore();
+    const samples = store.options();
+    expect(labelsOf(samples)).toEqual(ES.samples);
+    TestBed.inject(SettingsStore).set({ language: 'en' });
+    expect(store.options()).toBe(samples);
   });
 
   it('starts from stored state', () => {
@@ -549,6 +559,22 @@ describe('WheelStore', () => {
       expect(store.canUndoOptions()).toBe(false);
       store.move('a', 1);
       expect(labelsOf(store.options())).toEqual(['c', 'a', 'b']);
+    });
+
+    it('sorts as the language chosen does, and as the browser does on "system"', () => {
+      platform.preferredLanguages = ['es-MX'];
+      const collator = vi.spyOn(Intl, 'Collator');
+      const store = createStore();
+      store.replaceOptions(opts('oso', '\u00f1and\u00fa', 'nube'));
+      store.sort();
+      expect(collator.mock.lastCall?.[0]).toBeUndefined();
+
+      TestBed.inject(SettingsStore).set({ language: 'es' });
+      store.sort();
+      expect(collator.mock.lastCall?.[0]).toBe('es-MX');
+      // In English the \u00f1 would count as an n, and come first.
+      expect(labelsOf(store.options())).toEqual(['nube', '\u00f1and\u00fa', 'oso']);
+      collator.mockRestore();
     });
 
     it('sorts by label, ignoring case, with accents and numbers in their places', () => {
