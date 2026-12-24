@@ -100,7 +100,7 @@ Most of the cost is reading code again. For scale, recent groups logged up to 1.
 - Start each group in a fresh session, from its section here.
 - Use at most one builder per stack, committing in slices that match the pull requests.
 - Review once per stack, at its top commit, over the full diff against `main`.
-- Deploy once and update the wiki once per stack.
+- Deploy once per stack. The wiki pages change in `wiki/`, in the same stack (ADR 0012).
 - Every pull request passes `npm run check` on its own, so it is a safe place to stop. Resume from `.team/progress.md`.
 
 ## Stacking rules

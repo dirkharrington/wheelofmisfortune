@@ -1,0 +1,1 @@
+- [Scanner quirks](scanner_quirks.md) — min-release-age behaviour (npm, Dependabot); scan needs a local branch ref; bash-guard triggers; provenance norms

@@ -323,6 +323,11 @@ const gitFiles = (...options) =>
 /** Throws on bytes that aren't UTF-8, which would hide what a compiler that guesses the encoding sees. */
 const utf8 = (bytes) => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
 
+/** An image of the wiki (ADR 0012, point 14): the only kind of tracked file that isn't text. */
+const isWikiImage = (name, bytes) =>
+  /^wiki\/.*\.png$/.test(name) &&
+  bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
+
 test('no file hides characters from the reader (Trojan Source, CVE-2021-42574)', () => {
   // Written as escapes, so this file passes its own check.
   const planted =
@@ -333,6 +338,12 @@ test('no file hides characters from the reader (Trojan Source, CVE-2021-42574)',
   assert.deepEqual(hiddenCharacters('caf\u00E9 \u05D0 \u0627 \u{1F3B2}\n'), []);
   assert.throws(() => utf8(Buffer.from('\uFEFF\u202E', 'utf16le')));
 
+  const png = Buffer.from('89504e470d0a1a0a00', 'hex');
+  assert.ok(isWikiImage('wiki/images/a.png', png));
+  assert.ok(!isWikiImage('wiki/images/a.png', Buffer.from('text\u202E')));
+  assert.ok(!isWikiImage('wiki/a.md', png));
+  assert.ok(!isWikiImage('src/a.png', png));
+
   const deleted = new Set(gitFiles('--deleted').map((file) => file.toString('latin1')));
   const files = gitFiles();
   assert.ok(files.some((file) => file.equals(Buffer.from('tests/policy.test.mjs'))));
@@ -340,10 +351,12 @@ test('no file hides characters from the reader (Trojan Source, CVE-2021-42574)',
     const name = utf8(file);
     assert.deepEqual(hiddenCharacters(name), [], `the name of ${JSON.stringify(name)}`);
     if (deleted.has(file.toString('latin1'))) continue; // not committed yet, so there is no content to read
-    // Every tracked file, whatever its type. A binary file would fail here and need a decision.
+    const bytes = readFileSync(join(repo, name));
+    if (isWikiImage(name, bytes)) continue;
+    // Every other tracked file, whatever its type. A binary file would fail here and need a decision.
     let text;
     try {
-      text = utf8(readFileSync(join(repo, name)));
+      text = utf8(bytes);
     } catch (error) {
       assert.fail(`${name} can't be read as UTF-8: ${error.message}`);
     }

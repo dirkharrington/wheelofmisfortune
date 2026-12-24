@@ -1,5 +1,5 @@
-# Deploys main to GitHub Pages after CI and the security gates pass. Nothing is granted at workflow level; pages and
-# id-token are granted only on the deploy job. In the repository settings, set Pages > Source to "GitHub Actions".
+# Deploys main to GitHub Pages after CI and the security gates pass, then publishes the wiki. Nothing is granted at
+# workflow level; pages and id-token are granted only on the deploy job, and contents: write only on the wiki job. In the repository settings, set Pages > Source to "GitHub Actions".
 name: pages
 
 on:
@@ -70,3 +70,26 @@ jobs:
           DIGESTS: ${{ needs.ci.outputs.digests }}
           PAGE_URL: ${{ needs.deploy.outputs.page_url }}
         run: node scripts/check-live.mjs check "$PAGE_URL"
+
+  # Last, so that the wiki never describes an app that isn't live (ADR 0012). A failure here leaves the live site alone.
+  # The only job that may write to a repository, so it installs nothing and runs only our own script.
+  wiki:
+    name: Publish the wiki
+    needs: [gates, live]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # push to the wiki, which has no permission of its own
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the check for edits made on the wiki reads the history
+
+      - name: Publish wiki/
+        env:
+          WIKI_TOKEN: ${{ github.token }}
+          WIKI_URL: ${{ github.server_url }}/${{ github.repository }}.wiki.git
+        run: node scripts/sync-wiki.mjs "$WIKI_URL"

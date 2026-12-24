@@ -1,0 +1,1 @@
+[Open the app](https://dirkharrington.github.io/wheelofmisfortune/) · [Repository](https://github.com/dirkharrington/wheelofmisfortune) · [Report a problem](https://github.com/dirkharrington/wheelofmisfortune/issues)

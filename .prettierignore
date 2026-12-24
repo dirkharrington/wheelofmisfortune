@@ -5,6 +5,7 @@ test-results
 .angular
 package-lock.json
 docs
+wiki
 contracts
 CLAUDE.md
 .team
