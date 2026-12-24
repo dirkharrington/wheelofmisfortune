@@ -23,14 +23,17 @@ test.describe('layout', () => {
   }) => {
     await openApp(page);
     const wheel = await page.locator('wom-wheel').boundingBox();
+    const stage = await page.locator('.stage').boundingBox();
     const panel = await page.locator('.panel').first().boundingBox();
     expect(wheel).not.toBeNull();
+    expect(stage).not.toBeNull();
     expect(panel).not.toBeNull();
-    if (wheel === null || panel === null) return;
+    if (wheel === null || stage === null || panel === null) return;
     if (!isMobile) {
       expect(panel.x).toBeGreaterThan(wheel.x + wheel.width - 1);
     } else {
-      expect(panel.y).toBeGreaterThan(wheel.y + wheel.height - 1);
+      // The whole stage, down to its last button.
+      expect(panel.y).toBeGreaterThanOrEqual(stage.y + stage.height);
     }
   });
 
