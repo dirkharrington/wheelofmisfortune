@@ -21,6 +21,9 @@ Still to do: a fluent reader reads every Spanish text. The owner let 8.3 go live
 
 ## Group 9: Firm ground (February)
 
+Tasks and checks: `docs/plans/group-9.md`, proposed and waiting for the owner's approval. 9.1 to 9.3 land first; 9.4 follows
+after the round on real devices.
+
 No contract change. The data design for groups 10 to 14 is written at the same time, in `docs/` and `contracts/` only.
 
 | PR | Feature | Size | Done when |
