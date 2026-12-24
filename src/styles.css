@@ -529,8 +529,10 @@ kbd {
     padding: var(--wom-space-4);
   }
 
+  /* Without its sticky offset, which would push it down over the panels. */
   .stage {
     position: relative;
+    top: 0;
   }
 
   .topbar {
