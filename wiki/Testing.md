@@ -70,4 +70,4 @@ npx playwright test e2e/wheel.spec.ts --ui   # interactive
 npx playwright test --trace on               # records every test, to look into a failure
 ```
 
-Recording every test makes a run about a quarter longer, so it is off by default. In CI, a failed test runs once more and that second try is recorded. The accessibility checks run axe in the page alone, which misses frames from other sites. The app has none, and a check fails if one appears.
+Recording every test makes a run about a quarter longer, so it is off by default. CI runs each size in two halves at the same time. There, a failed test runs once more and that second try is recorded. The accessibility checks run axe in the page alone, which misses frames from other sites. The app has none, and a check fails if one appears. Only the test that puts the app inside another site's frame checks frames as well.
