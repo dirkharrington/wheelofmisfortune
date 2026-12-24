@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -186,6 +194,18 @@ test('sync-wiki: is not misled by a branch whose name ends in refs/heads/main', 
   assert.equal(sync().status, 'published');
 });
 
+test('sync-wiki: says so when there is no branch main', (t) => {
+  const { repo, editMain, sync, tip } = setUp(t);
+  const before = tip();
+  editMain({ 'wiki/Home.md': 'new\n' });
+  git(repo, 'push', '-q', 'origin', 'HEAD:refs/heads/a/refs/heads/main');
+  git(join(dirname(repo), 'origin.git'), 'update-ref', '-d', 'refs/heads/main');
+  const { status, message } = sync();
+  assert.equal(status, 'failed');
+  assert.match(message, /no branch main/);
+  assert.equal(tip(), before);
+});
+
 test('sync-wiki: never empties the wiki, and needs the full history', (t) => {
   const { repo, wiki, editMain, sync, tip } = setUp(t);
   const before = tip();
@@ -253,7 +273,10 @@ function gitServer(folder, passwords) {
   };
 }
 
-/** Runs the script as CI does, and records each git command it starts and whether that one was given the token. */
+/**
+ * Runs the script as CI does, and records each git command it starts and whether that one was given the token. This
+ * machine's git is set to keep every password in a file, and `kept` says whether it got one.
+ */
 async function runWithToken(repo, address) {
   const bin = mkdtempSync(join(dirname(repo), 'bin-'));
   const log = join(bin, 'log');
@@ -263,12 +286,16 @@ async function runWithToken(repo, address) {
     `#!/bin/sh\necho "\${WIKI_TOKEN:+token} $*" >>"${log}"\nexec "${real}" "$@"\n`,
   );
   chmodSync(join(bin, 'git'), 0o755);
+  const passwords = join(bin, 'passwords');
+  const config = join(bin, 'config');
+  git(repo, 'config', '--file', config, 'credential.helper', `store --file='${passwords}'`);
   const child = spawn(process.execPath, [SCRIPT, address], {
     cwd: repo,
     env: {
       ...process.env,
       PATH: `${bin}:${process.env.PATH}`,
       WIKI_TOKEN: 'secret-token',
+      GIT_CONFIG_GLOBAL: config,
       NO_PROXY: '*',
       no_proxy: '*',
     },
@@ -277,21 +304,23 @@ async function runWithToken(repo, address) {
   child.stdout.on('data', (chunk) => (output += chunk));
   child.stderr.on('data', (chunk) => (output += chunk));
   const [status] = await once(child, 'close');
-  return { status, output, commands: readFileSync(log, 'utf8').trim().split('\n') };
+  const commands = readFileSync(log, 'utf8').trim().split('\n');
+  return { status, output, commands, kept: existsSync(passwords) };
 }
 
-test('sync-wiki: only the push gets the token, and nothing shows it', async (t) => {
+test('sync-wiki: only the push gets the token, and nothing shows or keeps it', async (t) => {
   const { repo, wiki, editMain, page } = setUp(t);
   const passwords = [];
   const address = await serve(t, gitServer(dirname(wiki), passwords));
   editMain({ 'wiki/Home.md': 'over the web\n' });
-  const { status, output, commands } = await runWithToken(repo, `${address}/wiki.git`);
+  const { status, output, commands, kept } = await runWithToken(repo, `${address}/wiki.git`);
   assert.equal(status, 0, output);
   assert.equal(page('Home.md'), 'over the web');
 
   const withToken = commands.filter((command) => command.startsWith('token '));
   assert.equal(withToken.length, 1);
   assert.match(withToken[0], / push --quiet /);
+  assert.equal(kept, false, 'git kept the token in a file');
   assert.ok(!(output + commands.join('\n')).includes('secret-token'));
   assert.ok(passwords.some(([pushing, sent]) => pushing && sent === 'x-access-token:secret-token'));
   assert.ok(

@@ -51,8 +51,12 @@ export function syncWiki({ repo, wiki, token = '', beforePush = () => {} }) {
 
   const head = git(['rev-parse', 'HEAD']);
   // ls-remote also lists a branch whose name only ends like this, such as a/refs/heads/main.
-  const branches = git(['ls-remote', 'origin', 'refs/heads/main']).split('\n');
-  if (!branches.includes(`${head}\trefs/heads/main`)) {
+  const newest = git(['ls-remote', 'origin', 'refs/heads/main'])
+    .split('\n')
+    .map((line) => line.split('\t'))
+    .find(([, name]) => name === 'refs/heads/main');
+  if (!newest) return failed('the repository has no branch main, so nothing was published.');
+  if (newest[0] !== head) {
     return { status: 'outdated', message: 'main has moved on; its own run publishes the wiki.' };
   }
 
