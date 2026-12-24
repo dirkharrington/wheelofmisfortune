@@ -1,8 +1,7 @@
 # ADR 0012: The wiki is published from this repository
 
-- Status: **Proposed** (needs the owner's approval)
+- Status: **Accepted** (2026-12-24, by the user)
 - Date: 2026-12-24
-- Changes: ADR 0001 (one more job in `pages.yml`)
 
 ## Context
 
@@ -46,7 +45,8 @@ GitHub keeps a wiki as a second git repository, `wheelofmisfortune.wiki`. It has
 
 ### Edits made on the wiki itself
 
-8. They are never overwritten. The job fails, GitHub emails the owner, and the log names the commits. To bring one in, copy the
+8. They are never overwritten. The job fails, GitHub emails the owner, and the log names the commits, but not their text, because
+   GitHub reads commands from a log. To bring one in, copy the
    wiki as it is into `wiki/`, in a commit of its own, and merge that. The trees match again and the next change is published. This
    works because the repository uses merge commits; a squash that mixed the import with other edits would hide the match.
 9. A failure here comes after the deploy and doesn't touch the live app.
@@ -77,7 +77,8 @@ wiki:
     - name: Publish
       env:
         WIKI_TOKEN: ${{ github.token }}
-      run: node scripts/sync-wiki.mjs
+        WIKI_URL: ${{ github.server_url }}/${{ github.repository }}.wiki.git
+      run: node scripts/sync-wiki.mjs "$WIKI_URL"
 ```
 
 ### Tests

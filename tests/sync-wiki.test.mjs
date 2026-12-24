@@ -1,0 +1,197 @@
+// Proves on local repositories that the wiki is published as it is in wiki/, and that nobody's edit is overwritten.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { test } from 'node:test';
+import { syncWiki } from '../scripts/sync-wiki.mjs';
+
+const SCRIPT = resolve('scripts/sync-wiki.mjs');
+// The person's own git settings, such as signing or hooks, stay out of it.
+process.env.GIT_CONFIG_GLOBAL = '/dev/null';
+process.env.GIT_CONFIG_NOSYSTEM = '1';
+for (const who of ['AUTHOR', 'COMMITTER']) {
+  process.env[`GIT_${who}_NAME`] = 'Test';
+  process.env[`GIT_${who}_EMAIL`] = 'test@example.test';
+}
+
+const git = (cwd, ...args) =>
+  execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
+
+function write(folder, files) {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    if (text === null) rmSync(join(folder, path));
+    else writeFileSync(join(folder, path), text);
+  }
+}
+
+/** A wiki, and a repository whose main holds the same pages in wiki/, both with a remote of their own. */
+function setUp(t) {
+  const root = mkdtempSync(join(tmpdir(), 'wom-wiki-'));
+  t.after(() => rmSync(root, { recursive: true }));
+  const at = (name) => join(root, name);
+  const pages = { 'Home.md': 'home\n', 'Old.md': 'old\n', 'images/a.png': 'image\n' };
+
+  git(root, 'init', '-q', '--bare', '-b', 'master', 'wiki.git');
+  git(root, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
+  git(root, 'clone', '-q', at('wiki.git'), 'editor');
+  git(root, 'clone', '-q', at('origin.git'), 'repo');
+
+  const commitIn =
+    (name, branch) =>
+    (files, message = 'change') => {
+      write(at(name), files);
+      git(at(name), 'add', '-A');
+      git(at(name), 'commit', '-q', '-m', message);
+      git(at(name), 'push', '-q', 'origin', `HEAD:${branch}`);
+    };
+  const editWiki = commitIn('editor', 'master');
+  const editMain = commitIn('repo', 'main');
+  editWiki(pages);
+  editMain({ 'README.md': 'before the import\n' });
+  editMain(Object.fromEntries(Object.entries(pages).map(([path, text]) => [`wiki/${path}`, text])));
+
+  const wiki = at('wiki.git');
+  return {
+    repo: at('repo'),
+    wiki,
+    editMain,
+    editWiki: (files, message) => {
+      git(at('editor'), 'pull', '-q', 'origin', 'master');
+      editWiki(files, message);
+    },
+    sync: (options) => syncWiki({ repo: at('repo'), wiki, ...options }),
+    tip: () => git(wiki, 'rev-parse', 'master'),
+    files: () => git(wiki, 'ls-tree', '-r', '--name-only', 'master').split('\n'),
+    page: (path) => git(wiki, 'show', `master:${path}`),
+  };
+}
+
+test('sync-wiki: does nothing when nothing changed, right after the import too', (t) => {
+  const { sync, tip } = setUp(t);
+  const before = tip();
+  assert.equal(sync().status, 'same');
+  assert.equal(tip(), before);
+});
+
+test('sync-wiki: publishes changed, new and deleted pages in one commit on top of the old ones', (t) => {
+  const { repo, wiki, editMain, sync, tip, files, page } = setUp(t);
+  const before = tip();
+  editMain({ 'wiki/Home.md': 'new home\n', 'wiki/New.md': 'new\n', 'wiki/Old.md': null });
+  assert.equal(sync().status, 'published');
+  assert.deepEqual(files(), ['Home.md', 'New.md', 'images/a.png']);
+  assert.equal(page('Home.md'), 'new home');
+  assert.equal(git(wiki, 'rev-parse', 'master^'), before);
+  const [author, committer, source] = git(
+    wiki,
+    'log',
+    '-1',
+    '--format=%an%n%cn%n%(trailers:key=Source,valueonly)',
+    'master',
+  ).split('\n');
+  // The variables above win over the script's own name, which only the next test can see.
+  assert.deepEqual([author, committer], ['Test', 'Test']);
+  assert.equal(source, git(repo, 'rev-parse', 'HEAD'));
+  assert.equal(sync().status, 'same');
+});
+
+test('sync-wiki: commits as the GitHub Actions bot, and publishes several merges at once', (t) => {
+  const { wiki, repo, editMain } = setUp(t);
+  editMain({ 'wiki/Home.md': 'one\n' });
+  editMain({ 'wiki/Home.md': 'two\n' });
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !/^GIT_(AUTHOR|COMMITTER)_/.test(name)),
+  );
+  const { status, stdout } = spawnSync(process.execPath, [SCRIPT, wiki], {
+    cwd: repo,
+    env,
+    encoding: 'utf8',
+  });
+  assert.equal(status, 0);
+  assert.match(stdout, /^wiki: published /);
+  assert.equal(
+    git(wiki, 'log', '-1', '--format=%an, %cn', 'master'),
+    'github-actions[bot], github-actions[bot]',
+  );
+});
+
+test('sync-wiki: refuses when the wiki was edited directly, and names the commits but not their text', (t) => {
+  const { wiki, repo, editMain, editWiki, sync, tip } = setUp(t);
+  editMain({ 'wiki/Home.md': 'published\n' });
+  sync();
+  editWiki({ 'Home.md': 'by hand\n' }, '::warning::planted');
+  const first = tip().slice(0, 7);
+  editWiki({ 'Old.md': 'by hand\n' });
+  const second = tip();
+  editMain({ 'wiki/New.md': 'new\n' });
+
+  const { status, message } = sync();
+  assert.equal(status, 'failed');
+  assert.ok(message.includes(`(${second.slice(0, 7)}, ${first})`), message);
+  assert.equal(tip(), second);
+
+  const run = spawnSync(process.execPath, [SCRIPT, wiki], { cwd: repo, encoding: 'utf8' });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /^::error::wiki: the wiki was edited directly/);
+  assert.ok(!(run.stdout + run.stderr).includes('planted'));
+});
+
+test('sync-wiki: refuses an edit made before anything was published', (t) => {
+  const { editWiki, editMain, sync, tip } = setUp(t);
+  editMain({ 'wiki/New.md': 'new\n' });
+  editWiki({ 'Home.md': 'by hand\n' });
+  const before = tip();
+  assert.equal(sync().status, 'failed');
+  assert.equal(tip(), before);
+});
+
+test('sync-wiki: publishes again once a direct edit was brought in, with another change after it', (t) => {
+  const { editMain, editWiki, sync, page } = setUp(t);
+  editWiki({ 'Home.md': 'by hand\n' });
+  editMain({ 'wiki/Home.md': 'by hand\n' }, 'bring in the edit');
+  assert.equal(sync().status, 'same');
+  editMain({ 'wiki/Old.md': 'newer\n' });
+  assert.equal(sync().status, 'published');
+  assert.equal(page('Home.md'), 'by hand');
+  assert.equal(page('Old.md'), 'newer');
+});
+
+test('sync-wiki: keeps an edit that arrives between the check and the push', (t) => {
+  const { editMain, editWiki, sync, page } = setUp(t);
+  editMain({ 'wiki/New.md': 'new\n' });
+  const { status, message } = sync({ beforePush: () => editWiki({ 'Home.md': 'just now\n' }) });
+  assert.equal(status, 'failed');
+  assert.match(message, /git refused the push/);
+  assert.equal(page('Home.md'), 'just now');
+});
+
+test('sync-wiki: leaves it to the newer run when main has moved on', (t) => {
+  const { repo, editMain, sync, tip } = setUp(t);
+  const before = tip();
+  editMain({ 'wiki/Home.md': 'one\n' });
+  editMain({ 'wiki/Home.md': 'two\n' });
+  git(repo, 'checkout', '-q', 'HEAD^');
+  assert.equal(sync().status, 'outdated');
+  assert.equal(tip(), before);
+});
+
+test('sync-wiki: never empties the wiki, and needs the full history', (t) => {
+  const { repo, wiki, editMain, sync, tip } = setUp(t);
+  const before = tip();
+  const shallow = join(dirname(repo), 'shallow');
+  git(repo, 'clone', '-q', '--depth', '1', `file://${join(dirname(repo), 'origin.git')}`, shallow);
+  assert.match(syncWiki({ repo: shallow, wiki }).message, /no full history/);
+
+  editMain({ 'wiki/Home.md': null, 'wiki/Old.md': null, 'wiki/images/a.png': null });
+  assert.match(sync().message, /no folder wiki/);
+  rmSync(join(repo, 'wiki'), { recursive: true, force: true });
+  editMain({ wiki: 'a file\n' });
+  assert.match(sync().message, /no folder wiki/);
+  assert.equal(tip(), before);
+});
+
+test('sync-wiki: fails without an address', () => {
+  assert.equal(spawnSync(process.execPath, [SCRIPT]).status, 2);
+});

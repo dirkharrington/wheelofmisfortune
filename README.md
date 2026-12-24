@@ -107,6 +107,7 @@ branches, functions and lines.
 | `contracts/`     | Module and storage contracts the code is built against                                                             |
 | `docs/adr/`      | Architecture decision records                                                                                      |
 | `docs/security/` | CSP and accepted risks                                                                                             |
+| `wiki/`          | The [wiki](https://github.com/dirkharrington/wheelofmisfortune/wiki); edit it here, not on GitHub                  |
 | `ASSETS.md`      | Licence and source for every bundled icon                                                                          |
 
 ## Deployment
@@ -115,6 +116,9 @@ Every merge to `main` deploys to GitHub Pages through `.github/workflows/pages.y
 pass. To retry a failed deploy, use "Re-run failed jobs"; "Re-run all jobs" can upload the site twice, and the deploy
 then stops with an error. If the job that builds the site is the one that failed, start a new run with "Run workflow" on
 `main` instead. `main` should accept changes only through pull requests with the required checks green.
+
+The same workflow then publishes `wiki/` to the wiki. It stops without changing anything if someone edited the wiki on
+GitHub; [ADR 0012](docs/adr/0012-wiki-sync.md) says how to bring such an edit in.
 
 ## Security
 

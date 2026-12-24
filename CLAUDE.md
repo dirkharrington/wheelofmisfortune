@@ -29,6 +29,8 @@ and the user accepts it in `docs/security/accepted-risks.md`.
   without a real browser. Only `platform.ts` reads real globals; ESLint's `no-restricted-globals` enforces it (specs and
   `testing/` excepted).
 - No module throws for expected conditions (bad input, blocked storage). It returns a result or keeps the old state.
+- The wiki is edited in `wiki/`, in the pull request that changes what it describes, never on GitHub. `pages.yml` publishes
+  it after the deploy (ADR 0012). `tests/wiki.test.mjs` checks its files and links.
 - Keyboard first: every action works without a mouse, and axe runs on every e2e page state.
 
 ## Commands
