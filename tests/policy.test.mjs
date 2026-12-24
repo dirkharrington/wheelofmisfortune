@@ -272,7 +272,7 @@ test('neighbouring slices are told apart, also with colour blindness', () => {
   }
 });
 
-test('every screen size in CI has both its Playwright projects and all its parts, and nothing else is left out', () => {
+test('every screen size in CI has both its Playwright projects, and nothing else is left out', () => {
   // CI runs `--project="<size>*"`. Playwright fails when that matches nothing, but not when it matches too little.
   const config = read(join(repo, 'playwright.config.ts'));
   const names = [...config.matchAll(/\bname:\s*'([^']+)'/g)].map((m) => m[1]);
@@ -284,15 +284,6 @@ test('every screen size in CI has both its Playwright projects and all its parts
   assert.ok(sizes, 'ci.yml has no project matrix');
   assert.match(ci, /--project="\$PW_PROJECT\*"/);
   assert.deepEqual(names.sort(), sizes.flatMap((size) => [size, `${size}-animation`]).sort());
-
-  // Each size is split into parts, and a part that no job runs would go unnoticed too.
-  const parts = /\bshard:\s*\[([^\]]+)\]/.exec(ci)?.[1].split(',').map(Number);
-  const total = Number(/--shard="\$PW_SHARD\/(\d+)"/.exec(ci)?.[1]);
-  assert.deepEqual(
-    parts,
-    Array.from({ length: total }, (_, i) => i + 1),
-  );
-  assert.doesNotMatch(ci, /^\s*(?:exclude|include):/m);
 });
 
 /**

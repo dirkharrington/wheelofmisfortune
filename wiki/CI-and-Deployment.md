@@ -54,7 +54,7 @@ Then [sync-wiki.mjs](https://github.com/dirkharrington/wheelofmisfortune/blob/ma
 |---|---|
 | Unit tests pass but the job fails | The coverage table: something in `src/app/` isn't covered |
 | Format check | Run `npm run format` and commit |
-| E2E | The `playwright-report` artifact of the job that failed (each size runs in two halves), which includes a trace of the failed test's second try |
+| E2E | The `playwright-report` artifact on the run, which includes a trace of the failed test's second try |
 | Build-output gate | The `check-dist:` lines in the log |
 | Live site serves the checked build | The `live site:` lines name each file that differs. The site is already published at this point |
 | Publish the wiki | The `wiki:` line in the log. If it says the wiki was edited directly, copy the wiki as it is into `wiki/`, in a commit of its own, and merge that. The site is already published at this point |

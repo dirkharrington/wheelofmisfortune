@@ -122,15 +122,13 @@ jobs:
           retention-days: 14
 
   e2e:
-    name: E2E (${{ matrix.project }} ${{ matrix.shard }}/2, Chromium)
+    name: E2E (${{ matrix.project }}, Chromium)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         project: [desktop, phone]
-        # Each size is split over two runners. tests/policy.test.mjs checks that no part is left out.
-        shard: [1, 2]
     steps:
       # The label tests measure real glyphs, so these fonts have to be there. They are the ones that
       # `playwright install --with-deps` adds to this runner image; it needs no other package. Runs in the background
@@ -214,17 +212,13 @@ jobs:
         env:
           WOM_E2E_PREBUILT: '1'
           PW_PROJECT: ${{ matrix.project }}
-          PW_SHARD: ${{ matrix.shard }}
-          # Playwright divides by number of tests, and the slow ones come first. This evens out the time. If a new
-          # version drops the setting, the halves are only less even: every test still runs.
-          PWTEST_SHARD_WEIGHTS: '42:58'
-        run: npx --no-install playwright test --project="$PW_PROJECT*" --shard="$PW_SHARD/2"
+        run: npx --no-install playwright test --project="$PW_PROJECT*"
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.project }}-${{ matrix.shard }}
+          name: playwright-report-${{ matrix.project }}
           path: |
             playwright-report/
             test-results/
