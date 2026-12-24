@@ -21,7 +21,7 @@ The details are in the repository: [the 2027 roadmap](https://github.com/dirkhar
 | November | 16. Open slot | Chosen in October, from what people ask for |
 | December | Upkeep | And the plan for 2028 |
 
-**Group 8 is live** ([design](https://github.com/dirkharrington/wheelofmisfortune/blob/main/docs/adr/0011-spanish.md)), in [release 1.0.0](https://github.com/dirkharrington/wheelofmisfortune/releases/tag/release/1.0.0). A fluent reader still has to check the Spanish; corrections follow. Each group from here on ends with a release. The later groups still need a design, which can change what they hold.
+**Group 8 is live** ([design](https://github.com/dirkharrington/wheelofmisfortune/blob/main/docs/adr/0011-spanish.md)), in [release 1.0.0](https://github.com/dirkharrington/wheelofmisfortune/releases/tag/release/1.0.0). A fluent reader still has to check the Spanish; corrections follow. Each group from here on ends with a release. **Group 9 is next** ([plan](https://github.com/dirkharrington/wheelofmisfortune/blob/main/docs/plans/group-9.md)). The later groups still need a design, which can change what they hold.
 
 ## Why this order
 

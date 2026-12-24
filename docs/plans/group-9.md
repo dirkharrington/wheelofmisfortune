@@ -1,6 +1,6 @@
 # Plan: group 9, Firm ground
 
-- Status: **Proposed** (2026-12-24). Nothing is built. The owner decides the questions at the end
+- Status: **Approved** (2026-12-24, by the user). Nothing is built yet
 - Decisions: none that need an ADR. The data design for groups 10 to 14 gets ADR 0013
 - Contract: no change
 - Builder: one ux-frontend. No backend, no new dependency, no change to the security policy
@@ -164,11 +164,13 @@ its own questions for the owner. It should be approved before group 10 starts in
 
 ## Decisions by the owner
 
-| # | Question | Recommendation |
+The first four were approved as recommended on 2026-12-24. The last two still need a person.
+
+| # | Question | Answer |
 |---|---|---|
 | 1 | Two landings, with the fixes from real devices in the second? | **Yes.** The iPhone icon can only be checked once it is live |
 | 2 | Split only what the table for 9.1 names, and leave the edit and rename forms where they are? | **Yes.** It is less risk, and group 10 changes the option rows anyway |
 | 3 | The version in the footer? | **Yes.** It is always there on a normal page. The other place, the shortcuts help, is harder to find on a phone |
 | 4 | Start now, rather than in February? | **Yes.** January's group is already live, and the time gained goes to the data design |
-| 5 | Who does the round on real devices, and when? | You, or someone with an iPhone and a Windows computer. All but the icon can be tried today |
-| 6 | The Spanish before 1.1.0: a reader, or accept the risk again? | **A reader**, if you can find one by then. Otherwise accept it again, with a new date |
+| 5 | Who does the round on real devices, and when? | Still open: the owner, or someone with an iPhone and a Windows computer. All but the icon can be tried today |
+| 6 | The Spanish before 1.1.0: a reader, or accept the risk again? | **A reader**, if one can be found by then. Otherwise the owner is asked to accept it again, with a new date |
