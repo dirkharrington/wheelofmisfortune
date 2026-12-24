@@ -1,6 +1,6 @@
 # Wheel of Misfortune module contract
 
-- Contract version: **4.0.0** (3.3.0 is what is built)
+- Contract version: **4.0.0** (8.1 and 8.2 are built, 8.3 is not)
 - Scope: the public TypeScript surface that components depend on. Anything not listed is private to its module.
   Changing a signature here is a contract change: bump the version and note it in the PR.
 - Shapes: one file per `localStorage` key, one for files and links, and one option shape that they share.
@@ -41,7 +41,7 @@ Changes
   `normalizeLabel` composes to NFC last, so a label it returns is always valid when read back. `Platform` and the shape
   under `wheelofmisfortune:v1` are unchanged.
 
-Every entry is built, except those marked (8.1) to (8.3), which come with group 8. A number such as (7.1) names the pull request that
+Every entry is built, except those marked (8.3), the last part of group 8. A number such as (7.1) names the pull request that
 builds it: `docs/plans/groups-3-to-6.md` for 3.1 to 6.4, `docs/plans/group-7.md` for 7.1 to 7.3, `docs/plans/group-8.md` for 8.1 to
 8.3.
 

@@ -1,3 +1,5 @@
+import type { LanguagePreference } from './language';
+
 export type ThemePreference = 'system' | 'light' | 'dark';
 
 /** A colour theme, with a light and a dark form (styles.css). */
@@ -22,6 +24,7 @@ export interface Settings {
   readonly volume: number;
   readonly confetti: boolean;
   readonly palette: Palette;
+  readonly language: LanguagePreference;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -31,4 +34,5 @@ export const DEFAULT_SETTINGS: Settings = {
   volume: 50,
   confetti: false,
   palette: 'classic',
+  language: 'system',
 };

@@ -59,6 +59,32 @@ describe('createBrowserPlatform', () => {
     expect(createBrowserPlatform(win).storage).toBeNull();
   });
 
+  describe('languages', () => {
+    const languagesOf = (navigator: object) => {
+      const { win } = fakeWindow({});
+      return createBrowserPlatform(Object.assign(win, { navigator })).languages();
+    };
+
+    it('gives them in the browser’s order, without the tags that Intl throws on', () => {
+      const languages = ['es-MX', 'en-US@posix', 'C', '', 'x y', 'en', 'es-419'];
+      const usable = languagesOf({ languages });
+      expect(usable).toEqual(['es-MX', 'en', 'es-419']);
+      expect(() => new Intl.DateTimeFormat([...usable])).not.toThrow();
+    });
+
+    it('gives none when the browser has no list', () => {
+      expect(languagesOf({})).toEqual([]);
+      expect(languagesOf({ languages: [] })).toEqual([]);
+    });
+  });
+
+  it('sets the language of the page', () => {
+    const { win } = fakeWindow({});
+    const page = document.implementation.createHTMLDocument();
+    createBrowserPlatform(Object.assign(win, { document: page })).setPageLanguage('es');
+    expect(page.documentElement.lang).toBe('es');
+  });
+
   it('reads media queries and subscribes to colour scheme changes', () => {
     const { win, mocks } = fakeWindow({ matches: true });
     const platform = createBrowserPlatform(win);

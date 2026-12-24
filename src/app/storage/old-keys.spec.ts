@@ -4,9 +4,31 @@ import { retireOldKeys } from './old-keys';
 import { OLD_STORAGE_KEY, STORAGE_KEY, defaultState, serializeState } from './persisted-state';
 import { SETTINGS_KEY } from './settings-storage';
 import { OLD_WHEELS_KEY, WHEELS_KEY } from './wheels-storage';
+import { LANGUAGES } from '../domain/language';
+import { isValidLabel } from '../domain/options';
 import { EN } from '../i18n/en';
+import { MESSAGES } from '../i18n/messages';
 
-const SAMPLES = defaultState(EN.samples).options.map((option) => option.label);
+const SAMPLES = EN.samples;
+/**
+ * Every sample ever released, or about to be, in every language. Lines are only ever added: a list that such samples
+ * replaced may still be waiting under the old key (ADR 0011 point 16).
+ */
+const RELEASED = [
+  'Do the dishes',
+  'Take out the trash',
+  'Fold the laundry',
+  'Walk the dog',
+  'Clean the bathroom',
+  'Buy the snacks',
+  // 8.2, one release before they are shown.
+  'Lavar los platos',
+  'Sacar la basura',
+  'Doblar la ropa',
+  'Pasear al perro',
+  'Limpiar el ba\u00f1o',
+  'Comprar los snacks',
+];
 const oldState = (options: unknown, theme: unknown = 'dark') =>
   JSON.stringify({ options, eliminate: true, history: [{ label: 'a', atMs: 5 }], theme });
 const newState = (...labels: string[]) =>
@@ -183,8 +205,24 @@ describe('retireOldKeys', () => {
       expect(has(OLD_STORAGE_KEY)).toBe(true);
     });
 
-    it.each(SAMPLES)('is kept while the new list has "%s" and the old one lacks it', (sample) => {
+    it.each(RELEASED)('is kept while the new list has "%s" and the old one lacks it', (sample) => {
       expect(kept(['a'], newState('a', sample))).toBe(true);
+    });
+
+    it('is kept beside every sample of every language', () => {
+      for (const language of LANGUAGES) {
+        for (const sample of MESSAGES[language].samples) {
+          // Above, each of those is put beside an old list.
+          expect(RELEASED).toContain(sample);
+        }
+      }
+    });
+
+    it('is kept beside the Spanish samples a later version stored over it', () => {
+      const spanish = RELEASED.slice(6);
+      // Compared exactly, so each must be spelled as the app would store it.
+      expect(spanish.filter((sample) => !isValidLabel(sample))).toEqual([]);
+      expect(kept(['mine'], serializeState(defaultState(spanish)))).toBe(true);
     });
 
     it.each([

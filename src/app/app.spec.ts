@@ -1145,6 +1145,26 @@ describe('App', () => {
     });
   });
 
+  it('sets the language of the page, once the old keys are dealt with', async () => {
+    const storage = platform.storage as MemoryStorage;
+    storage.setItem('wheelofmisfortune:v1', '{"options":["a"],"theme":"dark"}');
+    platform.preferredLanguages = ['es-MX', 'en-GB'];
+    // The language is asked for as I18n is created, so this is what it finds in storage.
+    let found: string | null = null;
+    vi.spyOn(platform, 'languages').mockImplementation(() => {
+      found = storage.getItem('wheelofmisfortune:settings:v1');
+      return platform.preferredLanguages;
+    });
+    const fixture = TestBed.configureTestingModule({
+      providers: [...appConfig.providers, { provide: PLATFORM, useValue: platform }],
+    }).createComponent(App);
+    await fixture.whenStable();
+    // Its only language, though the browser prefers another (ADR 0011 point 12).
+    expect(platform.pageLanguage).toBe('en');
+    expect(found).toBe('{"theme":"dark"}');
+    expect((fixture.nativeElement as HTMLElement).getAttribute('data-theme')).toBe('dark');
+  });
+
   describe('inside a frame', () => {
     it('leaves old storage as it is', async () => {
       platform.framed = true;
@@ -1187,6 +1207,7 @@ describe('App', () => {
       document.dispatchEvent(space);
       await fixture.whenStable();
 
+      expect(platform.pageLanguage).toBe('en');
       expect(textOf(required(host.querySelector('h1')))).toBe('Wheel of Misfortune');
       expect(textOf(required(host.querySelector('p')))).toContain("inside another site's frame");
       const link = required(host.querySelector('a'));

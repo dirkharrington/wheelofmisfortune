@@ -24,6 +24,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}/wheelofmisfortune/`,
     trace: 'retain-on-failure',
+    // Playwright's default too, but the app follows it: the tests expect English texts.
+    locale: 'en-US',
   },
   // Projects start in this order. The animation tests wait for a real 5 s spin, so they go first and overlap with
   // everything else. `--project='desktop*'` runs one screen size, animation included.

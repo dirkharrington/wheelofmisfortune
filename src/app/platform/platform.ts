@@ -59,6 +59,12 @@ export interface Platform {
   playTones(tones: readonly Tone[]): (() => void) | null;
   /** Calls the listener when a new version is installed; returns a function that unsubscribes. */
   onUpdateReady(listener: () => void): () => void;
+  /**
+   * The browser's languages, most preferred first, without the tags that Intl refuses: it throws on one. May be empty.
+   */
+  languages(): readonly string[];
+  /** Sets the language of the page, which screen readers and hyphenation go by. */
+  setPageLanguage(language: string): void;
   /** Loads the page again, which gives it the newest version. False when the browser won't. */
   reload(): boolean;
 }
@@ -69,6 +75,14 @@ const LATEST_MS = 2000;
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const DARK_SCHEME = '(prefers-color-scheme: dark)';
+
+function isLanguageTag(tag: string): boolean {
+  try {
+    return Intl.getCanonicalLocales(tag).length === 1;
+  } catch {
+    return false;
+  }
+}
 
 function safeStorage(win: Window): Storage | null {
   try {
@@ -130,6 +144,11 @@ export function createBrowserPlatform(
       } catch {
         return false;
       }
+    },
+    // Some browsers have no list, whatever the type says.
+    languages: () => ((win.navigator as Partial<Navigator>).languages ?? []).filter(isLanguageTag),
+    setPageLanguage: (language) => {
+      win.document.documentElement.lang = language;
     },
     storage: safeStorage(win),
     fillRandom: (array) => win.crypto.getRandomValues(array),

@@ -5,8 +5,10 @@ import { MAX_STORED_LENGTH, SETTINGS_KEY, isTheme } from './settings-storage';
 import { OLD_WHEELS_KEY, WHEELS_KEY, parseWheels, serializeWheels } from './wheels-storage';
 
 /**
- * The options every new list started with when the `:v1` keys were written. Written out, so that a later change to
- * defaultState doesn't change what is kept (ADR 0006).
+ * Every sample ever released, in every language: the ones a new list started with when the `:v1` keys were written, and
+ * those shown since. Written out, so that a later change to the catalogue doesn't change what is kept (ADR 0006). A sample
+ * stays here for good, and a new one goes live here one release before it is shown (ADR 0011 point 16): without it, an old
+ * list that the samples replaced would be deleted.
  */
 const SAMPLE_LABELS: ReadonlySet<string> = new Set([
   'Do the dishes',
@@ -15,6 +17,12 @@ const SAMPLE_LABELS: ReadonlySet<string> = new Set([
   'Walk the dog',
   'Clean the bathroom',
   'Buy the snacks',
+  'Lavar los platos',
+  'Sacar la basura',
+  'Doblar la ropa',
+  'Pasear al perro',
+  'Limpiar el baño',
+  'Comprar los snacks',
 ]);
 
 /*

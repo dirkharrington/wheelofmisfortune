@@ -153,6 +153,7 @@ const NOT_TEXT = {
   },
   'command-bar/command-bar.ts': { 'names in browser APIs': ['text/plain', 'end'] },
   'confetti/confetti.ts': { 'units in CSS': ['px', 'deg'] },
+  'domain/language.ts': { 'tags of languages': ['en'] },
   'domain/options.ts': {
     'a Unicode form': ['NFC'],
     'what is typed before a weight, in every language': ['x'],
@@ -209,6 +210,8 @@ const NOT_TEXT = {
     'samples as they were stored, to compare with': [
       ...['Do the dishes', 'Take out the trash', 'Fold the laundry'],
       ...['Walk the dog', 'Clean the bathroom', 'Buy the snacks'],
+      ...['Lavar los platos', 'Sacar la basura', 'Doblar la ropa'],
+      ...['Pasear al perro', 'Limpiar el baño', 'Comprar los snacks'],
     ],
   },
   'storage/persisted-state.ts': {
