@@ -43,7 +43,7 @@ They fail when:
 - the README's table of shortcuts differs from the list in the app
 - a text is written outside the [catalogue](https://github.com/dirkharrington/wheelofmisfortune/blob/main/src/app/i18n/en.ts), in a template or in code
 - a text leaves out a value it is given, a limit differs between the languages, or a Spanish text is the same as the English without being on a short list
-- a link in this wiki leads nowhere, or a page is missing from its sidebar
+- a link in this wiki points at a page, an image or a file in the repository that doesn't exist (headings and other sites aren't checked), or a page is missing from its sidebar
 - a file, or its name, has a hidden text-direction character that makes code read differently from what runs
 - a media file has no licence row in `ASSETS.md`
 - the `qr` test package is imported by the app itself

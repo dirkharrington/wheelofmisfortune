@@ -39,7 +39,7 @@ Every job still checks package signatures before it runs any package's code. Tha
 
 [check-live.mjs](https://github.com/dirkharrington/wheelofmisfortune/blob/main/scripts/check-live.mjs) downloads every file from the live site and compares it with a SHA-256 fingerprint that CI took of the checked build. Files that differ are tried again for about 11 minutes, because GitHub's cache may keep an old one for 10. If any still differ, the deploy run fails. The job that does this has no permission to deploy.
 
-Then [sync-wiki.mjs](https://github.com/dirkharrington/wheelofmisfortune/blob/main/scripts/sync-wiki.mjs) publishes the folder `wiki/` as this wiki ([ADR 0012](https://github.com/dirkharrington/wheelofmisfortune/blob/main/docs/adr/0012-wiki-sync.md)). It comes last, so the wiki never describes an app that isn't live. If someone edited the wiki on GitHub, it stops and changes nothing.
+Then [sync-wiki.mjs](https://github.com/dirkharrington/wheelofmisfortune/blob/main/scripts/sync-wiki.mjs) publishes the folder `wiki/` as this wiki ([ADR 0012](https://github.com/dirkharrington/wheelofmisfortune/blob/main/docs/adr/0012-wiki-sync.md)). It comes last, so the wiki never describes an app that isn't live. If someone edited the wiki on GitHub, it stops and changes nothing. The one exception is an edit that only brings back an earlier version of `wiki/`: the next change replaces it, and it stays in the wiki's history.
 
 ## Supply chain
 
