@@ -36,7 +36,7 @@
 
 The pages live in the folder [wiki/](https://github.com/dirkharrington/wheelofmisfortune/tree/main/wiki) of the repository. Change them there, in a pull request. A merge to `main` publishes them after the site ([how it works](CI-and-Deployment#after-the-site-is-published)).
 
-Don't edit a page here on GitHub. That stops the publishing until the edit has been copied into `wiki/`. An edit that only brings back an earlier version isn't noticed, and the next change replaces it.
+Don't edit a page here on GitHub. That stops the publishing until the edit has been copied into `wiki/`. One case isn't noticed: an edit that puts the whole wiki back to an earlier version. The next change replaces it.
 
 A new page also goes into `_Sidebar.md`. A test checks that, and that every link to a page, an image or a file in the repository leads somewhere. It doesn't check headings or other sites, so try those links yourself.
 
