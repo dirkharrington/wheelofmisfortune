@@ -18,17 +18,15 @@ import ts from 'typescript';
 const app = fileURLToPath(new URL('../src/app/', import.meta.url));
 const LETTER = /\p{L}/u;
 
-/** Attributes that are read out or shown. Any other fixed one is a name for the browser. */
-const TEXT_ATTRIBUTES = new Set([
-  'aria-label',
-  'aria-description',
-  'aria-placeholder',
-  'aria-roledescription',
-  'aria-valuetext',
-  'title',
-  'placeholder',
-  'alt',
-  'label',
+/**
+ * Attributes whose fixed value is a name for the browser, which nobody sees or hears. In any other one it is a text, also in
+ * a component's own input.
+ */
+const NAME_ATTRIBUTES = new Set([
+  ...['id', 'class', 'type', 'role', 'for', 'scope', 'accept', 'autocomplete', 'spellcheck'],
+  ...['enterkeyhint', 'target', 'rel'],
+  ...['aria-describedby', 'aria-hidden', 'aria-labelledby', 'aria-live'],
+  ...['d', 'dominant-baseline', 'shape-rendering', 'text-anchor'],
 ]);
 
 /** Fixed words in a template. A binding's own names, such as `t().save`, are not text; its strings are. */
@@ -44,7 +42,7 @@ function textsInTemplate(source, name = 'template.html') {
     if (node instanceof TmplAstText) found.push(node.value);
     else if (node instanceof TmplAstIcu) found.push(node.sourceSpan.toString());
     else if (node instanceof TmplAstTextAttribute) {
-      if (TEXT_ATTRIBUTES.has(node.name)) found.push(node.value);
+      if (!NAME_ATTRIBUTES.has(node.name)) found.push(node.value);
     } else if (node instanceof Interpolation) found.push(...node.strings);
     else if (node instanceof LiteralPrimitive) found.push(String(node.value ?? ''));
     else if (node instanceof TemplateLiteralElement) found.push(node.text);
@@ -75,7 +73,10 @@ function isCode(node) {
       node,
       (up) =>
         (ts.isNewExpression(up) && up.expression.getText() === 'RegExp') ||
-        (ts.isTaggedTemplateExpression(up) && up.tag.getText() === 'String.raw'),
+        // Without a backslash it is no pattern, only a text.
+        (ts.isTaggedTemplateExpression(up) &&
+          up.tag.getText() === 'String.raw' &&
+          up.template.getText().includes('\\')),
     ) ||
     ts.isImportDeclaration(parent) ||
     ts.isExportDeclaration(parent) ||
@@ -105,7 +106,7 @@ function textsInCode(source, name = 'code.ts') {
       for (const { name: attribute, initializer } of value.properties) {
         // A bound one holds an expression, a fixed one its value.
         if (/^[[(]/.test(attribute.text)) found.push(...textsInCode(initializer.text, name));
-        else if (TEXT_ATTRIBUTES.has(attribute.text)) add(initializer.text);
+        else if (!NAME_ATTRIBUTES.has(attribute.text)) add(initializer.text);
       }
     } else visit(value);
   };
@@ -176,6 +177,7 @@ const NOT_TEXT = {
   'domain/settings.ts': { 'values of settings': ['system', 'normal', 'classic'] },
   'domain/starters.ts': { 'ids of the starter wheels': ['dinner', 'chores', 'yes-no'] },
   'domain/wheel-geometry.ts': { 'an SVG path': ['M 0 -', 'A', 'Z', 'M 0 0 L'] },
+  'draws/draws.html': { 'the value of a choice': ['all'] },
   'options/option-list.html': { 'the start of an id': ['wom-paused-'] },
   'options/option-list.ts': { 'the name of an attribute': ['aria-label'] },
   'platform/platform.ts': {
@@ -285,6 +287,9 @@ planted('a template', textsInTemplate, [
   [`<a [title]="'Help'"></a>`, 'Help'],
   [`<a [attr.aria-label]="'Edit ' + name"></a>`, 'Edit'],
   [`<a (click)="say('Saved')"></a>`, 'Saved'],
+  ['<input type="submit" value="Save it" />', 'Save it'],
+  ['<b aria-braillelabel="Save"></b>', 'Save'],
+  ['<wom-card heading="Hi" />', 'Hi'],
   // Not text: names, numbers and signs.
   ['<p id="a" class="b" role="status">{{ t().save }} {{ n }} / {{ max }} ×</p>'],
 ]);
@@ -303,6 +308,8 @@ planted('TypeScript', textsInCode, [
   ["function f(word = 'Hi') {}", 'Hi'],
   ['@Component({ template: "<p>Hi</p>" }) class A {}', 'Hi'],
   ["@Component({ host: { 'aria-label': 'Hi' } }) class A {}", 'Hi'],
+  ["@Component({ host: { 'aria-braillelabel': 'Hi' } }) class A {}", 'Hi'],
+  ['const word = String.raw`Hi`;', 'Hi'],
   [`@Component({ host: { '[title]': "'Hi'" } }) class A {}`, 'Hi'],
   // Not text: addresses, types, names, what is only compared with, patterns and numbers.
   ["import { a } from 'b'; export { c } from 'd';"],

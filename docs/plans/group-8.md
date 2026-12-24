@@ -1,6 +1,6 @@
 # Plan: group 8, Spanish
 
-- Status: **Approved** (2026-12-23, by the user). Not built yet
+- Status: **Approved** (2026-12-23, by the user). 8.1 and 8.2 are built, 8.3 is not
 - Decisions and threat model: `docs/adr/0011-spanish.md`
 - Contract: `contracts/modules.md` 4.0.0, `contracts/settings.schema.json`
 - Builder: one ux-frontend. No backend, no new dependency, no change to the security policy
