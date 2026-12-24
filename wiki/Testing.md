@@ -67,4 +67,7 @@ WebKit applies the policy's `upgrade-insecure-requests` rule to `http://localhos
 npm run e2e                                  # both sizes
 npx playwright test --project='phone*'       # one size, spin animation included
 npx playwright test e2e/wheel.spec.ts --ui   # interactive
+npx playwright test --trace on               # records every test, to look into a failure
 ```
+
+Recording every test makes a run about a quarter longer, so it is off by default. In CI, a failed test runs once more and that second try is recorded. The accessibility checks run axe in the page alone, which misses frames from other sites. The app has none, and a check fails if one appears.

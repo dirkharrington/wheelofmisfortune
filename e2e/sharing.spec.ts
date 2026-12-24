@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import {
   clipboardText,
   expect,
+  expectNoViolations,
   linkFragment,
   openApp,
   savedNames,
@@ -25,14 +25,6 @@ async function choose(page: Page, name: string, content: string): Promise<void> 
   await (
     await chooser
   ).setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(content) });
-}
-
-async function expectNoAxeViolations(page: Page): Promise<void> {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .exclude('.slice-label')
-    .analyze();
-  expect(violations.map((v) => v.id)).toEqual([]);
 }
 
 test.describe('wheel files', () => {
@@ -65,7 +57,7 @@ test.describe('wheel files', () => {
     await expect(page.locator('.import-preview')).toContainText('Add "Dinner"');
     await expect(page.locator('.import-preview')).toContainText('"Chores" is already saved');
     await expect(savedNames(page)).toHaveText(['Chores']);
-    await expectNoAxeViolations(page);
+    await expectNoViolations(page);
     await page.keyboard.press('Tab');
     await expect(button(page, 'Import')).toBeFocused();
     await page.keyboard.press('Enter');
@@ -95,7 +87,7 @@ test.describe('wheel files', () => {
     await choose(page, 'trap.json', hostile);
     await expect(fileStatus(page)).toContainText('A wheel in it breaks a rule');
     await expect(page.locator('.import-preview')).toHaveCount(0);
-    await expectNoAxeViolations(page);
+    await expectNoViolations(page);
 
     await choose(page, 'huge.json', ' '.repeat(131_073));
     await expect(fileStatus(page)).toContainText('Too big to be a wheel.');
@@ -203,7 +195,7 @@ test.describe('wheel links', () => {
     await expect(field).toHaveValue(/\/#wheel=[\w-]+$/);
     await expect(field).toHaveJSProperty('readOnly', true);
     await expectFits(page, ['Copy link to this wheel']);
-    await expectNoAxeViolations(page);
+    await expectNoViolations(page);
   });
 
   test('asks before it changes anything, on start, and keeps no `#` part after the answer', async ({
@@ -317,7 +309,7 @@ test.describe('QR code', () => {
     await expect(
       page.getByRole('img', { name: 'QR code for the link to this wheel' }),
     ).toBeVisible();
-    await expectNoAxeViolations(page);
+    await expectNoViolations(page);
 
     await button(page, 'Presenter view').click();
     await expect(page.locator('.qr-code')).toBeHidden();

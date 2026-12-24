@@ -1,6 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, openApp, result, test } from './fixtures';
+import { expect, expectNoViolations, openApp, result, test } from './fixtures';
 
 interface Heard {
   contexts: AudioContext[];
@@ -64,15 +63,6 @@ const forget = (page: Page) =>
   page.evaluate(() => {
     (window as unknown as Listening).heard.peak = 0;
   });
-
-async function expectNoViolations(page: Page): Promise<void> {
-  // Slice labels are checked by tests/policy.test.mjs (see a11y.spec.ts).
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .exclude('.slice-label')
-    .analyze();
-  expect(violations.map((violation) => violation.id)).toEqual([]);
-}
 
 test.describe('sound', () => {
   test('ticks through a spin and chimes, within the volume, from one context', async ({ page }) => {

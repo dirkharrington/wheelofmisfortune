@@ -23,7 +23,8 @@ export default defineConfig({
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}/wheelofmisfortune/`,
-    trace: 'retain-on-failure',
+    // Recording every test costs a fifth of the run. CI records the retry of a failed test; here, add `--trace on`.
+    trace: 'on-first-retry',
     // Playwright's default too, but the app follows it: the tests expect English texts.
     locale: 'en-US',
   },

@@ -1,19 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { clearAll, clipboardText, expect, openApp, test } from './fixtures';
-
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
-async function expectNoViolations(page: Page): Promise<void> {
-  // Slice labels are checked by tests/policy.test.mjs (see a11y.spec.ts).
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(TAGS)
-    .exclude('.slice-label')
-    .analyze();
-  expect(
-    violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
-  ).toEqual([]);
-}
+import { clearAll, clipboardText, expect, expectNoViolations, openApp, test } from './fixtures';
 
 /** No sideways scroll, and 44 px targets in the panel. */
 async function expectFits(page: Page): Promise<void> {
