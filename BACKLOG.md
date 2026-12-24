@@ -10,13 +10,14 @@ order shown. The riskiest is last where possible, so it can be dropped without t
 ## Group 8: Spanish (January)
 
 Design: `docs/adr/0011-spanish.md`. Tasks and checks: `docs/plans/group-8.md`. 8.1 and 8.2 land first
-and go live. 8.3 follows by itself, after that and after a fluent reader: an old list could be lost otherwise.
+and go live. 8.3 follows by itself after that: an old list could be lost otherwise.
+Still to do: a fluent reader reads every Spanish text. The owner let 8.3 go live without it (ADR 0011 point 20).
 
 | PR | Feature | Size | Done when |
 |---|---|---|---|
 | 8.1 | Every text in one catalogue, English only | L | No expected text in any test changes, and a text outside the catalogue fails a check |
 | 8.2 | How a language is chosen, with English as the only one | M | Nothing new to see, and an old list is safe beside Spanish samples |
-| 8.3 | Spanish, the menu, dates and sorting | L | A fluent reader has read every text, and the Spanish end-to-end tests pass on phone and desktop |
+| 8.3 | Spanish, the menu, dates and sorting | L | The Spanish end-to-end tests pass on phone and desktop |
 
 ## Group 9: Firm ground (February)
 

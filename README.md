@@ -3,7 +3,7 @@
 A decision wheel for the desktop. Type the options, press Space, and let fate decide who takes out the trash. It works
 offline, remembers your wheel, and needs no account.
 
-**Try it:** https://dirkharrington.github.io/wheelofmisfortune/ (after the first deploy)
+**Try it:** https://dirkharrington.github.io/wheelofmisfortune/
 
 ## Features
 
@@ -36,7 +36,8 @@ offline, remembers your wheel, and needs no account.
   highest counts show; **Show all results** shows the rest.
 - **Light, Dark or System theme,** in Classic, Ocean or Forest colours.
 - **English and Spanish.** The app follows the browser's language, and the Language menu at the top changes it. Changing
-  it leaves your options, results and saved wheels as they are.
+  it leaves your options, results and saved wheels as they are. No fluent speaker has checked the Spanish yet; corrections
+  are welcome as an [issue](https://github.com/dirkharrington/wheelofmisfortune/issues).
 - **High contrast.** With forced colours (Windows contrast themes) the wheel takes your system's colours, and when you
   ask for more contrast or force colours, each slice and its row in the list carry the same number.
 - **Offline and installable.** Once loaded, it works with no network and can be installed as an app.
