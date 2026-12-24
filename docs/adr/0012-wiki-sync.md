@@ -45,17 +45,20 @@ GitHub keeps a wiki as a second git repository, `wheelofmisfortune.wiki`. It has
 
 ### Edits made on the wiki itself
 
-8. They are never overwritten. The job fails, GitHub emails the owner, and the log names the commits, but not their text, because
-   GitHub reads commands from a log. To bring one in, copy the
-   wiki as it is into `wiki/`, in a commit of its own, and merge that. The trees match again and the next change is published. This
-   works because the repository uses merge commits; a squash that mixed the import with other edits would hide the match.
+8. They are never overwritten, with one exception: an edit that puts the wiki back to exactly what `wiki/` once was looks like our
+   own (point 6). Its content is in this repository already, and its commit stays in the wiki's history. For any other edit the
+   job fails, GitHub emails the owner, and the log names the commits, but not their text, because GitHub reads commands from a
+   log. To bring one in, copy the wiki as it is into `wiki/`, in a commit of its own, and merge that. The trees match again and
+   the next change is published. This works because the repository uses merge commits; a squash that mixed the import with other
+   edits would hide the match.
 9. A failure here comes after the deploy and doesn't touch the live app.
 
 ### Access
 
 10. The job gets `contents: write` from the token that GitHub makes for each run. No other job gets it, and there is no stored
-    secret. The checkout doesn't keep the token. Only the push step sees it, through a git credential helper that reads an
-    environment variable, so it isn't in a command line, a file or a log.
+    secret. The pinned checkout action gets the token too, as it does in every job, but doesn't keep it. Of our own git commands
+    only the push gets it, through a git credential helper that reads an environment variable, so it isn't in a command line, a
+    file or a log. The push follows no redirect, so no other site can ask for it.
 11. That permission covers this repository too, as GitHub has none for a wiki alone. `main` is protected, for admins as well, so the
     token can't push there. It could write other branches, tags and releases. Small code, no packages and one step keep that remote.
 
@@ -85,7 +88,8 @@ wiki:
 
 12. `tests/sync-wiki.test.mjs` runs the script against throwaway local repositories: nothing changed, a change, a new page, a
     deletion, a direct edit, a direct edit brought in, an edit that arrives before the push, a `main` that has moved on, and a
-    missing folder.
+    missing folder. It also pushes to a local web server that asks for a password, and checks that only the push had the token and
+    that a redirect doesn't pass it on.
 13. `tests/wiki.test.mjs` checks the folder: only ordinary `.md`, `.png` and `.drawio` files (no links to other files, no
     scripts); every link to a page, an image or a file in this repository leads somewhere; and every page is in the sidebar.
 14. The test for hidden characters reads every tracked file as text, so it fails on images, on purpose. It will skip a file only if
@@ -109,7 +113,7 @@ New asset: the wiki's content. New trust boundary: a job that can write.
 | Risk | Mitigation | Owner | ASVS |
 |---|---|---|---|
 | A pull request from a stranger reaches the token | `pages.yml` runs only on `main` or when started by hand, and the job only on `main` | devsecops | 4.1.3 |
-| Changed code uses the token against this repository | No packages in the job, one pinned action, the token in one step, `main` protected | devsecops | 10.3.2 |
+| Changed code uses the token against this repository | No packages in the job, one pinned action, the token only for the checkout and the push, `main` protected | devsecops | 10.3.2 |
 | The token leaks into a log | Never in a command line or address; GitHub also masks it | devsecops | 7.1.1 |
 | A secret or hidden character reaches the wiki | The folder passes the same scans and tests as the code, before publishing | devsecops | - |
 | Someone's edit is lost | Points 7 and 8 | architect | - |

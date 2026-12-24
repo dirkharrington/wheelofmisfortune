@@ -1,7 +1,9 @@
 // Proves on local repositories that the wiki is published as it is in wiki/, and that nobody's edit is overwritten.
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -177,6 +179,13 @@ test('sync-wiki: leaves it to the newer run when main has moved on', (t) => {
   assert.equal(tip(), before);
 });
 
+test('sync-wiki: is not misled by a branch whose name ends in refs/heads/main', (t) => {
+  const { repo, editMain, sync } = setUp(t);
+  git(repo, 'push', '-q', 'origin', 'HEAD^:refs/heads/a/refs/heads/main');
+  editMain({ 'wiki/Home.md': 'new\n' });
+  assert.equal(sync().status, 'published');
+});
+
 test('sync-wiki: never empties the wiki, and needs the full history', (t) => {
   const { repo, wiki, editMain, sync, tip } = setUp(t);
   const before = tip();
@@ -190,6 +199,136 @@ test('sync-wiki: never empties the wiki, and needs the full history', (t) => {
   editMain({ wiki: 'a file\n' });
   assert.match(sync().message, /no folder wiki/);
   assert.equal(tip(), before);
+});
+
+/** Serves on a free port of this machine until the test ends, and returns the address. */
+async function serve(t, handler) {
+  const server = createServer(handler).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
+/** Git's own web server for the repositories in a folder. Like GitHub, it asks for a password to push, not to read. */
+function gitServer(folder, passwords) {
+  return (request, response) => {
+    const { pathname, searchParams, search } = new URL(request.url, 'http://localhost');
+    const { authorization = '' } = request.headers;
+    const pushing = `${pathname} ${searchParams.get('service')}`.includes('git-receive-pack');
+    passwords.push([
+      pushing,
+      Buffer.from(authorization.replace('Basic ', ''), 'base64').toString(),
+    ]);
+    if (pushing && !authorization) {
+      response.writeHead(401, { 'WWW-Authenticate': 'Basic realm="test"' }).end();
+      return;
+    }
+    const backend = spawn('git', ['http-backend'], {
+      env: {
+        ...process.env,
+        GIT_PROJECT_ROOT: folder,
+        GIT_HTTP_EXPORT_ALL: '1',
+        PATH_INFO: pathname,
+        QUERY_STRING: search.slice(1),
+        REQUEST_METHOD: request.method,
+        CONTENT_TYPE: request.headers['content-type'] ?? '',
+        HTTP_CONTENT_ENCODING: request.headers['content-encoding'] ?? '',
+        ...(pushing && { REMOTE_USER: 'test' }),
+      },
+    });
+    request.pipe(backend.stdin);
+    const chunks = [];
+    backend.stdout.on('data', (chunk) => chunks.push(chunk));
+    backend.on('close', () => {
+      const output = Buffer.concat(chunks);
+      const end = output.indexOf('\r\n\r\n');
+      const headers = output
+        .subarray(0, end)
+        .toString()
+        .split('\r\n')
+        .map((line) => line.split(': '));
+      const { Status: status = '200', ...rest } = Object.fromEntries(headers);
+      response.writeHead(parseInt(status, 10), rest).end(output.subarray(end + 4));
+    });
+  };
+}
+
+/** Runs the script as CI does, and records each git command it starts and whether that one was given the token. */
+async function runWithToken(repo, address) {
+  const bin = mkdtempSync(join(dirname(repo), 'bin-'));
+  const log = join(bin, 'log');
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  writeFileSync(
+    join(bin, 'git'),
+    `#!/bin/sh\necho "\${WIKI_TOKEN:+token} $*" >>"${log}"\nexec "${real}" "$@"\n`,
+  );
+  chmodSync(join(bin, 'git'), 0o755);
+  const child = spawn(process.execPath, [SCRIPT, address], {
+    cwd: repo,
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      WIKI_TOKEN: 'secret-token',
+      NO_PROXY: '*',
+      no_proxy: '*',
+    },
+  });
+  let output = '';
+  child.stdout.on('data', (chunk) => (output += chunk));
+  child.stderr.on('data', (chunk) => (output += chunk));
+  const [status] = await once(child, 'close');
+  return { status, output, commands: readFileSync(log, 'utf8').trim().split('\n') };
+}
+
+test('sync-wiki: only the push gets the token, and nothing shows it', async (t) => {
+  const { repo, wiki, editMain, page } = setUp(t);
+  const passwords = [];
+  const address = await serve(t, gitServer(dirname(wiki), passwords));
+  editMain({ 'wiki/Home.md': 'over the web\n' });
+  const { status, output, commands } = await runWithToken(repo, `${address}/wiki.git`);
+  assert.equal(status, 0, output);
+  assert.equal(page('Home.md'), 'over the web');
+
+  const withToken = commands.filter((command) => command.startsWith('token '));
+  assert.equal(withToken.length, 1);
+  assert.match(withToken[0], / push --quiet /);
+  assert.ok(!(output + commands.join('\n')).includes('secret-token'));
+  assert.ok(passwords.some(([pushing, sent]) => pushing && sent === 'x-access-token:secret-token'));
+  assert.ok(
+    passwords.every(([pushing, sent]) => pushing || sent === ''),
+    'reading sent the token',
+  );
+});
+
+test('sync-wiki: a redirect does not take the token to another site', async (t) => {
+  const { repo, wiki, editMain, tip } = setUp(t);
+  const before = tip();
+  const seen = [];
+  const other = await serve(t, (request, response) => {
+    seen.push(request.url);
+    response.writeHead(401, { 'WWW-Authenticate': 'Basic realm="other"' }).end();
+  });
+  const reading = gitServer(dirname(wiki), []);
+  const address = await serve(t, (request, response) => {
+    if (!request.url.includes('git-receive-pack')) reading(request, response);
+    else response.writeHead(302, { Location: other + request.url }).end();
+  });
+  editMain({ 'wiki/Home.md': 'new\n' });
+  const { status, output } = await runWithToken(repo, `${address}/wiki.git`);
+  assert.equal(status, 1);
+  assert.match(output, /git refused the push/);
+  assert.deepEqual(seen, []);
+  assert.equal(tip(), before);
+});
+
+test('sync-wiki: reports a wiki that is not there in one line', (t) => {
+  const { repo, wiki } = setUp(t);
+  const run = spawnSync(process.execPath, [SCRIPT, `${wiki}.gone`], {
+    cwd: repo,
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /^::error::wiki: git failed, so nothing was published: [^\n]+\n$/);
 });
 
 test('sync-wiki: fails without an address', () => {

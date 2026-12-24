@@ -16,8 +16,10 @@ const BOT = [
   'user.email=41898282+github-actions[bot]@users.noreply.github.com',
 ];
 // Git asks this for the password, so that the token is in no command line and no file. The first, empty helper turns off
-// any other.
+// any other. The helper would answer for any site, so the push follows no redirect.
 const FROM_ENVIRONMENT = [
+  '-c',
+  'http.followRedirects=false',
   '-c',
   'credential.helper=',
   '-c',
@@ -48,8 +50,9 @@ export function syncWiki({ repo, wiki, token = '', beforePush = () => {} }) {
   }
 
   const head = git(['rev-parse', 'HEAD']);
-  const [newest] = git(['ls-remote', '--exit-code', 'origin', 'refs/heads/main']).split('\t');
-  if (newest !== head) {
+  // ls-remote also lists a branch whose name only ends like this, such as a/refs/heads/main.
+  const branches = git(['ls-remote', 'origin', 'refs/heads/main']).split('\n');
+  if (!branches.includes(`${head}\trefs/heads/main`)) {
     return { status: 'outdated', message: 'main has moved on; its own run publishes the wiki.' };
   }
 
@@ -117,7 +120,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     );
     process.exit(2);
   }
-  const { status, message } = syncWiki({ repo: '.', wiki, token: process.env.WIKI_TOKEN });
+  let result;
+  try {
+    result = syncWiki({ repo: '.', wiki, token: process.env.WIKI_TOKEN });
+  } catch (error) {
+    const reason = String(error.stderr || error.message)
+      .trim()
+      .replace(/\s+/g, ' ');
+    result = { status: 'failed', message: `git failed, so nothing was published: ${reason}` };
+  }
+  const { status, message } = result;
   if (status === 'failed') {
     console.error(`::error::wiki: ${message}`);
     process.exit(1);

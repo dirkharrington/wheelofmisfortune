@@ -49,10 +49,11 @@ A page can put another site inside a frame and trick people into clicking it. Th
 
 ## Accepted risks
 
-Listed with an owner and a point to revisit them in [accepted-risks.md](https://github.com/dirkharrington/wheelofmisfortune/blob/main/docs/security/accepted-risks.md). There are two:
+Listed with an owner and a point to revisit them in [accepted-risks.md](https://github.com/dirkharrington/wheelofmisfortune/blob/main/docs/security/accepted-risks.md). There are three:
 
 - **Shared address:** other Pages sites on the same account can read this app's saved data. See [shared address](Storage-and-Privacy#shared-address).
 - **Missing frame header:** GitHub Pages can't send the header that keeps other sites from framing the app. The app's own check leaves nothing in a frame to click but a link, so what remains is mostly that scanners report the header.
+- **Unchecked Spanish:** no fluent person has read the Spanish texts, so a wrong one about deleting, replacing or sharing could mislead someone. This is revisited before the next release, and by 2027-02-28 at the latest.
 
 ## Report a vulnerability
 
