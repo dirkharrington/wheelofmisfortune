@@ -277,22 +277,32 @@ test('every screen size in CI has both its Playwright projects and all its parts
   const config = read(join(repo, 'playwright.config.ts'));
   const names = [...config.matchAll(/\bname:\s*'([^']+)'/g)].map((m) => m[1]);
   const ci = read(join(repo, '.github/workflows/ci.yml'));
-  const sizes = /\bproject:\s*\[([^\]]+)\]/
+  // Each pattern starts at the line's start, so that a comment can't stand in for the setting.
+  const sizes = /^\s*project:\s*\[([^\]]+)\]/m
     .exec(ci)?.[1]
     .split(',')
     .map((size) => size.trim());
   assert.ok(sizes, 'ci.yml has no project matrix');
-  assert.match(ci, /--project="\$PW_PROJECT\*"/);
+  assert.match(ci, /^\s*run: .*--project="\$PW_PROJECT\*"/m);
+  assert.match(ci, /^\s*PW_PROJECT: \$\{\{ matrix\.project \}\}$/m);
   assert.deepEqual(names.sort(), sizes.flatMap((size) => [size, `${size}-animation`]).sort());
 
   // Each size is split into parts, and a part that no job runs would go unnoticed too.
-  const parts = /\bshard:\s*\[([^\]]+)\]/.exec(ci)?.[1].split(',').map(Number);
-  const total = Number(/--shard="\$PW_SHARD\/(\d+)"/.exec(ci)?.[1]);
+  const parts = /^\s*shard:\s*\[([^\]]+)\]/m.exec(ci)?.[1].split(',').map(Number);
+  const total = Number(/^\s*run: .*--shard="\$PW_SHARD\/(\d+)"/m.exec(ci)?.[1]);
   assert.deepEqual(
     parts,
     Array.from({ length: total }, (_, i) => i + 1),
   );
+  assert.match(ci, /^\s*PW_SHARD: \$\{\{ matrix\.shard \}\}$/m);
   assert.doesNotMatch(ci, /^\s*(?:exclude|include):/m);
+  // With only zeros, Playwright runs nothing and passes.
+  const weights = /^\s*PWTEST_SHARD_WEIGHTS: '([\d:]+)'$/m.exec(ci)?.[1].split(':').map(Number);
+  assert.equal(weights?.length, total, 'one weight for each part');
+  assert.ok(
+    weights.every((weight) => weight > 0),
+    'a part has no weight',
+  );
 });
 
 /**
