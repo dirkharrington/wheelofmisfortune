@@ -8,12 +8,9 @@ import {
   viewChild,
 } from '@angular/core';
 import { describeOption } from '../describe-option';
-import {
-  ADD_ERROR_MESSAGES,
-  LINE_BREAK,
-  MAX_LIST_CODE_UNITS,
-  parseOptions,
-} from '../domain/options';
+import { LINE_BREAK, MAX_LIST_CODE_UNITS, parseOptions } from '../domain/options';
+import { I18n } from '../i18n/i18n';
+import { LIMITS, type Say, sayAddError } from '../i18n/messages';
 import { ignoreRepeatClick } from '../repeat-click';
 import { WheelStore } from '../wheel/wheel.store';
 
@@ -42,24 +39,26 @@ export class CommandBar {
   private readonly store = inject(WheelStore);
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
+  protected readonly t = inject(I18n).t;
   protected readonly ignoreRepeatClick = ignoreRepeatClick;
   protected readonly value = signal('');
   /** The outcome of the last submit; cleared as soon as the user types. */
-  private readonly outcome = signal<{ text: string; error: boolean } | null>(null);
+  private readonly outcome = signal<{ say: Say; error: boolean } | null>(null);
 
   /** What Enter would do with the current text, or the outcome of the last submit. */
   protected readonly status = computed(() => {
+    const t = this.t();
     const outcome = this.outcome();
-    if (outcome !== null) return outcome;
+    if (outcome !== null) return { text: outcome.say(t), error: outcome.error };
     const value = this.value();
     if (value.trim() === '') return { text: '', error: false };
     const result = parseOptions(value, this.store.options());
     return result.ok
       ? {
-          text: `Press Enter to add ${result.options.map(describeOption).join(', ')}.`,
+          text: t.bar.willAdd(result.options.map((option) => describeOption(t, option))),
           error: false,
         }
-      : { text: ADD_ERROR_MESSAGES[result.error], error: true };
+      : { text: sayAddError(result.error)(t), error: true };
   });
 
   focus(): void {
@@ -82,8 +81,7 @@ export class CommandBar {
     const length = value.length - (end - start) + (list ?? pasted).length;
     if (length > MAX_LIST_CODE_UNITS) {
       event.preventDefault();
-      const text = `${ADD_ERROR_MESSAGES['input-too-long']} Nothing was pasted.`;
-      this.outcome.set({ text, error: true });
+      this.outcome.set({ say: (t) => t.bar.pasteTooLong(LIMITS), error: true });
     } else if (list !== null) {
       event.preventDefault();
       field.setRangeText(list, start, end, 'end');
@@ -102,16 +100,16 @@ export class CommandBar {
     const result = this.store.add(this.value());
     if (result.ok) {
       this.empty();
-      const count = result.options.length;
+      const [first, ...more] = result.options;
       this.outcome.set({
-        text:
-          count === 1
-            ? `Added ${result.options.map(describeOption).join(', ')}.`
-            : `Added ${String(count)} options.`,
+        say: (t) =>
+          first !== undefined && more.length === 0
+            ? t.bar.addedOne(describeOption(t, first))
+            : t.bar.addedSeveral(result.options.length),
         error: false,
       });
     } else {
-      this.outcome.set({ text: ADD_ERROR_MESSAGES[result.error], error: true });
+      this.outcome.set({ say: sayAddError(result.error), error: true });
     }
   }
 

@@ -14,30 +14,27 @@
       <circle class="wheel-hub" r="3" />
     </svg>
     <div>
-      <h1 class="brand-title">Wheel of Misfortune</h1>
-      <p class="brand-tagline">Let fate decide who does it.</p>
+      <h1 class="brand-title">{{ t().name }}</h1>
+      <p class="brand-tagline">{{ t().topbar.tagline }}</p>
     </div>
   </div>
   <div class="topbar-actions">
     <label class="theme-picker">
-      <span class="theme-picker-label">Theme</span>
+      <span class="theme-picker-label">{{ t().topbar.theme }}</span>
       <select class="select" (change)="onThemeChange($event)">
-        @for (theme of themes; track theme.value) {
-        <option [value]="theme.value" [selected]="settingsStore.settings().theme === theme.value">
-          {{ theme.label }}
+        @for (theme of themes; track theme) {
+        <option [value]="theme" [selected]="settingsStore.settings().theme === theme">
+          {{ t().topbar.themes[theme] }}
         </option>
         }
       </select>
     </label>
     <label class="theme-picker palette-picker">
-      <span class="theme-picker-label">Colours</span>
+      <span class="theme-picker-label">{{ t().topbar.palette }}</span>
       <select class="select" (change)="onPaletteChange($event)">
-        @for (palette of palettes; track palette.value) {
-        <option
-          [value]="palette.value"
-          [selected]="settingsStore.settings().palette === palette.value"
-        >
-          {{ palette.label }}
+        @for (palette of palettes; track palette) {
+        <option [value]="palette" [selected]="settingsStore.settings().palette === palette">
+          {{ t().topbar.palettes[palette] }}
         </option>
         }
       </select>
@@ -46,9 +43,9 @@
       #helpButton
       type="button"
       class="button button-secondary help-button"
-      aria-label="Keyboard shortcuts"
+      [attr.aria-label]="t().topbar.help"
       aria-keyshortcuts="?"
-      title="Keyboard shortcuts (?)"
+      [title]="t().topbar.helpHint"
       [disabled]="linkOffer.open()"
       (click)="openHelpFrom($event)"
       (keydown)="ignoreKeyRepeat($event)"
@@ -62,10 +59,10 @@
   <wom-link-offer #linkOffer (answered)="onLinkAnswered($event)" />
 
   <section class="stage" aria-labelledby="wom-stage-title">
-    <h2 id="wom-stage-title" class="visually-hidden">The wheel</h2>
+    <h2 id="wom-stage-title" class="visually-hidden">{{ t().stage.title }}</h2>
     <!-- The options panel says this too, but it is hidden in the presenter view. Emptied by the next question. -->
     <p class="visually-hidden stage-news" role="status" aria-live="polite">
-      {{ presenter.on() && !linkOffer.open() ? linkNews() : '' }}
+      {{ presenter.on() && !linkOffer.open() ? linkNews()?.(t()) : '' }}
     </p>
     <wom-confetti />
     <wom-wheel
@@ -83,10 +80,18 @@
         (click)="spin($event)"
         (keydown)="ignoreKeyRepeat($event)"
       >
-        @if (store.spinning()) { Spinning… } @else { Spin }
+        {{ store.spinning() ? t().stage.spinning : t().stage.spin }}
       </button>
-      <div #spinExtra class="spin-extra" tabindex="-1" role="group" aria-label="Spin controls">
-        <p class="spin-hint" [class.is-hidden]="skippable()">Or press <kbd>Space</kbd>.</p>
+      <div
+        #spinExtra
+        class="spin-extra"
+        tabindex="-1"
+        role="group"
+        [attr.aria-label]="t().stage.controls"
+      >
+        <p class="spin-hint" [class.is-hidden]="skippable()">
+          {{ t().stage.hint.before }}<kbd>{{ t().stage.hint.key }}</kbd>{{ t().stage.hint.after }}
+        </p>
         <button
           type="button"
           class="button button-secondary skip-button"
@@ -94,15 +99,14 @@
           (click)="skip($event)"
           (keydown)="ignoreKeyRepeat($event)"
         >
-          Skip
+          {{ t().stage.skip }}
         </button>
       </div>
       <p class="result" role="status" aria-live="polite">
-        @if (store.result(); as result) { Fate has chosen:
+        @if (store.result(); as result) { {{ t().stage.chosen }}
         <strong class="result-label">{{ result }}</strong>
-        } @else if (store.active().length < 2) { @if (store.active().length <
-        store.options().length) { Spinning needs two options that aren't paused. Resume or add some.
-        } @else { Add at least two options to spin. } }
+        } @else if (store.active().length < 2) { {{ store.active().length < store.options().length ?
+        t().stage.tooFewActive : t().stage.tooFew }} }
       </p>
       @if (presenter.on()) {
       <!-- The one in the options panel is hidden with the panel. -->
@@ -110,19 +114,16 @@
       }
       <div class="stage-settings">
         <label class="spin-length">
-          <span>Spin length</span>
+          <span>{{ t().stage.spinLength }}</span>
           <select class="select" (change)="onSpinLengthChange($event)">
-            @for (length of spinLengths; track length.value) {
-            <option
-              [value]="length.value"
-              [selected]="settingsStore.settings().spinLength === length.value"
-            >
-              {{ length.label }}
+            @for (length of spinLengths; track length) {
+            <option [value]="length" [selected]="settingsStore.settings().spinLength === length">
+              {{ t().stage.spinLengths[length] }}
             </option>
             }
           </select>
         </label>
-        <div class="stage-effects" role="group" aria-label="Sound and confetti">
+        <div class="stage-effects" role="group" [attr.aria-label]="t().stage.effects">
           <!-- The handlers only cancel a double-click's second click; the checkboxes are the controls. -->
           <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
           <label class="effect-toggle" (click)="ignoreRepeatClick($event)">
@@ -132,10 +133,10 @@
               [checked]="settingsStore.settings().sound"
               (change)="onSoundChange($event)"
             />
-            <span>Sound</span>
+            <span>{{ t().stage.sound }}</span>
           </label>
           <label class="volume">
-            <span>Volume</span>
+            <span>{{ t().stage.volume }}</span>
             <select
               class="select"
               [disabled]="!settingsStore.settings().sound"
@@ -143,7 +144,7 @@
             >
               @for (volume of volumes; track volume) {
               <option [value]="volume" [selected]="settingsStore.settings().volume === volume">
-                {{ volume }}%
+                {{ t().percent(volume) }}
               </option>
               }
             </select>
@@ -156,7 +157,7 @@
               [checked]="settingsStore.settings().confetti"
               (change)="onConfettiChange($event)"
             />
-            <span>Confetti</span>
+            <span>{{ t().stage.confetti }}</span>
           </label>
         </div>
         <button
@@ -166,7 +167,7 @@
           (click)="togglePresenter($event)"
           (keydown)="ignoreKeyRepeat($event)"
         >
-          @if (presenter.on()) { Leave presenter view } @else { Presenter view }
+          {{ presenter.on() ? t().stage.leavePresenter : t().stage.present }}
         </button>
       </div>
     </div>
@@ -175,7 +176,8 @@
   <div class="side" [hidden]="presenter.on()">
     <section class="panel" aria-labelledby="wom-options-title">
       <h2 id="wom-options-title" class="panel-title">
-        Options <span class="panel-count">{{ store.options().length }} / {{ maxOptions }}</span>
+        {{ t().options.title }}
+        <span class="panel-count">{{ store.options().length }} / {{ maxOptions }}</span>
       </h2>
       <wom-save-warning />
       <wom-command-bar #commandBar />
@@ -188,7 +190,7 @@
           [checked]="store.eliminate()"
           (change)="onEliminateChange($event)"
         />
-        <span>Misfortune mode: remove the winner after each spin</span>
+        <span>{{ t().options.eliminate }}</span>
       </label>
       <wom-option-list #optionList (needsFocus)="focusBar()" (loaded)="focusSpin()" />
       <wom-share-link />
@@ -203,7 +205,7 @@
 </main>
 
 <footer class="footer" [hidden]="presenter.on()">
-  <p>Works offline. Nothing leaves this device unless you share it.</p>
+  <p>{{ t().footer }}</p>
 </footer>
 
 <wom-shortcuts-help #help (closed)="onHelpClosed()" />

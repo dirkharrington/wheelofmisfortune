@@ -11,6 +11,8 @@ import {
 } from '@angular/core';
 import { type WheelOption, sameOptions } from '../domain/options';
 import { drawMany, splitTeams } from '../domain/random';
+import { I18n } from '../i18n/i18n';
+import type { Say } from '../i18n/messages';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { PLATFORM } from '../platform/platform';
 import { isRepeatClick } from '../repeat-click';
@@ -29,7 +31,7 @@ interface Drawn {
 
 interface Copy {
   of: Drawn;
-  text: string;
+  say: Say;
   error: boolean;
   /** The text to copy by hand, when the browser refused. */
   byHand: string;
@@ -53,6 +55,7 @@ export class Draws {
   private readonly copied = signal<Copy | null>(null);
   protected readonly drawn = signal<Drawn | null>(null);
 
+  protected readonly t = inject(I18n).t;
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
   protected readonly total = computed(() => this.store.active().length);
   /** The counts short of all of them. */
@@ -75,11 +78,6 @@ export class Draws {
     const copy = this.copied();
     return copy?.of === this.drawn() ? copy : null;
   });
-
-  /** The names of a team, for the line that is read out. */
-  protected quoted(labels: readonly string[]): string {
-    return labels.map((label) => `"${label}"`).join(', ');
-  }
 
   protected onCountChange(event: Event): void {
     const count = Number((event.target as HTMLSelectElement).value);
@@ -109,20 +107,19 @@ export class Draws {
   protected async copyResult(event: MouseEvent, drawn: Drawn): Promise<void> {
     if (isRepeatClick(event)) return;
     this.focus(event);
-    // Labels hold no commas, so a team reads as one line.
     const text = drawn.teams
-      ? drawn.groups.map((team, i) => `Team ${String(i + 1)}: ${team.join(', ')}`).join('\n')
+      ? this.t().draws.teamsAsText(drawn.groups)
       : drawn.groups
           .flat()
           .map((label, i) => `${String(i + 1)}. ${label}`)
           .join('\n');
     if (await this.platform.copyText(text)) {
-      this.copied.set({ of: drawn, text: 'Result copied.', error: false, byHand: '' });
+      this.copied.set({ of: drawn, say: (t) => t.draws.copied, error: false, byHand: '' });
       return;
     }
     this.copied.set({
       of: drawn,
-      text: "This browser didn't allow copying. Copy the text below.",
+      say: (t) => t.draws.copyRefused,
       error: true,
       byHand: text,
     });

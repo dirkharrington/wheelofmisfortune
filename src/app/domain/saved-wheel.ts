@@ -31,17 +31,6 @@ export function sameWheel(a: SavedWheel, b: SavedWheel): boolean {
 export type SaveRuleError = 'empty-name' | 'name-too-long' | 'no-options' | 'full';
 export type WheelsError = SaveRuleError | 'exists' | 'missing' | 'spinning' | 'storage';
 
-export const WHEELS_ERROR_MESSAGES: Readonly<Record<WheelsError, string>> = {
-  'empty-name': 'Type a name first.',
-  'name-too-long': `A name can be ${String(MAX_NAME_LENGTH)} characters at most.`,
-  'no-options': 'Add an option to the wheel before saving it.',
-  full: `You can keep ${String(MAX_WHEELS)} wheels at most. Delete one first.`,
-  exists: 'A wheel with that name is already saved. Nothing was changed.',
-  missing: 'That wheel is no longer saved.',
-  spinning: 'Wait for the wheel to stop.',
-  storage: "Nothing was changed: this browser's storage is blocked or full.",
-};
-
 export type SaveCheck =
   { ok: true; name: string; replaces: SavedWheel | null } | { ok: false; error: SaveRuleError };
 

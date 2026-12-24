@@ -4,17 +4,19 @@
   aria-labelledby="wom-import-title"
   (keydown.escape)="cancel($event)"
 >
-  <h3 #heading id="wom-import-title" class="import-title" tabindex="-1">Import these wheels?</h3>
+  <h3 #heading id="wom-import-title" class="import-title" tabindex="-1">
+    {{ t().files.question }}
+  </h3>
   @for (item of items(); track item.wheel.name) {
   <div class="import-wheel">
-    <p class="import-name">{{ item.action }} "{{ item.wheel.name }}"</p>
+    <p class="import-name">{{ t().files[item.action](item.wheel.name) }}</p>
     <ul class="import-options">
       @for (option of item.wheel.options; track option.label) {
       <li>
         {{ option.label }} @if (option.weight > 1) {
-        <span class="import-note">(weight {{ option.weight }})</span>
+        <span class="import-note">{{ t().files.weight(option.weight) }}</span>
         } @if (option.paused) {
-        <span class="import-note">(paused)</span>
+        <span class="import-note">{{ t().files.paused }}</span>
         }
       </li>
       }
@@ -23,7 +25,7 @@
   }
   <!-- One paragraph for each, as a name may hold a comma. -->
   @for (name of unchanged(); track name) {
-  <p class="import-note">"{{ name }}" is already saved as it is.</p>
+  <p class="import-note">{{ t().files.unchanged(name) }}</p>
   }
   <div class="option-edit-actions">
     <button
@@ -33,7 +35,7 @@
       (click)="confirm($event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      Import
+      {{ t().files.import }}
     </button>
     <button
       type="button"
@@ -41,7 +43,7 @@
       (click)="cancel($event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      Cancel
+      {{ t().cancel }}
     </button>
   </div>
 </div>

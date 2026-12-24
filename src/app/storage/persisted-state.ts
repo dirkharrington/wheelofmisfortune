@@ -21,18 +21,10 @@ export interface PersistedState {
   history: HistoryEntry[];
 }
 
-const DEFAULT_LABELS: readonly string[] = [
-  'Do the dishes',
-  'Take out the trash',
-  'Fold the laundry',
-  'Walk the dog',
-  'Clean the bathroom',
-  'Buy the snacks',
-];
-
-export function defaultState(): PersistedState {
+/** The samples are the catalogue's, in the language the page started in. */
+export function defaultState(samples: readonly string[]): PersistedState {
   return {
-    options: DEFAULT_LABELS.map((label) => ({ label, weight: 1, paused: false })),
+    options: samples.map((label) => ({ label, weight: 1, paused: false })),
     eliminate: false,
     history: [],
   };
@@ -53,8 +45,8 @@ interface Parsed {
 }
 
 /** Field by field (ADR 0004); anything missing or invalid falls back to its default. */
-function parse(raw: string | null, options: ReadOptions): Parsed {
-  const fallback = { state: defaultState(), recent: null };
+function parse(raw: string | null, options: ReadOptions, samples: readonly string[]): Parsed {
+  const fallback = { state: defaultState(samples), recent: null };
   if (raw === null) return fallback;
   let value: unknown;
   try {
@@ -79,31 +71,34 @@ function parse(raw: string | null, options: ReadOptions): Parsed {
 const readOldOptions: ReadOptions = (value) =>
   Array.isArray(value) ? readOptions(value.map((label: unknown) => ({ label }))) : null;
 
-export function parseState(raw: string | null): PersistedState {
-  return parse(raw, readOptions).state;
+export function parseState(raw: string | null, samples: readonly string[]): PersistedState {
+  return parse(raw, readOptions, samples).state;
 }
 
-export function parseOldState(raw: string | null): PersistedState {
-  return parse(raw, readOldOptions).state;
+export function parseOldState(raw: string | null, samples: readonly string[]): PersistedState {
+  return parse(raw, readOldOptions, samples).state;
 }
 
 /** The state key, or the old one while that is absent. Throws when a read does. */
-function readStored(storage: Storage): Parsed {
+function readStored(storage: Storage, samples: readonly string[]): Parsed {
   const raw = storage.getItem(STORAGE_KEY);
   // Only an absent key falls back: a damaged one must not bring an old list back.
   return raw === null
-    ? parse(storage.getItem(OLD_STORAGE_KEY), readOldOptions)
-    : parse(raw, readOptions);
+    ? parse(storage.getItem(OLD_STORAGE_KEY), readOldOptions, samples)
+    : parse(raw, readOptions, samples);
 }
 
 /**
  * Never throws. Null when a read did, which must never pass for the defaults: they would then be saved over a list that
  * is still there (ADR 0006).
  */
-export function readState(storage: Storage | null): PersistedState | null {
-  if (storage === null) return defaultState();
+export function readState(
+  storage: Storage | null,
+  samples: readonly string[],
+): PersistedState | null {
+  if (storage === null) return defaultState(samples);
   try {
-    const { state, recent } = readStored(storage);
+    const { state, recent } = readStored(storage, samples);
     const history = joinResults(recent, parseResults(storage.getItem(RESULTS_KEY)));
     return { ...state, history };
   } catch {
@@ -120,7 +115,8 @@ export function dropStaleResults(storage: Storage | null): void {
   try {
     const raw = storage.getItem(RESULTS_KEY);
     if (raw === null) return;
-    const { recent } = readStored(storage);
+    // Only the results are used, so there are no samples to pass.
+    const { recent } = readStored(storage, []);
     if (recent === null) return;
     if (joinResults(recent, parseResults(raw)).length === recent.length)
       storage.removeItem(RESULTS_KEY);

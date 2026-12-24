@@ -6,13 +6,13 @@ import { resultTones } from '../domain/sound';
 import { PLATFORM } from '../platform/platform';
 import { readState } from '../storage/persisted-state';
 import { readSettings } from '../storage/settings-storage';
-import { SHORTCUTS } from '../help/shortcuts';
 import { fakeDialogs } from '../testing/dialog';
 import { FakePlatform, type MemoryStorage } from '../testing/fake-platform';
 import { labelsOf, opts } from '../testing/options';
 import { required, textOf } from '../testing/dom';
 import { WheelStore } from '../wheel/wheel.store';
 import { Board } from './board';
+import { EN } from '../i18n/en';
 
 describe('Board', () => {
   let platform: FakePlatform;
@@ -105,7 +105,7 @@ describe('Board', () => {
       expect(dialog.open).toBe(true);
       expect(document.activeElement).toBe(close);
       expect([...dialog.querySelectorAll('tbody tr')].map((row) => textOf(row))).toEqual(
-        SHORTCUTS.map(({ key, where, action }) => `${key}${where}${action}`),
+        Object.values(EN.help.shortcuts).map(({ key, where, action }) => `${key}${where}${action}`),
       );
     });
 
@@ -472,7 +472,7 @@ describe('Board', () => {
       expect(textOf(required(host.querySelector('.result')))).toBe(
         'Fate has chosen: Do the dishes',
       );
-      expect(readState(platform.storage)?.history).toHaveLength(1);
+      expect(readState(platform.storage, EN.samples)?.history).toHaveLength(1);
       expect(document.activeElement).toBe(spin);
     });
 

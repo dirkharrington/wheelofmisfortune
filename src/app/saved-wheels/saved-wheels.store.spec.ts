@@ -9,13 +9,14 @@ import { FakePlatform, MemoryStorage } from '../testing/fake-platform';
 import { WheelStore } from '../wheel/wheel.store';
 import { SavedWheelsStore } from './saved-wheels.store';
 import { opts } from '../testing/options';
+import { EN } from '../i18n/en';
 
 const wheel = (name: string, ...labels: string[]): SavedWheel => ({
   name,
   options: opts(...labels),
 });
 const ten = Array.from({ length: 10 }, (_, i) => wheel(`Wheel ${String(i)}`, 'a', 'b'));
-const defaults = defaultState().options;
+const defaults = defaultState(EN.samples).options;
 
 describe('SavedWheelsStore', () => {
   let platform: FakePlatform;

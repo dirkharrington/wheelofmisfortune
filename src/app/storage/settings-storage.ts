@@ -1,3 +1,4 @@
+import { LANGUAGES, type LanguagePreference } from '../domain/language';
 import { isRecord } from '../domain/options';
 import {
   DEFAULT_SETTINGS,
@@ -19,6 +20,11 @@ export function isTheme(value: unknown): value is ThemePreference {
 
 function isPalette(value: unknown): value is Palette {
   return value === 'classic' || value === 'ocean' || value === 'forest';
+}
+
+/** One that this version doesn't have reads as the default, and stays stored for a later one. */
+function isLanguage(value: unknown): value is LanguagePreference {
+  return value === 'system' || LANGUAGES.some((language) => language === value);
 }
 
 function isSpinLength(value: unknown): value is SpinLength {
@@ -52,7 +58,7 @@ export function readSettings(storage: Storage | null): Settings {
     const raw = storage.getItem(SETTINGS_KEY);
     const stored = parseObject(raw, MAX_STORED_LENGTH);
     const theme = raw === null ? oldTheme(storage) : stored['theme'];
-    const { spinLength, sound, volume, confetti, palette } = stored as Partial<
+    const { spinLength, sound, volume, confetti, palette, language } = stored as Partial<
       Record<keyof Settings, unknown>
     >;
     // Each field on its own, so one bad value doesn't lose the others.
@@ -63,6 +69,7 @@ export function readSettings(storage: Storage | null): Settings {
       volume: isVolume(volume) ? volume : DEFAULT_SETTINGS.volume,
       confetti: typeof confetti === 'boolean' ? confetti : DEFAULT_SETTINGS.confetti,
       palette: isPalette(palette) ? palette : DEFAULT_SETTINGS.palette,
+      language: isLanguage(language) ? language : DEFAULT_SETTINGS.language,
     };
   } catch {
     return DEFAULT_SETTINGS;

@@ -1,13 +1,13 @@
-<p class="visually-hidden update-news" role="status" aria-live="polite">{{ news() }}</p>
+<p class="visually-hidden update-news" role="status" aria-live="polite">{{ news()?.(t()) }}</p>
 @if (shown()) {
 <section class="panel update-card" aria-labelledby="wom-update-title">
-  <h2 id="wom-update-title" class="help-title">A new version is ready</h2>
+  <h2 id="wom-update-title" class="help-title">{{ t().update.title }}</h2>
   <p>{{ warning() }}</p>
   @if (spinning()) {
-  <p class="import-note">You can reload once the wheel has stopped.</p>
+  <p class="import-note">{{ t().update.waiting }}</p>
   }
   <p class="link-refusal update-failed" role="status" aria-live="polite">
-    @if (failed()) { This browser didn't reload. Reload the page yourself. }
+    @if (failed()) { {{ t().update.failed }} }
   </p>
   <div class="option-edit-actions">
     <button
@@ -17,7 +17,7 @@
       (click)="reload($event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      Reload now
+      {{ t().update.reload }}
     </button>
     <button
       type="button"
@@ -26,7 +26,7 @@
       (click)="later($event)"
       (keydown)="ignoreKeyRepeat($event)"
     >
-      Later
+      {{ t().update.later }}
     </button>
   </div>
 </section>

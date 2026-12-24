@@ -2,12 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   type ElementRef,
+  computed,
+  inject,
   output,
   signal,
   viewChild,
 } from '@angular/core';
+import { I18n } from '../i18n/i18n';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
-import { SHORTCUTS } from './shortcuts';
 
 /**
  * The list of shortcuts, in a modal dialog: the browser makes everything behind it inert. Where focus goes afterwards
@@ -26,7 +28,8 @@ export class ShortcutsHelp {
   private readonly state = signal(false);
   readonly isOpen = this.state.asReadonly();
 
-  protected readonly shortcuts = SHORTCUTS;
+  protected readonly t = inject(I18n).t;
+  protected readonly shortcuts = computed(() => Object.values(this.t().help.shortcuts));
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
 
   open(): void {

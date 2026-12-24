@@ -10,6 +10,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { MAX_RESULTS, countResults } from '../domain/results';
+import { I18n } from '../i18n/i18n';
+import type { Say } from '../i18n/messages';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { PLATFORM } from '../platform/platform';
 import { dropRepeatClick, isRepeatClick } from '../repeat-click';
@@ -21,7 +23,7 @@ const SHOWN = 10;
 
 /** What the panel last did, shown while the list it describes is still the current one. */
 interface Status {
-  text: string;
+  say: Say;
   of: readonly HistoryEntry[];
 }
 
@@ -51,6 +53,7 @@ export class Results {
     minute: '2-digit',
   });
 
+  protected readonly t = inject(I18n).t;
   protected readonly maxResults = MAX_RESULTS;
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
   protected readonly showAll = signal(false);
@@ -61,7 +64,7 @@ export class Results {
   protected readonly shownResults = computed(() => this.shown(this.store.history()));
   protected readonly historyStatus = computed(() => {
     const outcome = this.historyOutcome();
-    return outcome?.of === this.store.history() ? outcome.text : '';
+    return outcome?.of === this.store.history() ? outcome.say(this.t()) : '';
   });
 
   private shown<T>(list: readonly T[]): readonly T[] {
@@ -76,7 +79,7 @@ export class Results {
     if (dropRepeatClick(event, this.historyUndoButton())) return;
     this.store.clearHistory();
     this.historyOutcome.set({
-      text: 'Cleared recent results. You can undo this.',
+      say: (t) => t.results.cleared,
       of: this.store.history(),
     });
     this.focusAfterRender(() => this.historyUndoButton());
@@ -84,7 +87,7 @@ export class Results {
 
   protected undoHistory(event: MouseEvent): void {
     if (isRepeatClick(event) || !this.store.undoHistory()) return;
-    this.historyOutcome.set({ text: 'Your recent results are back.', of: this.store.history() });
+    this.historyOutcome.set({ say: (t) => t.results.back, of: this.store.history() });
     this.focusAfterRender(() => this.clearHistoryButton());
   }
 

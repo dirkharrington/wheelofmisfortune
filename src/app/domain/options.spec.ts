@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ADD_ERROR_MESSAGES,
   MAX_INPUT_CODE_UNITS,
   MAX_LIST_CODE_UNITS,
   MAX_LABEL_LENGTH,
@@ -136,12 +135,6 @@ describe('parseOptions', () => {
     );
     expect(parseOptions('one', existing)).toEqual({ ok: true, options: opts('one') });
     expect(parseOptions('one, two', existing)).toEqual({ ok: false, error: 'too-many' });
-  });
-
-  it('has a message for every error', () => {
-    for (const message of Object.values(ADD_ERROR_MESSAGES)) {
-      expect(message.length).toBeGreaterThan(0);
-    }
   });
 });
 

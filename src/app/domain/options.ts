@@ -35,18 +35,6 @@ export type AddResult =
 
 export type EditResult = { ok: true; option: WheelOption } | { ok: false; error: AddError };
 
-export const ADD_ERROR_MESSAGES: Readonly<Record<AddError, string>> = {
-  empty: 'Type an option first.',
-  'input-too-long': `That's too much text at once (${String(MAX_LIST_CODE_UNITS)} characters at most).`,
-  'label-too-long': `Each option can be ${String(MAX_LABEL_LENGTH)} characters at most.`,
-  duplicate: 'That option is already on the wheel.',
-  'too-many': `The wheel holds ${String(MAX_OPTIONS)} options at most.`,
-  spinning: 'Wait for the wheel to stop.',
-  'weight-range': `A weight goes from 1 to ${String(MAX_WEIGHT)}. To keep the number in the name, add x1 after it.`,
-  several: "Change one option at a time: a name can't have a comma.",
-  missing: 'That option is no longer on the wheel.',
-};
-
 /** Most UTF-16 code units a valid label or name can have. Checked first: normalising a huge string is slow. */
 export const MAX_LABEL_CODE_UNITS = 2 * MAX_LABEL_LENGTH;
 

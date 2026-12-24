@@ -17,6 +17,8 @@ import { Confetti } from '../confetti/confetti';
 import { MAX_OPTIONS } from '../domain/options';
 import { Draws } from '../draws/draws';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
+import { I18n } from '../i18n/i18n';
+import type { Say } from '../i18n/messages';
 import { ShortcutsHelp } from '../help/shortcuts-help';
 import { OptionList } from '../options/option-list';
 import { Presenter } from '../presenter/presenter';
@@ -90,28 +92,16 @@ export class Board {
   private readonly spinButton = viewChild.required<ElementRef<HTMLButtonElement>>('spinButton');
   private readonly spinExtra = viewChild.required<ElementRef<HTMLElement>>('spinExtra');
   /** How the last link was answered, for the presenter view. */
-  protected readonly linkNews = signal('');
+  protected readonly linkNews = signal<Say | null>(null);
   /** Where the Space that is down began. */
   private spaceBegan: EventTarget | null = null;
+  protected readonly t = inject(I18n).t;
   protected readonly maxOptions = MAX_OPTIONS;
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
   protected readonly ignoreRepeatClick = ignoreRepeatClick;
-  protected readonly themes = [
-    { value: 'system', label: 'System' },
-    { value: 'light', label: 'Light' },
-    { value: 'dark', label: 'Dark' },
-  ] as const;
-  protected readonly palettes = [
-    { value: 'classic', label: 'Classic' },
-    { value: 'ocean', label: 'Ocean' },
-    { value: 'forest', label: 'Forest' },
-  ] as const;
-  protected readonly spinLengths = [
-    { value: 'none', label: 'None' },
-    { value: 'short', label: 'Short' },
-    { value: 'normal', label: 'Normal' },
-    { value: 'long', label: 'Long' },
-  ] as const;
+  protected readonly themes = ['system', 'light', 'dark'] as const;
+  protected readonly palettes = ['classic', 'ocean', 'forest'] as const;
+  protected readonly spinLengths = ['none', 'short', 'normal', 'long'] as const;
   protected readonly volumes = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
   /** A spin with no animation is over before it could be skipped. */
   protected readonly skippable = computed(
@@ -150,7 +140,7 @@ export class Board {
   /** The line about a link stays until the wheel is spun. */
   private startSpin(): boolean {
     const started = this.store.spin();
-    if (started) this.linkNews.set('');
+    if (started) this.linkNews.set(null);
     return started;
   }
 
@@ -183,7 +173,7 @@ export class Board {
     if (isRepeatClick(event)) return;
     if (this.presenter.on()) this.presenter.leave();
     else {
-      this.linkNews.set('');
+      this.linkNews.set(null);
       this.presenter.enter();
     }
   }
@@ -244,11 +234,9 @@ export class Board {
 
   /** Focus moves on from the question: to Spin, or to the option bar when the wheel can't spin. */
   protected onLinkAnswered(used: boolean): void {
-    const text = used
-      ? 'Now using the wheel from the link. You can undo this.'
-      : 'Kept your wheel.';
-    this.optionList().announce(text);
-    this.linkNews.set(text);
+    const say: Say = (t) => (used ? t.offer.used : t.offer.kept);
+    this.optionList().announce(say);
+    this.linkNews.set(say);
     afterNextRender(
       () => {
         const button = this.spinButton().nativeElement;
@@ -277,19 +265,19 @@ export class Board {
 
   protected onThemeChange(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
-    const theme = this.themes.find((choice) => choice.value === value)?.value;
+    const theme = this.themes.find((choice) => choice === value);
     if (theme) this.settingsStore.set({ theme });
   }
 
   protected onPaletteChange(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
-    const palette = this.palettes.find((choice) => choice.value === value)?.value;
+    const palette = this.palettes.find((choice) => choice === value);
     if (palette) this.settingsStore.set({ palette });
   }
 
   protected onSpinLengthChange(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
-    const spinLength = this.spinLengths.find((choice) => choice.value === value)?.value;
+    const spinLength = this.spinLengths.find((choice) => choice === value);
     if (spinLength) this.settingsStore.set({ spinLength });
   }
 

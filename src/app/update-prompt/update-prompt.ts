@@ -11,6 +11,8 @@ import {
   untracked,
   DestroyRef,
 } from '@angular/core';
+import { I18n } from '../i18n/i18n';
+import type { Say } from '../i18n/messages';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
 import { PLATFORM } from '../platform/platform';
 import { isRepeatClick } from '../repeat-click';
@@ -41,19 +43,17 @@ export class UpdatePrompt {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly ready = signal(false);
 
+  protected readonly t = inject(I18n).t;
   protected readonly ignoreKeyRepeat = ignoreKeyRepeat;
   protected readonly shown = computed(() => this.ready() && !this.held());
   protected readonly spinning = this.store.spinning;
   protected readonly paused = signal(true);
   protected readonly failed = signal(false);
   /** Set once, when the prompt first shows, so that it is read out once. */
-  protected readonly news = signal('');
+  protected readonly news = signal<Say | null>(null);
   /** What a reload would cost, which depends on whether this browser is keeping anything. */
-  protected readonly warning = computed(() =>
-    this.store.saving() === 'ok'
-      ? 'Reloading loses Undo, anything typed or open, and any draw or teams on screen. What this browser has saved stays.'
-      : "Your changes aren't being saved, so reloading loses them, along with Undo and anything typed or open.",
-  );
+  private readonly cost = computed(() => (this.store.saving() === 'ok' ? 'kept' : 'notKept'));
+  protected readonly warning = computed(() => this.t().update[this.cost()]);
 
   /** Listens for as long as the prompt exists. A field, so that there is no constructor (coverage counts its metadata). */
   protected readonly listening = inject(DestroyRef).onDestroy(
@@ -65,8 +65,9 @@ export class UpdatePrompt {
   protected readonly onShow = effect((onCleanup) => {
     if (!this.shown()) return;
     untracked(() => {
-      if (this.news() === '') {
-        this.news.set(`A new version of Wheel of Misfortune is ready. ${this.warning()}`);
+      if (this.news() === null) {
+        const cost = this.cost();
+        this.news.set((t) => t.update.news(t.update[cost]));
       }
       this.paused.set(true);
       onCleanup(
@@ -89,7 +90,7 @@ export class UpdatePrompt {
     const lost = focused === this.host.ownerDocument.body || this.host.contains(focused);
     this.ready.set(false);
     this.failed.set(false);
-    this.news.set('');
+    this.news.set(null);
     if (lost) this.dismissed.emit();
   }
 }

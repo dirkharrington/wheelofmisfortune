@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { PLATFORM } from './platform/platform';
-import { LINK_PREFIX, PORTABLE_ERROR_MESSAGES, writeLink } from './domain/portable';
+import { LINK_PREFIX, writeLink } from './domain/portable';
 import { writeState, defaultState, readState } from './storage/persisted-state';
 import { readSettings, writeSetting } from './storage/settings-storage';
 import { SettingsStore } from './settings/settings.store';
@@ -12,6 +12,7 @@ import { FakePlatform, type MemoryStorage } from './testing/fake-platform';
 import { required, textOf } from './testing/dom';
 import { WheelStore } from './wheel/wheel.store';
 import { labelsOf, opts } from './testing/options';
+import { EN } from './i18n/en';
 
 describe('App', () => {
   let platform: FakePlatform;
@@ -50,10 +51,10 @@ describe('App', () => {
     const { host, spinButton } = await setup();
     expect(textOf(required(host.querySelector('h1')))).toBe('Wheel of Misfortune');
     expect(host.querySelectorAll('.option-list .option')).toHaveLength(
-      defaultState().options.length,
+      defaultState(EN.samples).options.length,
     );
     expect(host.querySelectorAll('wom-wheel path.slice')).toHaveLength(
-      defaultState().options.length,
+      defaultState(EN.samples).options.length,
     );
     expect(spinButton.disabled).toBe(false);
     expect(textOf(spinButton)).toBe('Spin');
@@ -165,7 +166,7 @@ describe('App', () => {
         await settle();
       }
       expect(store.history()).toHaveLength(1);
-      expect(store.options()).toHaveLength(defaultState().options.length - 1);
+      expect(store.options()).toHaveLength(defaultState(EN.samples).options.length - 1);
     });
 
     it('asks for more options when there are fewer than two', async () => {
@@ -232,7 +233,7 @@ describe('App', () => {
 
     it('lists a paused option, without a slice', async () => {
       writeState(platform.storage, {
-        ...defaultState(),
+        ...defaultState(EN.samples),
         options: [...opts('a'), { label: 'b', weight: 1, paused: true }],
       });
       const { host, spinButton, result } = await setup();
@@ -347,7 +348,7 @@ describe('App', () => {
       expect(status('.options-status')).toBe('Cleared all options. You can undo this.');
 
       await click(optionsUndo());
-      expect(store.options()).toEqual(defaultState().options);
+      expect(store.options()).toEqual(defaultState(EN.samples).options);
       expect(document.activeElement).toBe(required(clearAll()));
     });
 
@@ -692,7 +693,7 @@ describe('App', () => {
       document.querySelector('body > wom-root, body > div')?.remove();
     });
 
-    const before = labelsOf(defaultState().options);
+    const before = labelsOf(defaultState(EN.samples).options);
 
     it('loads with one click, moves to Spin, and Undo brings the list back', async () => {
       const { click, starter, undo, status, labels, spinButton } = await withStarters();
@@ -815,7 +816,7 @@ describe('App', () => {
       return { ...view, offer, button, press, follow, refusal, current, optionsStatus };
     }
 
-    const defaults = () => labelsOf(defaultState().options);
+    const defaults = () => labelsOf(defaultState(EN.samples).options);
 
     it('never says that an option which can win has no chance', async () => {
       const heavy = Array.from({ length: 11 }, (_, i) => ({ label: `o${String(i)}`, weight: 10 }));
@@ -850,7 +851,7 @@ describe('App', () => {
       expect(shown.querySelector('b')).toBeNull();
       expect(document.activeElement).toBe(shown.querySelector('h2'));
       expect(current()).toEqual(defaults());
-      expect(readState(platform.storage)).toEqual(defaultState());
+      expect(readState(platform.storage, EN.samples)).toEqual(defaultState(EN.samples));
       expect(platform.fragment).toBe(fragment);
       expect(required(host.querySelector('.link-offer-slot')).classList).not.toContain('is-empty');
     });
@@ -885,7 +886,7 @@ describe('App', () => {
     });
 
     it('puts focus in the option bar when the wheel cannot spin afterwards', async () => {
-      writeState(platform.storage, { ...defaultState(), options: [] });
+      writeState(platform.storage, { ...defaultState(EN.samples), options: [] });
       const { press, host } = await open(linkFor('pizza'));
       await press('Keep mine');
       expect(document.activeElement).toBe(host.querySelector('#wom-option-input'));
@@ -969,7 +970,7 @@ describe('App', () => {
     it('is refused whole, and its `#` part cleared at once', async () => {
       const { offer, refusal, current } = await open(linkFor('pizza', 'tacos').slice(0, -6));
       expect(offer()).toBeNull();
-      expect(refusal()).toBe(`That link couldn't be opened. ${PORTABLE_ERROR_MESSAGES.damaged}`);
+      expect(refusal()).toBe(`That link couldn't be opened. ${EN.portableErrors.damaged}`);
       expect(platform.fragment).toBe('');
       expect(current()).toEqual(defaults());
     });
@@ -999,14 +1000,14 @@ describe('App', () => {
     });
 
     it('writes nothing after a failed read of storage, even when accepted', async () => {
-      writeState(platform.storage, { ...defaultState(), options: opts('kept') });
+      writeState(platform.storage, { ...defaultState(EN.samples), options: opts('kept') });
       const storage = platform.storage as MemoryStorage;
       storage.failReads = true;
       const { press, current } = await open(linkFor('pizza'));
       storage.failReads = false;
       await press('Use this wheel');
       expect(current()).toEqual(['pizza']);
-      expect(labelsOf(required(readState(storage)).options)).toEqual(['kept']);
+      expect(labelsOf(required(readState(storage, EN.samples)).options)).toEqual(['kept']);
     });
 
     it('stops listening when the app goes', async () => {
@@ -1021,7 +1022,7 @@ describe('App', () => {
 
   describe('copying a link', () => {
     async function share(...options: string[]) {
-      writeState(platform.storage, { ...defaultState(), options: opts(...options) });
+      writeState(platform.storage, { ...defaultState(EN.samples), options: opts(...options) });
       const view = await setup();
       const { fixture, host, store } = view;
       const root = required(host.querySelector<HTMLElement>('wom-share-link'));
@@ -1144,6 +1145,26 @@ describe('App', () => {
     });
   });
 
+  it('sets the language of the page, once the old keys are dealt with', async () => {
+    const storage = platform.storage as MemoryStorage;
+    storage.setItem('wheelofmisfortune:v1', '{"options":["a"],"theme":"dark"}');
+    platform.preferredLanguages = ['es-MX', 'en-GB'];
+    // The language is asked for as I18n is created, so this is what it finds in storage.
+    let found: string | null = null;
+    vi.spyOn(platform, 'languages').mockImplementation(() => {
+      found = storage.getItem('wheelofmisfortune:settings:v1');
+      return platform.preferredLanguages;
+    });
+    const fixture = TestBed.configureTestingModule({
+      providers: [...appConfig.providers, { provide: PLATFORM, useValue: platform }],
+    }).createComponent(App);
+    await fixture.whenStable();
+    // Its only language, though the browser prefers another (ADR 0011 point 12).
+    expect(platform.pageLanguage).toBe('en');
+    expect(found).toBe('{"theme":"dark"}');
+    expect((fixture.nativeElement as HTMLElement).getAttribute('data-theme')).toBe('dark');
+  });
+
   describe('inside a frame', () => {
     it('leaves old storage as it is', async () => {
       platform.framed = true;
@@ -1186,6 +1207,7 @@ describe('App', () => {
       document.dispatchEvent(space);
       await fixture.whenStable();
 
+      expect(platform.pageLanguage).toBe('en');
       expect(textOf(required(host.querySelector('h1')))).toBe('Wheel of Misfortune');
       expect(textOf(required(host.querySelector('p')))).toContain("inside another site's frame");
       const link = required(host.querySelector('a'));

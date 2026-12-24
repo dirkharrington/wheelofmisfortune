@@ -1,12 +1,26 @@
-import type { SavedWheel } from './saved-wheel';
+import type { WheelOption } from './options';
 
-function starter(name: string, labels: readonly string[]): SavedWheel {
-  return { name, options: labels.map((label) => ({ label, weight: 1, paused: false })) };
+/** In the order shown. */
+const STARTER_IDS = ['dinner', 'chores', 'yes-no'] as const;
+
+export type StarterId = (typeof STARTER_IDS)[number];
+
+export interface StarterWheel {
+  readonly id: StarterId;
+  readonly name: string;
+  readonly options: readonly WheelOption[];
 }
 
+/** What the catalogue holds for each. */
+export type StarterTexts = Readonly<
+  Record<StarterId, { readonly name: string; readonly options: readonly string[] }>
+>;
+
 /** Ready-made wheels, for trying the app or starting a list from. They ship with it and are never stored by name. */
-export const STARTER_WHEELS: readonly SavedWheel[] = [
-  starter('Dinner', ['Pizza', 'Tacos', 'Sushi', 'Pasta', 'Curry', 'Stir-fry']),
-  starter('Chores', ['Dishes', 'Laundry', 'Vacuuming', 'Bins', 'Cooking', 'Bathroom']),
-  starter('Yes or no', ['Yes', 'No']),
-];
+export function starterWheels(texts: StarterTexts): readonly StarterWheel[] {
+  return STARTER_IDS.map((id) => ({
+    id,
+    name: texts[id].name,
+    options: texts[id].options.map((label) => ({ label, weight: 1, paused: false })),
+  }));
+}

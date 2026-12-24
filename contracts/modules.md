@@ -1,6 +1,6 @@
 # Wheel of Misfortune module contract
 
-- Contract version: **4.0.0** (3.3.0 is what is built)
+- Contract version: **4.0.0** (8.1 and 8.2 are built, 8.3 is not)
 - Scope: the public TypeScript surface that components depend on. Anything not listed is private to its module.
   Changing a signature here is a contract change: bump the version and note it in the PR.
 - Shapes: one file per `localStorage` key, one for files and links, and one option shape that they share.
@@ -41,7 +41,7 @@ Changes
   `normalizeLabel` composes to NFC last, so a label it returns is always valid when read back. `Platform` and the shape
   under `wheelofmisfortune:v1` are unchanged.
 
-Every entry is built, except those marked (8.1) to (8.3), which come with group 8. A number such as (7.1) names the pull request that
+Every entry is built, except those marked (8.3), the last part of group 8. A number such as (7.1) names the pull request that
 builds it: `docs/plans/groups-3-to-6.md` for 3.1 to 6.4, `docs/plans/group-7.md` for 7.1 to 7.3, `docs/plans/group-8.md` for 8.1 to
 8.3.
 
@@ -205,6 +205,9 @@ export const ES: Messages;
 
 // src/app/i18n/messages.ts
 export type Say = (t: Messages) => string;              // (8.1) what a signal holds in place of a message
+export const LIMITS: Limits;                             // (8.1) the limits the error messages name
+export function sayAddError(error: AddError): Say;       // (8.1)
+export function sayWheelsError(error: WheelsError): Say; // (8.1)
 export const MESSAGES: Readonly<Record<Language, Messages>>;                                  // (8.2)
 
 // src/app/i18n/i18n.ts
@@ -229,8 +232,8 @@ export const OLD_STORAGE_KEY = 'wheelofmisfortune:v1';             // (3.2a) rea
 export const MAX_HISTORY = 10;                                     // what STORAGE_KEY holds; the app keeps MAX_RESULTS (7.1)
 export interface HistoryEntry { label: string; atMs: number }
 export interface PersistedState { options: WheelOption[]; eliminate: boolean; history: HistoryEntry[] } // (3.2a)
-export function defaultState(samples: readonly string[]): PersistedState; // (8.1) samples = the catalogue's; built without the argument so far
-export function parseState(raw: string | null, samples: readonly string[]): PersistedState;   // (8.1) the same
+export function defaultState(samples: readonly string[]): PersistedState; // (8.1) samples = the catalogue's
+export function parseState(raw: string | null, samples: readonly string[]): PersistedState;   // (8.1)
 export function parseOldState(raw: string | null, samples: readonly string[]): PersistedState; // (3.2a) option strings become weight 1, not paused, never parsed; (8.1)
 export function readState(storage: Storage | null, samples: readonly string[]): PersistedState | null; // (4.3b) null = a read threw; the defaults when storage is null; (8.1)
   // old-keys.ts and dropStaleResults pass []: they never use the options they would get back

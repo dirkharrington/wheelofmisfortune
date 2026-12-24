@@ -11,7 +11,8 @@ const SCREENSHOT_STYLE =
 /**
  * Every test fails on a CSP or Trusted Types violation, a failed service worker registration or an uncaught page error
  * (ADR 0002). Each test starts on a fresh page with empty storage (Playwright gives every test its own browser context).
- * In WebKit, each screenshot by scanCode may leave one refused style; one more is the app's own, and fails.
+ * In WebKit, each screenshot by scanCode leaves exactly one refused style. One more is the app's own, and one fewer means
+ * that this rule is out of date: both fail.
  */
 export const test = base.extend<{ guard: undefined }>({
   guard: [
@@ -23,11 +24,8 @@ export const test = base.extend<{ guard: undefined }>({
       });
       page.on('pageerror', (error) => problems.push(error.message));
       await use(undefined);
-      const allowed = browserName === 'webkit' ? (screenshots.get(page) ?? 0) : 0;
-      let refused = 0;
-      expect(problems.filter((text) => text !== SCREENSHOT_STYLE || ++refused > allowed)).toEqual(
-        [],
-      );
+      const scans = browserName === 'webkit' ? (screenshots.get(page) ?? 0) : 0;
+      expect(problems).toEqual(Array.from({ length: scans }, () => SCREENSHOT_STYLE));
     },
     { auto: true },
   ],
@@ -161,9 +159,11 @@ export async function scanCode(page: Page): Promise<string> {
     const context = canvas.getContext('2d');
     context?.drawImage(image, 0, 0);
     const pixels = context?.getImageData(0, 0, image.width, image.height).data;
-    return { width: image.width, height: image.height, data: Array.from(pixels ?? []) };
+    // Playwright packs a typed array as one text, and a plain one number by number: over 2 million here on a phone.
+    const data = new Uint8Array(pixels?.buffer ?? new ArrayBuffer(0));
+    return { width: image.width, height: image.height, data };
   }, picture.toString('base64'));
-  return decodeQR({ width, height, data: Uint8Array.from(data) });
+  return decodeQR({ width, height, data });
 }
 
 /** Opens the code and returns the address Copy link would give, which the code must hold. */

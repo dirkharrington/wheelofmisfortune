@@ -56,6 +56,18 @@ export class FakePlatform implements Platform {
   readonly timers: PendingTimer[] = [];
   private readonly schemeListeners = new Set<() => void>();
 
+  preferredLanguages: readonly string[] = ['en-US'];
+  /** What `lang` on the page was last set to. */
+  pageLanguage = '';
+
+  languages(): readonly string[] {
+    return this.preferredLanguages;
+  }
+
+  setPageLanguage(language: string): void {
+    this.pageLanguage = language;
+  }
+
   fillRandom = (array: Uint32Array<ArrayBuffer>): Uint32Array<ArrayBuffer> => {
     array[0] = this.randomValues.shift() ?? 0;
     return array;

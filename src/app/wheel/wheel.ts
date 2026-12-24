@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import type { WheelOption } from '../domain/options';
+import { I18n } from '../i18n/i18n';
 import { fitFontSize } from './label-fit';
 import { WHEEL_RADIUS, buildSlices, labelFontSize, type Slice } from '../domain/wheel-geometry';
 
@@ -16,6 +17,7 @@ export class Wheel {
   /** Transition time for the next rotation change; 0 for none. */
   readonly durationMs = input(0);
 
+  private readonly t = inject(I18n).t;
   protected readonly radius = WHEEL_RADIUS;
   protected readonly slices = computed(() => {
     return buildSlices(this.options()).map((slice) => {
@@ -32,10 +34,9 @@ export class Wheel {
   });
   protected readonly transform = computed(() => `rotate(${String(this.rotation())}deg)`);
   protected readonly description = computed(() => {
+    const { stage } = this.t();
     const options = this.options();
-    return options.length === 0
-      ? 'Empty wheel'
-      : `Wheel with ${String(options.length)} options: ${options.map(({ label, weight }) => (weight === 1 ? label : `${label} \u00d7${String(weight)}`)).join(', ')}`;
+    return options.length === 0 ? stage.emptyWheel : stage.wheel(options);
   });
 
   protected labelTransform({ labelRotation, labelX, labelY }: Slice): string {

@@ -23,6 +23,7 @@ describe('readSettings', () => {
       volume: 50,
       confetti: false,
       palette: 'classic',
+      language: 'system',
     });
     expect(readSettings(null)).toEqual({
       theme: 'system',
@@ -31,6 +32,7 @@ describe('readSettings', () => {
       volume: 50,
       confetti: false,
       palette: 'classic',
+      language: 'system',
     });
   });
 
@@ -43,6 +45,7 @@ describe('readSettings', () => {
         volume: 50,
         confetti: false,
         palette: 'classic',
+        language: 'system',
       });
     }
   });
@@ -55,6 +58,7 @@ describe('readSettings', () => {
       volume: 50,
       confetti: false,
       palette: 'classic',
+      language: 'system',
     });
   });
 
@@ -68,6 +72,7 @@ describe('readSettings', () => {
         volume: 50,
         confetti: false,
         palette: 'classic',
+        language: 'system',
       });
     },
   );
@@ -80,6 +85,7 @@ describe('readSettings', () => {
       volume: 50,
       confetti: false,
       palette: 'classic',
+      language: 'system',
     });
   });
 
@@ -103,6 +109,7 @@ describe('readSettings', () => {
         volume: 50,
         confetti: false,
         palette: 'classic',
+        language: 'system',
       });
     },
   );
@@ -142,6 +149,7 @@ describe('readSettings', () => {
       volume: 30,
       confetti: true,
       palette: 'ocean',
+      language: 'system',
     };
     for (const value of values) {
       const stored = JSON.stringify({ ...good, [field]: 'VALUE' }).replace('"VALUE"', value);
@@ -161,6 +169,7 @@ describe('readSettings', () => {
       volume: 50,
       confetti: false,
       palette: 'classic',
+      language: 'system',
     });
   });
 
@@ -174,6 +183,7 @@ describe('readSettings', () => {
       volume: 50,
       confetti: false,
       palette: 'classic',
+      language: 'system',
     });
   });
 });
@@ -201,6 +211,26 @@ describe('the colour theme', () => {
       palette: 'forest',
     });
   });
+});
+
+describe('the language', () => {
+  it.each(['system', 'en'] as const)('is read and written: %s', (language) => {
+    const storage = new MemoryStorage();
+    expect(writeSetting(storage, { language })).toBe(true);
+    expect(readSettings(storage).language).toBe(language);
+  });
+
+  // "es" is what a later version stores.
+  it.each(['"es"', '"fr"', '"EN"', '3', 'null', '["en"]'])(
+    'reads as "system" when it is %s, and stays stored while another setting changes',
+    (stored) => {
+      const storage = new MemoryStorage();
+      storage.setItem(SETTINGS_KEY, `{"language":${stored},"theme":"dark"}`);
+      expect(readSettings(storage)).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark' });
+      writeSetting(storage, { theme: 'light' });
+      expect(storage.getItem(SETTINGS_KEY)).toBe(`{"language":${stored},"theme":"light"}`);
+    },
+  );
 });
 
 describe('writeSetting', () => {

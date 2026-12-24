@@ -1,7 +1,7 @@
 <form class="command-bar" (submit)="submit($event)">
   <div class="command-bar-row">
     <label class="command-bar-field" for="wom-option-input">
-      <span class="command-bar-label">Add options</span>
+      <span class="command-bar-label">{{ t().bar.label }}</span>
       <input
         #field
         id="wom-option-input"
@@ -9,7 +9,7 @@
         type="text"
         autocomplete="off"
         spellcheck="false"
-        placeholder="pizza, tacos, sushi"
+        [placeholder]="t().bar.placeholder"
         enterkeyhint="done"
         [value]="value()"
         [attr.aria-invalid]="status().error"
@@ -20,12 +20,11 @@
       />
     </label>
     <button class="button button-secondary" type="submit" (click)="ignoreRepeatClick($event)">
-      Add
+      {{ t().bar.add }}
     </button>
   </div>
   <p id="wom-option-hint" class="command-bar-hint">
-    Separate several with commas, or paste one per line. End one with x2 to make it twice as likely.
-    <kbd>/</kbd> jumps here from anywhere.
+    {{ t().bar.hint.before }}<kbd>/</kbd>{{ t().bar.hint.after }}
   </p>
   <p
     id="wom-option-status"

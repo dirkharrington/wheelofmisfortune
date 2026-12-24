@@ -69,8 +69,8 @@ parts, which only works in English. The app is static, has a strict policy and m
       Only then is there a version to go back to that knows the Spanish samples.
     - A Spanish sample that changes after 8.2 is live goes live in `old-keys.ts` first, in a release before the one that shows
       it.
-    - Once 8.3 is live, no release goes back to a version before 8.2, which could delete an old list. A fault is fixed forward,
-      or by going back to 8.2.
+    - Never go back to a version whose `old-keys.ts` lacks a sample that has been shown, in any language. The earliest such
+      version is 8.2. An older one could delete an old list, so a fault is fixed forward, or by going back no further than that.
 17. A starter wheel has an id, and its name and options come from the catalogue. "Already loaded" still compares options: with
     the English "Dinner" loaded, "Cena" loads the Spanish one, with Undo. Undo still leads back to the list from before the first
     starter, whatever the language.
@@ -106,7 +106,7 @@ Neither is sent anywhere, and the list isn't stored.
 
 | Risk | Mitigation | Owner | ASVS |
 |---|---|---|---|
-| Spanish samples lead to an old list being deleted | Both languages' samples in `old-keys.ts`, live one release before they are shown; tests that tie them and keep every released one; no way back past 8.2 (point 16) | frontend | 8.3.2 |
+| Spanish samples lead to an old list being deleted | Both languages' samples in `old-keys.ts`, live one release before they are shown; tests that tie them and keep every released one; no way back to a version that lacks a sample that has been shown (point 16) | frontend | 8.3.2 |
 | A tampered `language` value | Allow list; anything else reads as `system` | frontend | 5.1.3 |
 | A malformed language tag from the browser stops the page, because `Intl` throws on one | `Platform.languages()` leaves out tags that `Intl` refuses | frontend | 5.1.3 |
 | Names inside translated sentences are read as markup | Interpolation only, as before; no text in the catalogue holds markup | frontend | 5.3.3 |
@@ -123,4 +123,5 @@ Neither is sent anywhere, and the list isn't stored.
 - Every new text needs both languages, and someone who can read them. A third language is one more file and one more entry in
   `LANGUAGES`, and its samples in `old-keys.ts`.
 - With 8.3, people whose browser prefers Spanish get Spanish at once. The menu takes them back.
-- Going back from 8.3 to 8.2 makes the app English again and keeps the setting. Going back further is ruled out (point 16).
+- Going back from 8.3 to 8.2 makes the app English again and keeps the setting. Never go back to a version whose `old-keys.ts`
+  lacks a sample that has been shown, in any language. The earliest such version is 8.2 (point 16).

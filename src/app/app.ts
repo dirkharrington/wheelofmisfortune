@@ -3,10 +3,12 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
 import { Board } from './board/board';
+import { I18n } from './i18n/i18n';
 import { PLATFORM } from './platform/platform';
 import { SettingsStore } from './settings/settings.store';
 import { retireOldKeys } from './storage/old-keys';
@@ -32,6 +34,9 @@ export class App {
   protected readonly framed = this.platform.isFramed();
   /** Null when framed: the saved theme is in storage, which a framed page leaves alone. */
   private readonly settingsStore = this.framed ? null : this.start();
+  /** Created after start(), as it reads the settings. */
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   private readonly systemDark = signal(this.platform.prefersDark());
 
   /** The theme in effect: the saved preference, or the system's when that is "system". */
@@ -42,6 +47,10 @@ export class App {
   });
 
   protected readonly palette = computed(() => this.settingsStore?.settings().palette ?? 'classic');
+
+  protected readonly pageLanguage = effect(() => {
+    this.platform.setPageLanguage(this.i18n.language());
+  });
 
   /** The old keys and stale results are dealt with before anything reads storage (ADR 0006, 0010). */
   private start(): SettingsStore {

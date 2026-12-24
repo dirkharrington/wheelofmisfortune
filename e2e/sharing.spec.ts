@@ -283,6 +283,8 @@ test.describe('QR code', () => {
 
   for (const [size, names] of Object.entries(WHEELS)) {
     test(`scans as the link, which opens the same wheel: ${size}`, async ({ page }) => {
+      // Reading its many squares takes WebKit on GitHub's machines over 16 of the usual 30 seconds.
+      if (size === 'version 25') test.setTimeout(60_000);
       await openApp(page);
       await storeOptions(page, names);
       const link = await showCode(page);
