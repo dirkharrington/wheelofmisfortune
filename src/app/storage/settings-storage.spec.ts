@@ -214,14 +214,13 @@ describe('the colour theme', () => {
 });
 
 describe('the language', () => {
-  it.each(['system', 'en'] as const)('is read and written: %s', (language) => {
+  it.each(['system', 'en', 'es'] as const)('is read and written: %s', (language) => {
     const storage = new MemoryStorage();
     expect(writeSetting(storage, { language })).toBe(true);
     expect(readSettings(storage).language).toBe(language);
   });
 
-  // "es" is what a later version stores.
-  it.each(['"es"', '"fr"', '"EN"', '3', 'null', '["en"]'])(
+  it.each(['"fr"', '"EN"', '3', 'null', '["en"]'])(
     'reads as "system" when it is %s, and stays stored while another setting changes',
     (stored) => {
       const storage = new MemoryStorage();

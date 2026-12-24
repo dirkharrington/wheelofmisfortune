@@ -27,8 +27,9 @@ const MAX_JITTER = 0.4;
 @Injectable({ providedIn: 'root' })
 export class WheelStore {
   private readonly platform = inject(PLATFORM);
+  private readonly i18n = inject(I18n);
   /** In the language at start. A later change of language never changes the options (ADR 0011). */
-  private readonly samples = inject(I18n).t().samples;
+  private readonly samples = this.i18n.t().samples;
   private readonly read = readState(this.platform.storage, this.samples);
   private readonly initial = this.read ?? defaultState(this.samples);
   private readonly settings = inject(SettingsStore);
@@ -144,9 +145,12 @@ export class WheelStore {
     this.persist();
   }
 
-  /** By label, in the browser's language, ignoring case, with 2 before 10. Equal labels keep their order. */
+  /** By label, in the language chosen or else the browser's, ignoring case, with 2 before 10. Equal labels keep their order. */
   sort(): void {
-    const { compare } = new Intl.Collator(undefined, { sensitivity: 'accent', numeric: true });
+    const { compare } = new Intl.Collator(this.i18n.sortLocale(), {
+      sensitivity: 'accent',
+      numeric: true,
+    });
     this.reorder([...this.optionsState()].sort((a, b) => compare(a.label, b.label)));
   }
 

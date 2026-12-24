@@ -8,11 +8,12 @@ import {
 import { MAX_NAME_LENGTH, MAX_WHEELS, type WheelsError } from '../domain/saved-wheel';
 import type { Language } from '../domain/language';
 import { EN, type Limits, type Messages } from './en';
+import { ES } from './es';
 
 export type { Messages };
 
 /** One for each language in LANGUAGES, or this doesn't compile. */
-export const MESSAGES: Readonly<Record<Language, Messages>> = { en: EN };
+export const MESSAGES: Readonly<Record<Language, Messages>> = { en: EN, es: ES };
 
 /** What a signal holds in place of a message, so that one on the screen changes language with the rest (ADR 0011). */
 export type Say = (t: Messages) => string;

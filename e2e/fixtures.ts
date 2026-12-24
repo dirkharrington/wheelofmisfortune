@@ -1,5 +1,7 @@
+import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type Page } from '@playwright/test';
 import decodeQR from 'qr/decode.js';
+import { EN, type Messages } from '../src/app/i18n/en';
 
 /** How many screenshots scanCode took of each page. */
 const screenshots = new WeakMap<Page, number>();
@@ -45,6 +47,42 @@ export async function openApp(
   await expect(page.getByRole('heading', { level: 1, name: 'Wheel of Misfortune' })).toBeVisible();
 }
 
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+export async function expectNoViolations(page: Page): Promise<void> {
+  // axe measures SVG <text> against the page background, not the slice it sits on, so the slice labels fail in the
+  // light theme only. They are aria-hidden (each slice's <title> names it), and tests/policy.test.mjs checks their real
+  // contrast against every slice colour.
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(TAGS)
+    .exclude('.slice-label')
+    .analyze();
+  expect(
+    violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
+  ).toEqual([]);
+}
+
+export async function sidewaysOverflow(page: Page): Promise<number> {
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+}
+
+export async function expectTargets(page: Page): Promise<void> {
+  const targets = page.locator(
+    'button:visible, select:visible, input[type="text"]:visible, label.toggle:visible, label.effect-toggle:visible',
+  );
+  // All in one call: one for each target takes seconds in WebKit.
+  const boxes = await targets.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { width, height } = element.getBoundingClientRect();
+      return { target: element.outerHTML.slice(0, 120), width, height };
+    }),
+  );
+  expect(boxes.length).toBeGreaterThan(0);
+  expect(boxes.filter(({ width, height }) => width < 43.5 || height < 43.5)).toEqual([]);
+}
+
 export function optionItems(page: Page) {
   return page.locator('.option-list .option:not(.option-empty)');
 }
@@ -71,8 +109,8 @@ export async function storeWheels(page: Page, wheels: [string, string[]][]): Pro
   );
 }
 
-export async function saveWheel(page: Page, name: string): Promise<void> {
-  const field = page.getByLabel('Save this wheel as');
+export async function saveWheel(page: Page, name: string, t: Messages = EN): Promise<void> {
+  const field = page.getByLabel(t.wheels.name);
   await field.fill(name);
   await field.press('Enter');
 }
@@ -82,9 +120,9 @@ export function savedNames(page: Page) {
 }
 
 /** Clears the options and waits for focus to reach Undo, so what is typed next doesn't race it. */
-export async function clearAll(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Clear all' }).click();
-  await expect(page.locator('wom-option-list').getByRole('button', { name: 'Undo' })).toBeFocused();
+export async function clearAll(page: Page, t: Messages = EN): Promise<void> {
+  await page.getByRole('button', { name: t.options.clear }).click();
+  await expect(page.locator('wom-option-list').getByRole('button', { name: t.undo })).toBeFocused();
 }
 
 /** A link's `#` part as someone else could write it: nothing is checked. */

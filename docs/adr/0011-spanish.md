@@ -85,6 +85,8 @@ parts, which only works in English. The app is static, has a strict policy and m
 
 20. Neutral Spanish, informal "tú". Claude drafts it. 8.3 isn't merged until a fluent person chosen by the owner has read every
     text. They get a table with the English beside it, made from the catalogue.
+    - **Waived by the owner for the first release of 8.3 (2026-12-24).** It goes live before a fluent person has read it. The
+      check is still wanted, and corrections follow in their own pull requests. A changed sample goes by point 16.
 
 ## Options considered
 
@@ -110,7 +112,7 @@ Neither is sent anywhere, and the list isn't stored.
 | A tampered `language` value | Allow list; anything else reads as `system` | frontend | 5.1.3 |
 | A malformed language tag from the browser stops the page, because `Intl` throws on one | `Platform.languages()` leaves out tags that `Intl` refuses | frontend | 5.1.3 |
 | Names inside translated sentences are read as markup | Interpolation only, as before; no text in the catalogue holds markup | frontend | 5.3.3 |
-| A wrong translation misleads about what is deleted, replaced or shared | Those texts come first in the reader's table, and 8.3 waits for the reader | owner | 8.3.3 |
+| A wrong translation misleads about what is deleted, replaced or shared | Those texts come first in the reader's table. Tests hold "You can undo this" and "Nothing was changed" to the same places in both languages. The owner accepts the rest until the reader has read them (point 20) | owner | 8.3.3 |
 | Hidden characters in Spanish text | The policy test for hidden characters covers every file | frontend | - |
 
 ## Consequences

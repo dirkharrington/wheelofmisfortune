@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { CommandBar } from '../command-bar/command-bar';
 import { Confetti } from '../confetti/confetti';
+import { LANGUAGES } from '../domain/language';
 import { MAX_OPTIONS } from '../domain/options';
 import { Draws } from '../draws/draws';
 import { ignoreKeyRepeat } from '../ignore-key-repeat';
@@ -101,6 +102,7 @@ export class Board {
   protected readonly ignoreRepeatClick = ignoreRepeatClick;
   protected readonly themes = ['system', 'light', 'dark'] as const;
   protected readonly palettes = ['classic', 'ocean', 'forest'] as const;
+  protected readonly languages = ['system', ...LANGUAGES] as const;
   protected readonly spinLengths = ['none', 'short', 'normal', 'long'] as const;
   protected readonly volumes = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
   /** A spin with no animation is over before it could be skipped. */
@@ -273,6 +275,13 @@ export class Board {
     const value = (event.target as HTMLSelectElement).value;
     const palette = this.palettes.find((choice) => choice === value);
     if (palette) this.settingsStore.set({ palette });
+  }
+
+  /** Changes the texts, and nothing the person made (ADR 0011). */
+  protected onLanguageChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const language = this.languages.find((choice) => choice === value);
+    if (language) this.settingsStore.set({ language });
   }
 
   protected onSpinLengthChange(event: Event): void {

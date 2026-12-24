@@ -1,6 +1,6 @@
 # Wheel of Misfortune module contract
 
-- Contract version: **4.0.0** (8.1 and 8.2 are built, 8.3 is not)
+- Contract version: **4.1.0**
 - Scope: the public TypeScript surface that components depend on. Anything not listed is private to its module.
   Changing a signature here is a contract change: bump the version and note it in the PR.
 - Shapes: one file per `localStorage` key, one for files and links, and one option shape that they share.
@@ -16,6 +16,7 @@
 | `contracts/storage.schema.json`, `contracts/saved-wheels.schema.json` | The `:v1` keys. Read only; deleted from 4.6 |
 
 Changes
+- 4.1.0 (8.3): `Limits` is written out. Nothing a caller passes or reads changes.
 - 4.0.0: group 8 (ADR 0011). **Breaking for callers:** `ADD_ERROR_MESSAGES`, `WHEELS_ERROR_MESSAGES` and
   `PORTABLE_ERROR_MESSAGES` move into the catalogue; `STARTER_WHEELS` becomes `starterWheels`; and `defaultState`, `parseState`,
   `parseOldState` and `readState` take the sample labels. Additions: `domain/language.ts`, `i18n/`, `Settings.language`,
@@ -41,9 +42,8 @@ Changes
   `normalizeLabel` composes to NFC last, so a label it returns is always valid when read back. `Platform` and the shape
   under `wheelofmisfortune:v1` are unchanged.
 
-Every entry is built, except those marked (8.3), the last part of group 8. A number such as (7.1) names the pull request that
-builds it: `docs/plans/groups-3-to-6.md` for 3.1 to 6.4, `docs/plans/group-7.md` for 7.1 to 7.3, `docs/plans/group-8.md` for 8.1 to
-8.3.
+Every entry is built. A number such as (7.1) names the pull request that builds it: `docs/plans/groups-3-to-6.md` for 3.1 to
+6.4, `docs/plans/group-7.md` for 7.1 to 7.3, `docs/plans/group-8.md` for 8.1 to 8.3.
 
 Conventions
 - `...Ms` = milliseconds; `...AtMs` = epoch milliseconds from `Platform.now()`.
@@ -129,7 +129,7 @@ export type StarterTexts = Readonly<Record<StarterId, { readonly name: string; r
 export function starterWheels(texts: StarterTexts): readonly StarterWheel[]; // in the order of StarterId
 
 // src/app/domain/language.ts (8.2)
-export const LANGUAGES: readonly ['en'];                // ['en', 'es'] from 8.3: only what the app has
+export const LANGUAGES: readonly ['en', 'es'];          // only what the app has; 'es' from 8.3
 export type Language = (typeof LANGUAGES)[number];
 export type LanguagePreference = 'system' | Language;
 export function chooseLanguage<L extends string>(preference: 'system' | L, preferred: readonly string[], offered: readonly L[], fallback: L): L;
@@ -198,6 +198,8 @@ export function resultTones(volume: number): Tone[];
 ```ts
 // src/app/i18n/en.ts (8.1): imports types only, so that node --test can load it
 export const EN: { /* every text, or a function that returns one whole sentence */ };
+export interface Limits { readonly list: number; readonly label: number; readonly options: number; readonly weight: number;
+  readonly name: number; readonly wheels: number }      // the numbers the error texts name: characters in list, label and name
 export type Messages = typeof EN;                       // the samples, the starter wheels and a text for each error included
 
 // src/app/i18n/es.ts (8.3)
@@ -335,7 +337,7 @@ export class WheelStore {
   remove(label: string): void;
   setPaused(label: string, paused: boolean): void;       // (3.4)
   move(label: string, by: -1 | 1): void;                 // (3.5)
-  sort(): void;                                          // (3.5) by label, in the browser's language; in I18n.sortLocale (8.3)
+  sort(): void;                                          // (3.5) by label, in I18n.sortLocale (8.3)
   shuffle(): void;                                       // (3.5)
   clear(): void;
   clearHistory(): void;

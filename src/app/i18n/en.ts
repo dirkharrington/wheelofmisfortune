@@ -1,3 +1,4 @@
+import type { LanguagePreference } from '../domain/language';
 import type { AddError, WheelOption } from '../domain/options';
 import type { PortableError } from '../domain/portable';
 import type { WheelsError } from '../domain/saved-wheel';
@@ -117,6 +118,12 @@ export const EN = {
       Palette,
       string
     >,
+    language: 'Language',
+    /** A language's own name is never translated. */
+    languages: { system: 'System', en: 'English', es: 'Español' } satisfies Record<
+      LanguagePreference,
+      string
+    >,
     help: 'Keyboard shortcuts',
     helpHint: 'Keyboard shortcuts (?)',
   },
@@ -125,7 +132,7 @@ export const EN = {
     title: 'The wheel',
     emptyWheel: 'Empty wheel',
     wheel: (options: readonly Pick<WheelOption, 'label' | 'weight'>[]) =>
-      `Wheel with ${String(options.length)} options: ${options
+      `Wheel with ${String(options.length)} ${options.length === 1 ? 'option' : 'options'}: ${options
         .map(({ label, weight }) => (weight === 1 ? label : `${label} \u00d7${String(weight)}`))
         .join(', ')}`,
     spin: 'Spin',

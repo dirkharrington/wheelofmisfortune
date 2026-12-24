@@ -5,7 +5,9 @@ import { SettingsStore } from '../settings/settings.store';
 import { SETTINGS_KEY } from '../storage/settings-storage';
 import { FakePlatform, MemoryStorage } from '../testing/fake-platform';
 import { EN } from './en';
+import { ES } from './es';
 import { I18n } from './i18n';
+import { MESSAGES } from './messages';
 
 describe('I18n', () => {
   let platform: FakePlatform;
@@ -19,21 +21,32 @@ describe('I18n', () => {
     platform = new FakePlatform();
   });
 
-  it.each([[['en-GB']], [['es-MX', 'es']], [['fr']], [[]]])(
-    'is English, the only language there is, with %j',
-    (preferred) => {
-      platform.preferredLanguages = preferred;
-      const i18n = create();
-      expect(i18n.language()).toBe('en');
-      expect(i18n.t()).toBe(EN);
-    },
-  );
+  it.each([
+    [['en-GB', 'es'], 'en'],
+    [['fr', 'es-MX'], 'es'],
+    [['fr'], 'en'],
+    [[], 'en'],
+  ] as const)('follows the browser until a language is chosen: %j', (preferred, language) => {
+    platform.preferredLanguages = preferred;
+    const i18n = create();
+    expect(i18n.language()).toBe(language);
+    expect(i18n.t()).toBe(MESSAGES[language]);
+  });
 
-  it('is English with Spanish stored by a later version, and leaves that stored', () => {
+  it('starts in the language that was chosen, and changes at once', () => {
     platform.storage?.setItem(SETTINGS_KEY, '{"language":"es"}');
     const i18n = create();
-    expect(i18n.language()).toBe('en');
-    expect(platform.storage?.getItem(SETTINGS_KEY)).toBe('{"language":"es"}');
+    expect(i18n.t()).toBe(ES);
+    TestBed.inject(SettingsStore).set({ language: 'system' });
+    expect(i18n.t()).toBe(EN);
+  });
+
+  it('gives dates the page’s language, and sorting the browser’s until one is chosen', () => {
+    platform.preferredLanguages = ['es-MX', 'en-GB'];
+    const i18n = create();
+    expect([i18n.dateLocale(), i18n.sortLocale()]).toEqual(['es-MX', undefined]);
+    TestBed.inject(SettingsStore).set({ language: 'en' });
+    expect([i18n.dateLocale(), i18n.sortLocale()]).toEqual(['en-GB', 'en-GB']);
   });
 
   it('reads the browser’s list once', () => {
@@ -47,9 +60,11 @@ describe('I18n', () => {
 
   it('reads the browser’s list and not storage inside another site’s frame', () => {
     platform.framed = true;
+    platform.preferredLanguages = ['es'];
+    platform.storage?.setItem(SETTINGS_KEY, '{"language":"en"}');
     const languages = vi.spyOn(platform, 'languages');
     const reads = vi.spyOn(platform.storage as MemoryStorage, 'getItem');
-    expect(create().language()).toBe('en');
+    expect(create().language()).toBe('es');
     expect(languages).toHaveBeenCalledTimes(1);
     expect(reads).not.toHaveBeenCalled();
   });

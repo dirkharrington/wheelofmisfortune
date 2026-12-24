@@ -1,34 +1,15 @@
-import type { Page } from '@playwright/test';
 import {
   LONG_RESULTS,
   clearAll,
   expect,
+  expectTargets,
   openApp,
   savedNames,
+  sidewaysOverflow,
   storeResults,
   storeWheels,
   test,
 } from './fixtures';
-
-async function sidewaysOverflow(page: Page): Promise<number> {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-}
-
-async function expectTargets(page: Page): Promise<void> {
-  const targets = page.locator(
-    'button:visible, select:visible, input[type="text"]:visible, label.toggle:visible, label.effect-toggle:visible',
-  );
-  const count = await targets.count();
-  expect(count).toBeGreaterThan(0);
-  for (let i = 0; i < count; i += 1) {
-    const box = await targets.nth(i).boundingBox();
-    expect(box, `target ${String(i)}`).not.toBeNull();
-    expect(box?.height ?? 0, `target ${String(i)} height`).toBeGreaterThanOrEqual(43.5);
-    expect(box?.width ?? 0, `target ${String(i)} width`).toBeGreaterThanOrEqual(43.5);
-  }
-}
 
 test.describe('layout', () => {
   test('never scrolls sideways', async ({ page }) => {

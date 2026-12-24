@@ -1159,8 +1159,7 @@ describe('App', () => {
       providers: [...appConfig.providers, { provide: PLATFORM, useValue: platform }],
     }).createComponent(App);
     await fixture.whenStable();
-    // Its only language, though the browser prefers another (ADR 0011 point 12).
-    expect(platform.pageLanguage).toBe('en');
+    expect(platform.pageLanguage).toBe('es');
     expect(found).toBe('{"theme":"dark"}');
     expect((fixture.nativeElement as HTMLElement).getAttribute('data-theme')).toBe('dark');
   });

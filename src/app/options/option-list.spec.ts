@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { EN } from '../i18n/en';
+import { ES } from '../i18n/es';
 import { PLATFORM } from '../platform/platform';
+import { SettingsStore } from '../settings/settings.store';
 import { required, textOf } from '../testing/dom';
 import { FakePlatform } from '../testing/fake-platform';
 import { labelsOf, opts } from '../testing/options';
@@ -336,5 +339,20 @@ describe('OptionList', () => {
     expect((await key(editButton('pizza'), held)).defaultPrevented).toBe(true);
     await click(editButton('pizza'));
     expect((await key(field(), held)).defaultPrevented).toBe(true);
+  });
+
+  it('loads the Spanish "Cena" over the English "Dinner", and Undo leads back to the first list', async () => {
+    const { store, find, panelStatus, text, click, fixture } = await setup('pizza, tacos');
+    const first = store.options();
+    await click(text('Dinner'));
+    expect(labelsOf(store.options())).toEqual(EN.starters.dinner.options);
+
+    TestBed.inject(SettingsStore).set({ language: 'es' });
+    await fixture.whenStable();
+    expect(panelStatus()).toBe('Se carg\u00f3 la ruleta de ejemplo "Cena". Puedes deshacerlo.');
+    await click(find('[aria-label="Cena, ruleta de ejemplo"]'));
+    expect(labelsOf(store.options())).toEqual(ES.starters.dinner.options);
+    await click(text('Deshacer'));
+    expect(store.options()).toEqual(first);
   });
 });

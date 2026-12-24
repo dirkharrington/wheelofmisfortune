@@ -322,16 +322,23 @@ kbd {
   font-size: var(--wom-text-sm);
 }
 
-/* On a narrow phone the names go above the fields, so that both and the button stay on one line. */
+/* On a narrow phone the three menus and the button sit in two rows of two, with the names above the fields. */
 @media (max-width: 30rem) {
   .topbar-actions {
-    align-items: flex-end;
+    display: grid;
+    flex: 1 0 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
   }
 
   .topbar-actions .theme-picker {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 0;
+  }
+
+  .help-button {
+    justify-self: start;
   }
 }
 

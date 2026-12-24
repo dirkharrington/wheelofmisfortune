@@ -1,8 +1,8 @@
 # Plan: group 8, Spanish
 
-- Status: **Approved** (2026-12-23, by the user). 8.1 and 8.2 are built, 8.3 is not
+- Status: **Approved** (2026-12-23, by the user). All three are built
 - Decisions and threat model: `docs/adr/0011-spanish.md`
-- Contract: `contracts/modules.md` 4.0.0, `contracts/settings.schema.json`
+- Contract: `contracts/modules.md` 4.1.0, `contracts/settings.schema.json`
 - Builder: one ux-frontend. No backend, no new dependency, no change to the security policy
 
 ## Goal
@@ -106,7 +106,7 @@ alone. Each `.ts` file brings its `.spec.ts`. Nothing runs in parallel: one buil
 | `results.spec.ts` | Dates in `es-MX`, plain `es` and `en-GB` |
 | `board.spec.ts` | `/` and `?` typed as Shift and another key, as on a Spanish keyboard. The handlers go by `event.key` already and allow Shift |
 | `e2e/spanish.spec.ts` | See below |
-| By hand, by the reader | Every text, before the merge |
+| By hand, by the reader | Every text. Meant for before the merge; the owner waived that on 2026-12-24 (ADR 0011 point 20), so it is still to be done |
 
 `e2e/spanish.spec.ts` runs with `locale: 'es-MX'` on both screen sizes. Everything else stays in English.
 
@@ -137,7 +137,7 @@ would drop to a row of its own. Up to 30 rem wide the four sit in two rows of tw
 grows by one row, about 68 px.
 
 **For the reader.** `node scripts/messages-table.mjs` prints a table: where a text shows, the English, the Spanish. Texts about
-deleting, replacing, sharing and privacy come first. The owner passes it on, and 8.3 says in its description who read which commit.
+deleting, replacing, sharing and privacy come first. The owner passes it on, and the pull request with the corrections says who read which commit.
 A later change to a Spanish text needs another look at that text.
 
 ## Backend tasks
@@ -166,4 +166,4 @@ The first four were approved as recommended on 2026-12-23.
 | 2 | Does a message on the screen change language at once, though a screen reader may read it again? | **Yes.** The other choices leave English lines or lose the Undo hint |
 | 3 | Dates follow the app's language, while sorting on "System" stays with the browser's? | **Yes.** People whose language the app lacks get English dates; their sort order doesn't change |
 | 4 | Two rows in the top bar on phones? | **Yes.** The menu stays where someone who can't read the page will look |
-| 5 | Who reads the Spanish? | Still open. Only 8.3 waits for it |
+| 5 | Who reads the Spanish? | Still open. On 2026-12-24 the owner chose not to hold 8.3 for it |

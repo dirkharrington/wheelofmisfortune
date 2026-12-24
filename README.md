@@ -3,7 +3,7 @@
 A decision wheel for the desktop. Type the options, press Space, and let fate decide who takes out the trash. It works
 offline, remembers your wheel, and needs no account.
 
-**Try it:** https://dirkharrington.github.io/wheelofmisfortune/ (after the first deploy)
+**Try it:** https://dirkharrington.github.io/wheelofmisfortune/
 
 ## Features
 
@@ -35,6 +35,9 @@ offline, remembers your wheel, and needs no account.
 - **Recent results.** The last 100 winners, newest first, with how often each name came up. The newest 10 and the 10
   highest counts show; **Show all results** shows the rest.
 - **Light, Dark or System theme,** in Classic, Ocean or Forest colours.
+- **English and Spanish.** The app follows the browser's language, and the Language menu at the top changes it. Changing
+  it leaves your options, results and saved wheels as they are. No fluent speaker has checked the Spanish yet; corrections
+  are welcome as an [issue](https://github.com/dirkharrington/wheelofmisfortune/issues).
 - **High contrast.** With forced colours (Windows contrast themes) the wheel takes your system's colours, and when you
   ask for more contrast or force colours, each slice and its row in the list carry the same number.
 - **Offline and installable.** Once loaded, it works with no network and can be installed as an app.
@@ -86,6 +89,7 @@ npm run typecheck
 npm run test:ci      # Vitest through the Angular CLI with the 100% coverage gate, and repo-policy tests
 npm run e2e          # Playwright, desktop and phone (builds and serves on port 4173)
 npm run build        # production build in dist/
+node scripts/messages-table.mjs > table.md   # every text in English and Spanish, for whoever checks the Spanish
 ```
 
 The stack is Angular 22 (standalone components, signals, zoneless change detection), TypeScript 6, the Angular service
@@ -94,16 +98,16 @@ branches, functions and lines.
 
 ## Project layout
 
-| Path             | What's there                                                                                              |
-| ---------------- | --------------------------------------------------------------------------------------------------------- |
-| `src/app/`       | `domain/` (pure logic), `storage/`, `platform/`, `wheel/`, `command-bar/`, `saved-wheels/`, the app shell |
-| `src/styles.css` | Theme tokens and every style in the app (components carry none; see ADR 0002)                             |
-| `e2e/`           | Playwright end-to-end, accessibility, layout and offline tests                                            |
-| `tests/`         | Repo-policy tests (assets, styles, build-output gate), run with `node --test`                             |
-| `contracts/`     | Module and storage contracts the code is built against                                                    |
-| `docs/adr/`      | Architecture decision records                                                                             |
-| `docs/security/` | CSP and accepted risks                                                                                    |
-| `ASSETS.md`      | Licence and source for every bundled icon                                                                 |
+| Path             | What's there                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `src/app/`       | `domain/` (pure logic), `storage/`, `platform/`, `wheel/`, `command-bar/`, `saved-wheels/`, `i18n/`, the app shell |
+| `src/styles.css` | Theme tokens and every style in the app (components carry none; see ADR 0002)                                      |
+| `e2e/`           | Playwright end-to-end, accessibility, layout and offline tests                                                     |
+| `tests/`         | Repo-policy tests (assets, styles, build-output gate), run with `node --test`                                      |
+| `contracts/`     | Module and storage contracts the code is built against                                                             |
+| `docs/adr/`      | Architecture decision records                                                                                      |
+| `docs/security/` | CSP and accepted risks                                                                                             |
+| `ASSETS.md`      | Licence and source for every bundled icon                                                                          |
 
 ## Deployment
 
