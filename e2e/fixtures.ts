@@ -72,14 +72,15 @@ export async function expectTargets(page: Page): Promise<void> {
   const targets = page.locator(
     'button:visible, select:visible, input[type="text"]:visible, label.toggle:visible, label.effect-toggle:visible',
   );
-  const count = await targets.count();
-  expect(count).toBeGreaterThan(0);
-  for (let i = 0; i < count; i += 1) {
-    const box = await targets.nth(i).boundingBox();
-    expect(box, `target ${String(i)}`).not.toBeNull();
-    expect(box?.height ?? 0, `target ${String(i)} height`).toBeGreaterThanOrEqual(43.5);
-    expect(box?.width ?? 0, `target ${String(i)} width`).toBeGreaterThanOrEqual(43.5);
-  }
+  // All in one call: one for each target takes seconds in WebKit.
+  const boxes = await targets.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { width, height } = element.getBoundingClientRect();
+      return { target: element.outerHTML.slice(0, 120), width, height };
+    }),
+  );
+  expect(boxes.length).toBeGreaterThan(0);
+  expect(boxes.filter(({ width, height }) => width < 43.5 || height < 43.5)).toEqual([]);
 }
 
 export function optionItems(page: Page) {

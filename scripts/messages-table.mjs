@@ -1,7 +1,8 @@
 // Prints every text of the app as a Markdown table, for the person who reads the Spanish (ADR 0011 point 20):
 //   node scripts/messages-table.mjs > table.md
 // Where a text shows, the English and the Spanish. Those about deleting, replacing, sharing and privacy come first.
-// Exported so that tests/messages.test.mjs can check the texts, and e2e/spanish.spec.ts knows which words are English.
+// Exported so that tests/messages.test.mjs and src/app/i18n/es.spec.ts can check the texts, and e2e/spanish.spec.ts knows
+// which words are English.
 import { EN } from '../src/app/i18n/en.ts';
 import { ES } from '../src/app/i18n/es.ts';
 
@@ -137,9 +138,11 @@ const WHERE = {
 const FIRST = [
   ...['footer', 'saveWarning', 'share', 'offer', 'files', 'portableErrors'],
   ...['options.eliminate', 'options.removeNamed', 'options.removed', 'options.clear'],
-  ...['options.cleared', 'options.back', 'draws.note'],
+  ...['options.cleared', 'options.back', 'options.starterLoaded', 'draws.note'],
   ...['wheels.replace', 'wheels.deleteNamed', 'wheels.willReplace', 'wheels.replaced'],
   ...['wheels.deleted', 'wheels.restored', 'wheels.optionsBack'],
+  ...['wheels.optionsAndModeBack', 'wheels.loaded', 'wheels.loadedMode', 'wheels.unreadable'],
+  'help.shortcuts.saveWheel',
   ...['wheelsErrors.full', 'wheelsErrors.exists', 'wheelsErrors.storage'],
   ...['results.clear', 'results.cleared', 'results.back', 'update.kept', 'update.notKept'],
 ];
