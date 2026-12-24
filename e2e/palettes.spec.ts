@@ -1,5 +1,4 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, openApp, result, test } from './fixtures';
+import { expect, expectNoViolations, openApp, result, test } from './fixtures';
 
 const PALETTES = [
   ['classic', 'Classic'],
@@ -39,8 +38,7 @@ test.describe('colour themes', () => {
         await bar.fill('Walk the dog');
         await bar.press('Enter');
         await expect(bar).toHaveAttribute('aria-invalid', 'true');
-        const { violations } = await new AxeBuilder({ page }).exclude('.slice-label').analyze();
-        expect(violations.map((violation) => violation.id)).toEqual([]);
+        await expectNoViolations(page, { everyRule: true });
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
         ).toBeLessThanOrEqual(0);

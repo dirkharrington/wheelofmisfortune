@@ -49,14 +49,24 @@ export async function openApp(
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-export async function expectNoViolations(page: Page): Promise<void> {
+/** Runs axe: the WCAG rules, or every rule it has. `within` checks one part of the page only. */
+export async function expectNoViolations(
+  page: Page,
+  { everyRule = false, within }: { everyRule?: boolean; within?: string } = {},
+): Promise<void> {
   // axe measures SVG <text> against the page background, not the slice it sits on, so the slice labels fail in the
   // light theme only. They are aria-hidden (each slice's <title> names it), and tests/policy.test.mjs checks their real
   // contrast against every slice colour.
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(TAGS)
+  // Legacy mode runs axe in the page alone, and `resultTypes` skips the details of what passed. The findings are the
+  // same in less than half the time, but a frame from another site would go unchecked, so there must be no frames.
+  expect(page.frames()).toHaveLength(1);
+  const axe = new AxeBuilder({ page })
+    .options({ resultTypes: ['violations'] })
     .exclude('.slice-label')
-    .analyze();
+    .setLegacyMode();
+  if (!everyRule) axe.withTags(TAGS);
+  if (within !== undefined) axe.include(within);
+  const { violations } = await axe.analyze();
   expect(
     violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
   ).toEqual([]);

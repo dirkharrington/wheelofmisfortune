@@ -1,9 +1,16 @@
-import AxeBuilder from '@axe-core/playwright';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, linkFragment, openApp, scanCode, showCode, test } from './fixtures';
+import {
+  expect,
+  expectNoViolations,
+  linkFragment,
+  openApp,
+  scanCode,
+  showCode,
+  test,
+} from './fixtures';
 
 test.describe('offline', () => {
   test('works offline once loaded', async ({ page, context, isMobile }) => {
@@ -87,8 +94,7 @@ test.describe('a new version', () => {
       await expect(prompt.getByRole('button', { name: 'Reload now' })).toBeEnabled();
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme });
-        const { violations } = await new AxeBuilder({ page }).include('.update-card').analyze();
-        expect(violations.map((violation) => violation.id)).toEqual([]);
+        await expectNoViolations(page, { everyRule: true, within: '.update-card' });
       }
       // On a phone it would lie over the buttons that answer a link's question, so it waits.
       await page.setViewportSize({ width: 360, height: 640 });

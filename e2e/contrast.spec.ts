@@ -1,6 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, openApp, result, scanCode, showCode, test } from './fixtures';
+import { expect, expectNoViolations, openApp, result, scanCode, showCode, test } from './fixtures';
 
 /** What a system colour comes to on this page. */
 function systemColor(page: Page, name: string): Promise<string> {
@@ -137,8 +136,7 @@ test.describe('forced colours', () => {
       await page.emulateMedia({ colorScheme, forcedColors: 'active' });
       await page.reload();
       await expect(page.locator('.app')).toHaveAttribute('data-theme', colorScheme);
-      const { violations } = await new AxeBuilder({ page }).exclude('.slice-label').analyze();
-      expect(violations.map((violation) => violation.id)).toEqual([]);
+      await expectNoViolations(page, { everyRule: true });
     });
   }
 });
@@ -151,8 +149,7 @@ test.describe('more contrast', () => {
     await page.emulateMedia({ contrast: 'more' });
     expect((await ties(page)).rows[0]).toBe('1. Do the dishes');
     expect(new Set(await style(page, '.slice-number', 'display'))).toEqual(new Set(['inline']));
-    const { violations } = await new AxeBuilder({ page }).exclude('.slice-label').analyze();
-    expect(violations.map((violation) => violation.id)).toEqual([]);
+    await expectNoViolations(page, { everyRule: true });
   });
 });
 

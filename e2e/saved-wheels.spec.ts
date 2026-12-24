@@ -1,9 +1,9 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import {
   clearAll,
   WHEELS_KEY,
   expect,
+  expectNoViolations,
   openApp,
   optionItems,
   result,
@@ -389,11 +389,7 @@ test.describe('saved wheels and misfortune mode', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .exclude('.slice-label')
-      .analyze();
-    expect(violations.map((violation) => violation.id)).toEqual([]);
+    await expectNoViolations(page);
 
     await button(page, 'Undo').focus();
     await page.keyboard.press('Enter');
