@@ -34,6 +34,6 @@ and the user accepts it in `docs/security/accepted-risks.md`.
 - Keyboard first: every action works without a mouse, and axe runs on every e2e page state.
 
 ## Commands
-`npm run check` runs everything below except e2e, at the same time (about 4 seconds).
+`npm run check` runs everything below except e2e, at the same time (about 10 seconds).
 `npm run lint`, `npm run typecheck`, `npm run test:ci` (unit tests with the coverage gate, and the repo-policy tests),
 `npm run e2e`, `npm run build`.

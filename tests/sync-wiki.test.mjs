@@ -4,6 +4,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -14,7 +15,7 @@ import {
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { syncWiki } from '../scripts/sync-wiki.mjs';
 
 const SCRIPT = resolve('scripts/sync-wiki.mjs');
@@ -37,31 +38,44 @@ function write(folder, files) {
   }
 }
 
-/** A wiki, and a repository whose main holds the same pages in wiki/, both with a remote of their own. */
+/** Commits files in a clone and pushes them to its remote. */
+const commitIn =
+  (folder, branch) =>
+  (files, message = 'change') => {
+    write(folder, files);
+    git(folder, 'add', '-A');
+    git(folder, 'commit', '-q', '-m', message);
+    git(folder, 'push', '-q', 'origin', `HEAD:${branch}`);
+  };
+
+/**
+ * A wiki, and a repository whose main holds the same pages in wiki/, both with a remote of their own. Made once, as it
+ * takes a dozen git commands, and copied for each test. The remotes are relative, so a copy never reaches the original.
+ */
+const original = mkdtempSync(join(tmpdir(), 'wom-wiki-'));
+after(() => rmSync(original, { recursive: true }));
+for (const [remote, clone, branch] of [
+  ['wiki.git', 'editor', 'master'],
+  ['origin.git', 'repo', 'main'],
+]) {
+  git(original, 'init', '-q', '--bare', '-b', branch, remote);
+  git(original, 'clone', '-q', remote, clone);
+  git(join(original, clone), 'remote', 'set-url', 'origin', `../${remote}`);
+}
+const pages = { 'Home.md': 'home\n', 'Old.md': 'old\n', 'images/a.png': 'image\n' };
+commitIn(join(original, 'editor'), 'master')(pages);
+const importInto = commitIn(join(original, 'repo'), 'main');
+importInto({ 'README.md': 'before the import\n' });
+importInto(Object.fromEntries(Object.entries(pages).map(([path, text]) => [`wiki/${path}`, text])));
+
+/** A copy of those repositories for one test. */
 function setUp(t) {
   const root = mkdtempSync(join(tmpdir(), 'wom-wiki-'));
   t.after(() => rmSync(root, { recursive: true }));
+  cpSync(original, root, { recursive: true });
   const at = (name) => join(root, name);
-  const pages = { 'Home.md': 'home\n', 'Old.md': 'old\n', 'images/a.png': 'image\n' };
-
-  git(root, 'init', '-q', '--bare', '-b', 'master', 'wiki.git');
-  git(root, 'init', '-q', '--bare', '-b', 'main', 'origin.git');
-  git(root, 'clone', '-q', at('wiki.git'), 'editor');
-  git(root, 'clone', '-q', at('origin.git'), 'repo');
-
-  const commitIn =
-    (name, branch) =>
-    (files, message = 'change') => {
-      write(at(name), files);
-      git(at(name), 'add', '-A');
-      git(at(name), 'commit', '-q', '-m', message);
-      git(at(name), 'push', '-q', 'origin', `HEAD:${branch}`);
-    };
-  const editWiki = commitIn('editor', 'master');
-  const editMain = commitIn('repo', 'main');
-  editWiki(pages);
-  editMain({ 'README.md': 'before the import\n' });
-  editMain(Object.fromEntries(Object.entries(pages).map(([path, text]) => [`wiki/${path}`, text])));
+  const editWiki = commitIn(at('editor'), 'master');
+  const editMain = commitIn(at('repo'), 'main');
 
   const wiki = at('wiki.git');
   return {

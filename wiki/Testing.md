@@ -47,7 +47,7 @@ They fail when:
 - a file, or its name, has a hidden text-direction character that makes code read differently from what runs
 - a media file has no licence row in `ASSETS.md`
 - the `qr` test package is imported by the app itself
-- CI would skip one of the Playwright projects
+- CI would skip one of the Playwright projects, or half of one
 
 ## End-to-end tests
 
