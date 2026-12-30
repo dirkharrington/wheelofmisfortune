@@ -31,7 +31,7 @@ function isSpinLength(value: unknown): value is SpinLength {
   return typeof value === 'string' && Object.hasOwn(SPIN_LENGTHS_MS, value);
 }
 
-export function isVolume(value: unknown): value is number {
+function isVolume(value: unknown): value is number {
   return typeof value === 'number' && value >= 10 && value <= 100 && value % 10 === 0;
 }
 

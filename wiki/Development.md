@@ -18,7 +18,7 @@ Open http://localhost:4200. The service worker is off here; use a production bui
 | Command | What it does |
 |---|---|
 | `npm start` | Development server with live reload |
-| `npm run check` | Lint, format, types, unit and policy tests and the build, all at the same time (about 3 seconds) |
+| `npm run check` | Lint, format, types, unit and policy tests and the build, all at the same time (about 10 seconds) |
 | `npm run lint` | ESLint, including template accessibility rules |
 | `npm run typecheck` | TypeScript for the app, unit tests and e2e tests |
 | `npm run test:ci` | Unit tests with the 100% coverage gate, and policy tests |

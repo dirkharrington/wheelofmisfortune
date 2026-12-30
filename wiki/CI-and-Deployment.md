@@ -17,7 +17,7 @@ A deploy runs only if every CI job and security gate passes on `main`.
 
 ## What keeps it fast
 
-A pull request takes about a minute and a deploy about a minute and a half.
+A pull request takes about a minute and a half and a deploy about two and a half minutes.
 
 - Independent checks run at the same time, through [scripts/parallel.mjs](https://github.com/dirkharrington/wheelofmisfortune/blob/main/scripts/parallel.mjs). It fails if any of them fails.
 - The site is built once. It is built, checked and uploaded before the lint tools run, so they can't change what is deployed.
